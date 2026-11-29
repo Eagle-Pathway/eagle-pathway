@@ -7,6 +7,8 @@ export async function POST(req: Request) {
   try {
     const {
       documentType = 'sop',
+      writingMode = 'instant',
+      coWriteSections,
       scholarshipName,
       country,
       degreeLevel,
@@ -20,7 +22,30 @@ export async function POST(req: Request) {
     let systemPrompt = '';
     let userPrompt = '';
 
-    if (documentType === 'study_plan') {
+    if (writingMode === 'co_writer' && documentType === 'sop' && coWriteSections) {
+      systemPrompt = `You are an elite academic admissions writing coach for Eagle Pathway.
+You are co-writing an authentic, highly competitive Statement of Purpose with an applicant applying to:
+Scholarship: "${scholarshipName || 'International Scholarship'}"
+Country: "${country || 'Global'}"
+Degree Level: "${degreeLevel || "Master's Program"}"
+Field of Study: "${fieldOfStudy || 'Applied Sciences / Engineering'}"
+Candidate: ${studentProfile?.full_name || 'Applicant'}
+
+CRITICAL PEDAGOGICAL INSTRUCTION (Anti-Crutch Mandate):
+Synthesize the applicant's real thoughts, coursework, and vision into a cohesive 4-paragraph Statement of Purpose. Respect their authentic voice while elevating academic rigor, structural clarity, and scholarly rhetoric:
+
+Paragraph 1 (The Intellectual Hook & Bottleneck): Synthesize student's notes: "${coWriteSections.hookNotes || keyAccomplishments || 'Specific intellectual bottleneck'}"
+Paragraph 2 (Academic Foundation & Capstone): Synthesize student's notes: "${coWriteSections.academicNotes || keyAccomplishments || 'Undergraduate coursework and research projects'}"
+Paragraph 3 (Host Faculty & Lab Synergy): Synthesize student's notes: "${coWriteSections.institutionNotes || targetProfessorName || 'Alignment with specific labs and faculty'}"
+Paragraph 4 (Knowledge Transfer & Home Country Impact): Synthesize student's notes: "${coWriteSections.impactNotes || '5-year developmental impact in Ethiopia'}"
+
+Rules:
+- Exactly 4 structured paragraphs in clean markdown.
+- Ground claims in verifiable methodologies and clear metrics.
+- Avoid generic cliches ("Since childhood...", "In today's fast paced world...").
+- Highlight the knowledge transfer commitment to Ethiopia and Africa upon graduation.`;
+      userPrompt = 'Please synthesize the co-written Statement of Purpose now.';
+    } else if (documentType === 'study_plan') {
       systemPrompt = `You are a distinguished academic research advisor and scholarship placement director.
 Draft a highly structured, rigorous, graduate-level Study Plan & Research Proposal Outline for an applicant applying to:
 Program / Scholarship: "${scholarshipName || 'International Research Scholarship'}"

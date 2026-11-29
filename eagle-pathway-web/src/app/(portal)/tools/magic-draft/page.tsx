@@ -140,6 +140,21 @@ function MagicDraftInner() {
     'Top 5% in department, led undergraduate capstone project on localized telemedicine, volunteer STEM mentor in Addis Ababa'
   );
 
+  // Fab AI Guided Co-Writer Mode states
+  const [writingMode, setWritingMode] = useState<'co_writer' | 'instant'>('co_writer');
+  const [hookNotes, setHookNotes] = useState(
+    'Observed severe power distribution inefficiencies and data loss during undergraduate laboratory trials in Addis Ababa.'
+  );
+  const [academicNotes, setAcademicNotes] = useState(
+    'Ranked top 5% in electrical engineering; capstone thesis designed low-cost microgrid load balancer with 14% loss reduction.'
+  );
+  const [institutionNotes, setInstitutionNotes] = useState(
+    'Eager to research under destination faculty laboratory specializing in resilient decentralized energy grids.'
+  );
+  const [impactNotes, setImpactNotes] = useState(
+    'Return to Ethiopia to modernize regional grid automation with the Ministry of Innovation and mentor AAU engineering students.'
+  );
+
   const [generating, setGenerating] = useState(false);
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState(false);
@@ -155,6 +170,16 @@ function MagicDraftInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           documentType,
+          writingMode,
+          coWriteSections:
+            writingMode === 'co_writer' && documentType === 'sop'
+              ? {
+                  hookNotes,
+                  academicNotes,
+                  institutionNotes,
+                  impactNotes,
+                }
+              : undefined,
           scholarshipName,
           country,
           degreeLevel,
@@ -278,6 +303,39 @@ function MagicDraftInner() {
               {DOCUMENT_TYPES.find((d) => d.id === documentType)?.title}
             </span>
           </div>
+
+          {/* Mode Selector for SOP (Pedagogical Co-Writer vs Instant Generator) */}
+          {documentType === 'sop' && (
+            <div className="bg-slate-100/80 p-1 rounded-xl flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setWritingMode('co_writer')}
+                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  writingMode === 'co_writer'
+                    ? 'bg-white text-brand-blue shadow-2xs border border-slate-200/60'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <BookOpen size={13} className="text-brand-gold" />
+                <span>Guided Co-Writer</span>
+                <span className="text-[9px] bg-blue-100 text-blue-700 font-bold px-1 py-0.2 rounded-sm uppercase">
+                  Recommended
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWritingMode('instant')}
+                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  writingMode === 'instant'
+                    ? 'bg-white text-brand-blue shadow-2xs border border-slate-200/60'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <Wand2 size={13} />
+                <span>Instant Draft</span>
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleGenerate} className="space-y-3.5">
             {errorMsg && (
@@ -429,18 +487,98 @@ function MagicDraftInner() {
               </div>
             )}
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
-                Key Background Highlights &amp; Achievements
-              </label>
-              <textarea
-                rows={4}
-                value={keyAccomplishments}
-                onChange={(e) => setKeyAccomplishments(e.target.value)}
-                placeholder="State your GPA standing, capstone projects, lab skills, leadership, or personal adversity overcome..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-hidden"
-              />
-            </div>
+            {/* Socratic Scaffolding (Co-Writer Mode) vs Single Textarea (Instant Mode) */}
+            {documentType === 'sop' && writingMode === 'co_writer' ? (
+              <div className="space-y-3 pt-1 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
+                    Socratic 4-Stage Co-Writing Scaffold
+                  </span>
+                  <span className="text-[10px] text-brand-blue font-semibold">Anti-Crutch Active</span>
+                </div>
+
+                {/* 1. Hook */}
+                <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/60 space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    1. The Intellectual Hook &amp; Problem
+                  </label>
+                  <p className="text-[10px] text-slate-500 leading-tight">
+                    What specific technological bottleneck, socio-economic gap, or real-world challenge sparked your passion?
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={hookNotes}
+                    onChange={(e) => setHookNotes(e.target.value)}
+                    placeholder="e.g. Observed critical supply chain delays and power microgrid fluctuations during internships..."
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-brand-blue"
+                  />
+                </div>
+
+                {/* 2. Academic Foundation */}
+                <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/60 space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    2. Academic Track Record &amp; Capstone
+                  </label>
+                  <p className="text-[10px] text-slate-500 leading-tight">
+                    What concrete undergraduate thesis, lab tools, coursework, or quantifiable metric proves your readiness?
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={academicNotes}
+                    onChange={(e) => setAcademicNotes(e.target.value)}
+                    placeholder="e.g. Led senior capstone team developing load balancing firmware; reduced peak circuit loss by 14%..."
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-brand-blue"
+                  />
+                </div>
+
+                {/* 3. Institution Synergy */}
+                <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/60 space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    3. Target University &amp; Faculty Synergy
+                  </label>
+                  <p className="text-[10px] text-slate-500 leading-tight">
+                    Which specific research laboratory, curriculum modules, or professors at the host university do you align with?
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={institutionNotes}
+                    onChange={(e) => setInstitutionNotes(e.target.value)}
+                    placeholder="e.g. Intend to research in the Smart Grid Laboratory under Prof. Weber on decentralized microgrids..."
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-brand-blue"
+                  />
+                </div>
+
+                {/* 4. Home Country Impact */}
+                <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/60 space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    4. Knowledge Transfer to Ethiopia / Africa
+                  </label>
+                  <p className="text-[10px] text-slate-500 leading-tight">
+                    What is your concrete 5-year post-graduation roadmap to transfer knowledge back to your home country?
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={impactNotes}
+                    onChange={(e) => setImpactNotes(e.target.value)}
+                    placeholder="e.g. Return to establish localized rural microgrid standards with national energy agencies and mentor AAU students..."
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-brand-blue"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                  Key Background Highlights &amp; Achievements
+                </label>
+                <textarea
+                  rows={4}
+                  value={keyAccomplishments}
+                  onChange={(e) => setKeyAccomplishments(e.target.value)}
+                  placeholder="State your GPA standing, capstone projects, lab skills, leadership, or personal adversity overcome..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-hidden"
+                />
+              </div>
+            )}
 
             <button
               type="submit"

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Search, Bell, Menu, Sparkles, User, LogOut, ChevronDown } from 'lucide-react';
+import Avatar from '@/components/ui/Avatar';
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -17,7 +18,6 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
   const { user, signOut } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,21 +99,12 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
             onClick={() => setShowProfileMenu(!showProfileMenu)}
             className="flex items-center gap-2 p-1 rounded-xl hover:bg-gray-100 transition-colors"
           >
-            <div className="h-8 w-8 rounded-full bg-brand-gold/20 flex items-center justify-center flex-shrink-0 overflow-hidden">
-              {user?.avatar_url && !avatarError ? (
-                <img
-                  src={user.avatar_url}
-                  alt={user.full_name || 'User'}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarError(true)}
-                  className="w-full h-full object-cover rounded-full"
-                />
-              ) : (
-                <span className="text-brand-gold text-xs font-bold">
-                  {user?.full_name?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U'}
-                </span>
-              )}
-            </div>
+            <Avatar
+              src={user?.avatar_url}
+              name={user?.full_name}
+              email={user?.email}
+              size="sm"
+            />
             <div className="hidden lg:flex flex-col text-left">
               <span className="text-xs font-semibold text-gray-900 leading-tight">
                 {user?.full_name || user?.email?.split('@')[0] || 'User'}

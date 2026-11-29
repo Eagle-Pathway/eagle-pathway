@@ -30,7 +30,11 @@ interface ScholarshipState {
       suggested_revision?: string;
     }[];
   }>;
-  generateMagicSOP: (student: any, scholarship?: Partial<Scholarship> | null) => Promise<string>;
+  generateMagicSOP: (
+    student: any,
+    scholarship?: Partial<Scholarship> | null,
+    coWriteSections?: { hookNotes?: string; academicNotes?: string; institutionNotes?: string; impactNotes?: string }
+  ) => Promise<string>;
   
   // Persistence
   toggleSaveScholarship: (id: string) => void;
@@ -131,10 +135,10 @@ export const useScholarshipStore = create<ScholarshipState>((set, get) => ({
     }
   },
 
-  generateMagicSOP: async (student, scholarship) => {
+  generateMagicSOP: async (student, scholarship, coWriteSections) => {
     set({ isGeneratingMagicSOP: true });
     try {
-      return await scholarshipsService.generateMagicSOP(student, scholarship);
+      return await scholarshipsService.generateMagicSOP(student, scholarship, coWriteSections);
     } finally {
       set({ isGeneratingMagicSOP: false });
     }

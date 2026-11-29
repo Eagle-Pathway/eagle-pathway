@@ -47,12 +47,18 @@ function evaluateHeuristically(question: string, answer: string, scholarshipName
       improvements:
         'Scholarship selection committees strictly evaluate academic merit, leadership, and public impact. Citing personal relationships, travel desires, or casual reasons results in immediate disqualification. Reframe your answer around your field of study, research goals, and how this destination advances your long-term contribution to your community.',
       sampleAnswer: `I selected ${scholarshipName || 'this scholarship'} because its advanced academic curriculum and renowned research faculties in my discipline directly complement my undergraduate studies, allowing me to gain specialized knowledge that I plan to bring back to solve critical developmental challenges in my home country.`,
-      followUpQuestion: `How specifically does your proposed field of study at ${scholarshipName || 'our institution'} contribute to technological or social advancement in your home country?`,
+      followUpQuestion: `Let's break this down into a concrete step: What was one specific academic project or obstacle during your undergraduate studies that proved your dedication to your field?`,
+      difficultyLevel: 'foundational',
+      adaptiveScaffolding: {
+        starGuidance: 'Structure your thoughts using STAR: state the Situation (context), the Task required, the Action you specifically took, and the measurable Result.',
+        calibratedPrompt: `Let's break this down into a concrete step: What was one specific academic project or obstacle during your undergraduate studies that proved your dedication to your field?`,
+      },
     };
   }
 
   const score = Math.min(9, Math.max(4, Math.round(4 + wordCount / 40)));
   const verdict = score >= 8 ? 'Likely Award' : score >= 6 ? 'Competitive Contender' : 'Borderline / Needs Work';
+  const difficultyLevel = score >= 8 ? 'advanced' : score >= 6 ? 'standard' : 'foundational';
 
   return {
     score,
@@ -68,7 +74,18 @@ function evaluateHeuristically(question: string, answer: string, scholarshipName
     improvements:
       'Structure your response using the STAR method (Situation, Task, Action, Result). Anchor your reasoning in specific faculty research, course modules, or developmental goals in your home country.',
     sampleAnswer: `I chose ${scholarshipName || 'this scholarship'} because of its unique focus on high-impact practical research, which directly aligns with my goal of modernizing key infrastructure and mentoring young scholars in my home nation.`,
-    followUpQuestion: `Can you cite one specific laboratory, course module, or faculty member associated with ${scholarshipName || 'this scholarship'} that you intend to collaborate with?`,
+    followUpQuestion:
+      score >= 8
+        ? `Given your strong proposal, what is the single largest technical or socio-economic risk that could derail your thesis, and how will you mitigate it?`
+        : `Can you cite one specific laboratory, course module, or faculty member associated with ${scholarshipName || 'this scholarship'} that you intend to collaborate with?`,
+    difficultyLevel,
+    adaptiveScaffolding: {
+      starGuidance: 'Highlight your unique agency: emphasize what YOU personally spearheaded rather than passive team involvement.',
+      calibratedPrompt:
+        score >= 8
+          ? `Given your strong proposal, what is the single largest technical or socio-economic risk that could derail your thesis, and how will you mitigate it?`
+          : `Can you cite one specific laboratory, course module, or faculty member associated with ${scholarshipName || 'this scholarship'} that you intend to collaborate with?`,
+    },
   };
 }
 
@@ -160,13 +177,18 @@ Pillars (1-10 each):
 
 Rules:
 1. If the candidate's answer is casual, romantic, frivolous, or non-academic, overall score MUST be 1 or 2, and "redFlagWarning" must explain why.
-2. "followUpQuestion": Generate 1 sharp, probing follow-up question the committee chair would ask next to challenge their depth or press on a vague claim.
+2. Pedagogical Difficulty Calibration (~85% Sweet Spot):
+   - If candidate scores <= 4: "difficultyLevel" must be "foundational". "followUpQuestion" must break down the prompt into a concrete, scaffolded step with a bridging question.
+   - If candidate scores 5-7: "difficultyLevel" must be "standard". "followUpQuestion" tests faculty alignment or STAR action detail.
+   - If candidate scores >= 8: "difficultyLevel" must be "advanced". "followUpQuestion" tests research defense, risk mitigation, or comparative analysis.
 3. "sampleAnswer": Provide a 2-3 sentence, highly tailored model answer addressing THIS EXACT QUESTION for THIS SPECIFIC SCHOLARSHIP.
+4. "adaptiveScaffolding": Provide "starGuidance" (concrete tip applying STAR to this answer) and "calibratedPrompt" matching the followUpQuestion.
 
 Respond strictly with valid JSON:
 {
   "score": number,
   "verdict": "Likely Award" | "Competitive Contender" | "Borderline / Needs Work" | "Disqualification Risk",
+  "difficultyLevel": "foundational" | "standard" | "advanced",
   "pillars": {
     "academicRigor": number,
     "homeCountryImpact": number,
@@ -176,7 +198,11 @@ Respond strictly with valid JSON:
   "strengths": "1-2 concise sentences",
   "improvements": "1-2 concise sentences",
   "sampleAnswer": "2-3 concise sentences",
-  "followUpQuestion": "1 challenging follow-up question",
+  "followUpQuestion": "1 calibrated follow-up question",
+  "adaptiveScaffolding": {
+    "starGuidance": "1 actionable STAR advice sentence",
+    "calibratedPrompt": "calibrated follow-up question"
+  },
   "redFlagWarning": string | null
 }`;
 
@@ -203,9 +229,13 @@ Respond strictly with valid JSON:
             if (typeof parsed.score === 'number') {
               const score = Math.min(10, Math.max(1, Math.round(parsed.score)));
               const fallbackVerdict = score >= 8 ? 'Likely Award' : score >= 6 ? 'Competitive Contender' : score >= 4 ? 'Borderline / Needs Work' : 'Disqualification Risk';
+              const difficultyLevel = parsed.difficultyLevel || (score >= 8 ? 'advanced' : score >= 6 ? 'standard' : 'foundational');
+              const followUp = parsed.followUpQuestion || parsed.adaptiveScaffolding?.calibratedPrompt || null;
+
               return NextResponse.json({
                 score,
                 verdict: parsed.verdict || fallbackVerdict,
+                difficultyLevel,
                 pillars: {
                   academicRigor: parsed.pillars?.academicRigor ?? score,
                   homeCountryImpact: parsed.pillars?.homeCountryImpact ?? score,
@@ -216,7 +246,13 @@ Respond strictly with valid JSON:
                 strengths: parsed.strengths || 'Answer reviewed.',
                 improvements: parsed.improvements || 'Focus on academic alignment.',
                 sampleAnswer: parsed.sampleAnswer || 'Provide a structured, evidence-based answer.',
-                followUpQuestion: parsed.followUpQuestion || null,
+                followUpQuestion: followUp,
+                adaptiveScaffolding: {
+                  starGuidance:
+                    parsed.adaptiveScaffolding?.starGuidance ||
+                    'Structure your response using STAR: Situation, Task, Action, and measurable Result.',
+                  calibratedPrompt: followUp || 'How will you apply your degree to drive progress in your home nation?',
+                },
               });
             }
           } else {

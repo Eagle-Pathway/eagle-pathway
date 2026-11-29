@@ -19,6 +19,7 @@ import {
   Home,
 } from 'lucide-react';
 import { TutorCardSkeleton } from '@/components/ui/Skeletons';
+import Avatar from '@/components/ui/Avatar';
 
 function getTutorSubjects(tData: any): string[] {
   if (Array.isArray(tData?.subjects) && tData.subjects.length > 0) {
@@ -190,18 +191,11 @@ function TutorsContent() {
               <div className="space-y-3.5">
                 {/* Tutor Profile Header */}
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-brand-gold/20 text-brand-gold flex items-center justify-center font-bold text-xs flex-shrink-0 overflow-hidden">
-                    {t.user?.avatar_url ? (
-                      <img
-                        src={t.user.avatar_url}
-                        alt={t.user.full_name || 'Tutor'}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover rounded-full"
-                      />
-                    ) : (
-                      (t.user?.full_name || 'T').charAt(0).toUpperCase()
-                    )}
-                  </div>
+                  <Avatar
+                    src={t.user?.avatar_url}
+                    name={t.user?.full_name}
+                    size="md"
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">

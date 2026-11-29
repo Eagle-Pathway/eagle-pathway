@@ -24,6 +24,12 @@ interface SopReview {
   feedback: string;
   suggestions: string[];
   inline_comments?: SopInlineComment[];
+  institution_mismatch?: {
+    detected: boolean;
+    selected_target: string;
+    detected_in_text: string;
+    warning: string | null;
+  };
 }
 
 interface SopInlineComment {
@@ -36,7 +42,8 @@ interface SopInlineComment {
 
 const SYSTEM_PROMPT = `You are Eagle Pathway's scholarship writing reviewer.
 Evaluate statements of purpose for clarity, scholarship fit, evidence, specificity, and credibility.
-Return only valid JSON. For reviews use: {"score": number, "feedback": string, "suggestions": string[], "inline_comments": [{"paragraph_index": number, "quote": string, "severity": "strength" | "suggestion" | "critical", "comment": string, "suggested_revision": string}]}.
+CRITICAL: Check if the SOP text mentions a DIFFERENT destination university, scholarship, or institution than the target program provided in scholarship context (e.g. text addresses "University of Verona" while scholarship is "Politecnico di Milano"). If mismatched, include "institution_mismatch": {"detected": true, "selected_target": string, "detected_in_text": string, "warning": string}, add a critical inline_comment, and cap score below 60.
+Return only valid JSON. For reviews use: {"score": number, "feedback": string, "suggestions": string[], "institution_mismatch": {"detected": boolean, "selected_target": string, "detected_in_text": string, "warning": string | null}, "inline_comments": [{"paragraph_index": number, "quote": string, "severity": "strength" | "suggestion" | "critical", "comment": string, "suggested_revision": string}]}.
 For drafts use: {"draft": string}. Keep advice practical and student-centered.`;
 
 import { getCorsHeaders } from '../../../lib/cors';
@@ -127,6 +134,7 @@ export function normalizeSopReview(review: SopReview) {
     feedback: review.feedback || 'Review completed.',
     suggestions: Array.isArray(review.suggestions) ? review.suggestions.slice(0, 6) : [],
     inline_comments: inlineComments,
+    institution_mismatch: review.institution_mismatch,
   };
 }
 

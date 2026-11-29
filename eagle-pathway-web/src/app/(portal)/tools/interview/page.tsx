@@ -28,12 +28,19 @@ import {
   Copy,
   Check,
   TrendingUp,
+  GraduationCap,
 } from 'lucide-react';
 import Link from 'next/link';
+
+interface AdaptiveScaffolding {
+  starGuidance?: string;
+  calibratedPrompt?: string;
+}
 
 interface QuestionFeedback {
   score: number;
   verdict?: 'Likely Award' | 'Competitive Contender' | 'Borderline / Needs Work' | 'Disqualification Risk';
+  difficultyLevel?: 'foundational' | 'standard' | 'advanced';
   pillars?: {
     academicRigor: number;
     homeCountryImpact: number;
@@ -45,6 +52,7 @@ interface QuestionFeedback {
   improvements: string;
   sampleAnswer: string;
   followUpQuestion?: string | null;
+  adaptiveScaffolding?: AdaptiveScaffolding;
 }
 
 function MockInterviewInner() {
@@ -696,18 +704,36 @@ function MockInterviewInner() {
                 </div>
               </div>
 
-              {/* Adaptive Probing Follow-Up Question Card */}
+              {/* Adaptive Probing Follow-Up Question Card (Fab AI Dynamic Calibration) */}
               {currentFeedback.followUpQuestion && (
-                <div className="p-4 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
+                <div className="p-4 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
+                    <div className="flex items-center gap-2">
                       <Compass size={15} className="text-indigo-600" />
-                      <span>Adaptive Committee Follow-Up Probe</span>
+                      <span className="text-indigo-900 font-bold text-xs">
+                        Adaptive Committee Follow-Up Probe
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                          currentFeedback.difficultyLevel === 'advanced'
+                            ? 'bg-purple-100 text-purple-800'
+                            : currentFeedback.difficultyLevel === 'foundational'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-indigo-100 text-indigo-700'
+                        }`}
+                      >
+                        {currentFeedback.difficultyLevel === 'advanced'
+                          ? 'Advanced Depth Probe'
+                          : currentFeedback.difficultyLevel === 'foundational'
+                          ? 'Scaffolded Bridging Question'
+                          : 'Calibrated Pacing'}
+                      </span>
                     </div>
+
                     <button
                       type="button"
                       onClick={() => toggleSpeech(currentFeedback.followUpQuestion!)}
-                      className="text-[11px] text-indigo-700 hover:text-indigo-900 flex items-center gap-1 font-medium"
+                      className="text-[11px] text-indigo-700 hover:text-indigo-900 flex items-center gap-1 font-medium cursor-pointer"
                     >
                       <Volume2 size={13} />
                       <span>Listen to Probe</span>
@@ -718,10 +744,22 @@ function MockInterviewInner() {
                     &quot;{currentFeedback.followUpQuestion}&quot;
                   </p>
 
+                  {/* STAR Scaffolding Coach */}
+                  {currentFeedback.adaptiveScaffolding?.starGuidance && (
+                    <div className="p-2.5 bg-white/90 border border-indigo-100 rounded-lg text-xs space-y-1">
+                      <div className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-1">
+                        <span>💡 STAR Strategy Coaching</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        {currentFeedback.adaptiveScaffolding.starGuidance}
+                      </p>
+                    </div>
+                  )}
+
                   {!showFollowUpBox ? (
                     <button
                       onClick={() => setShowFollowUpBox(true)}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors shadow-2xs"
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors shadow-2xs cursor-pointer"
                     >
                       Answer Committee Follow-Up Probe
                     </button>
@@ -824,6 +862,33 @@ function MockInterviewInner() {
               <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Fit</span>
               <div className="text-base font-bold text-amber-700 mt-1">{avgCulturalFit}/10</div>
             </div>
+          </div>
+
+          {/* Human-in-the-Loop Tutor Escalation Loop (Fab AI Quality Ingredient) */}
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <GraduationCap size={16} className="text-brand-blue" />
+                <span className="font-bold text-xs text-blue-950 uppercase tracking-wider">
+                  1-on-1 Mock Interview Mentorship
+                </span>
+                {Number(averageScore) < 7 && (
+                  <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                    Recommended
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Rehearse your answers live with a verified international scholarship winner who has aced selection committee panels.
+              </p>
+            </div>
+            <Link
+              href="/tutors?subject=Interview+Prep"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue hover:bg-blue-800 text-white font-semibold text-xs transition-colors shrink-0 shadow-2xs"
+            >
+              <span>Book 1-on-1 Session</span>
+              <ArrowRight size={13} />
+            </Link>
           </div>
 
           {/* Action Buttons */}

@@ -1,6 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+vi.mock('@react-native-async-storage/async-storage', () => {
+  let store: Record<string, string> = {};
+  return {
+    default: {
+      getItem: vi.fn(async (key: string) => store[key] || null),
+      setItem: vi.fn(async (key: string, value: string) => {
+        store[key] = value;
+      }),
+      removeItem: vi.fn(async (key: string) => {
+        delete store[key];
+      }),
+      clear: vi.fn(async () => {
+        store = {};
+      }),
+    },
+  };
+});
+
 const { mockSupabase } = vi.hoisted(() => ({
   mockSupabase: {
     from: vi.fn(),

@@ -27,6 +27,7 @@ import {
   FileCheck,
   Smartphone,
 } from 'lucide-react';
+import Avatar from '@/components/ui/Avatar';
 
 interface NavItem {
   name: string;
@@ -291,11 +292,12 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
           href="/profile"
           className={`flex items-center ${isCollapsed ? 'justify-center px-0' : 'px-2'} py-2 mb-2 rounded-xl hover:bg-gray-50 transition-colors group`}
         >
-          <div className="h-8 w-8 rounded-full bg-brand-gold/20 flex items-center justify-center flex-shrink-0">
-            <span className="text-brand-gold text-xs font-bold">
-              {user?.full_name?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U'}
-            </span>
-          </div>
+          <Avatar
+            src={user?.avatar_url}
+            name={user?.full_name}
+            email={user?.email}
+            size="sm"
+          />
           {!isCollapsed && (
             <div className="ml-3 flex-1 min-w-0 animate-in fade-in duration-300">
               <p className="text-sm font-medium text-gray-900 truncate">

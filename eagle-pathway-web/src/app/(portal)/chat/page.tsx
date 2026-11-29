@@ -15,6 +15,7 @@ import {
   Video,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
+import Avatar from '@/components/ui/Avatar';
 
 interface ChatConversation {
   id: string;
@@ -232,17 +233,11 @@ export default function ChatPage() {
                     isSelected ? 'bg-brand-blue/5 border-l-4 border-brand-blue' : 'hover:bg-slate-50/70'
                   }`}
                 >
-                  <div className="w-10 h-10 rounded-full bg-brand-gold/15 text-brand-gold ring-1 ring-brand-gold/30 flex items-center justify-center font-bold text-xs flex-shrink-0 overflow-hidden">
-                    {conv.avatarUrl ? (
-                      <img
-                        src={conv.avatarUrl}
-                        alt={conv.partnerName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      conv.partnerName.slice(0, 2).toUpperCase()
-                    )}
-                  </div>
+                  <Avatar
+                    src={conv.avatarUrl}
+                    name={conv.partnerName}
+                    size="md"
+                  />
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
@@ -272,17 +267,11 @@ export default function ChatPage() {
             {/* Thread Header */}
             <div className="h-16 px-6 bg-white border-b border-slate-200/80 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-brand-gold/15 text-brand-gold ring-1 ring-brand-gold/30 flex items-center justify-center font-bold text-xs">
-                  {activePartner.avatarUrl ? (
-                    <img
-                      src={activePartner.avatarUrl}
-                      alt={activePartner.partnerName}
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  ) : (
-                    activePartner.partnerName.slice(0, 2).toUpperCase()
-                  )}
-                </div>
+                <Avatar
+                  src={activePartner.avatarUrl}
+                  name={activePartner.partnerName}
+                  size="md"
+                />
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
                     {activePartner.partnerName}

@@ -24,6 +24,7 @@ import {
 import { formatDate } from '@/lib/date';
 import { getErrorMessage } from '@/utils/errorHandler';
 import { DetailHeroSkeleton } from '@/components/ui/Skeletons';
+import Avatar from '@/components/ui/Avatar';
 
 function getTutorSubjects(tData: any): string[] {
   if (Array.isArray(tData?.subjects) && tData.subjects.length > 0) {
@@ -221,18 +222,12 @@ export default function TutorProfilePage() {
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-xl border border-slate-200/80 p-6 md:p-7 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row items-start gap-5">
-              <div className="w-16 h-16 rounded-full bg-brand-gold/15 text-brand-gold ring-1 ring-brand-gold/30 flex items-center justify-center font-bold text-lg shadow-xs overflow-hidden flex-shrink-0">
-                {tutor.user?.avatar_url ? (
-                  <img
-                    src={tutor.user.avatar_url}
-                    alt={tutor.user.full_name || 'Tutor'}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  (tutor.user?.full_name || 'Tutor').slice(0, 2).toUpperCase()
-                )}
-              </div>
+              <Avatar
+                src={tutor.user?.avatar_url}
+                name={tutor.user?.full_name}
+                size="xl"
+                className="shadow-xs"
+              />
 
               <div className="space-y-1.5 flex-1">
                 <div className="flex flex-wrap items-center gap-2">

@@ -11,11 +11,17 @@ const SCHOLARSHIP_DETAIL_CACHE_PREFIX = 'eagle_scholarship_detail_';
 const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
 const SOP_AI_API_URL = process.env.EXPO_PUBLIC_EAGLE_AI_API_URL;
 
-interface SOPFeedback {
+export interface SOPFeedback {
   score: number;
   feedback: string;
   suggestions: string[];
   inline_comments?: SOPInlineComment[];
+  institution_mismatch?: {
+    detected: boolean;
+    selected_target: string;
+    detected_in_text: string;
+    warning: string | null;
+  };
 }
 
 interface SOPInlineComment {
@@ -23,6 +29,11 @@ interface SOPInlineComment {
   quote: string;
   severity: 'strength' | 'suggestion' | 'critical';
   comment: string;
+  hint_ladder?: {
+    level1_socratic?: string;
+    level2_starter?: string;
+    level3_model?: string;
+  };
   suggested_revision?: string;
 }
 
@@ -120,13 +131,13 @@ export const scholarshipsService = {
 
       // Save to local offline cache if this was a general list fetch (no search filter)
       if (!searchTerm && (!filters?.fundingType && !filters?.degreeLevel) && data && Array.isArray(data)) {
-        AsyncStorage.setItem(SCHOLARSHIPS_CACHE_KEY, JSON.stringify(data)).catch(() => {});
+        AsyncStorage.setItem(SCHOLARSHIPS_CACHE_KEY, JSON.stringify(data)).catch(() => { });
       }
 
       let result = (data || []) as Scholarship[];
       if (filters?.degreeLevel && filters.degreeLevel.toLowerCase() !== 'all') {
         const targetDeg = filters.degreeLevel.toLowerCase();
-        result = result.filter(s => 
+        result = result.filter(s =>
           s.degree_levels && s.degree_levels.some(d => d.toLowerCase() === targetDeg)
         );
       }
@@ -158,7 +169,7 @@ export const scholarshipsService = {
 
             if (filters?.degreeLevel && filters.degreeLevel.toLowerCase() !== 'all') {
               const targetDeg = filters.degreeLevel.toLowerCase();
-              filtered = filtered.filter(s => 
+              filtered = filtered.filter(s =>
                 s.degree_levels && s.degree_levels.some(d => d.toLowerCase() === targetDeg)
               );
             }
@@ -200,7 +211,7 @@ export const scholarshipsService = {
           const cached = JSON.parse(cachedRaw) as Scholarship[];
           if (Array.isArray(cached)) return cached.length;
         }
-      } catch {}
+      } catch { }
       return 0;
     }
   },
@@ -216,7 +227,7 @@ export const scholarshipsService = {
       if (error) throw error;
 
       if (data) {
-        AsyncStorage.setItem(detailKey, JSON.stringify(data)).catch(() => {});
+        AsyncStorage.setItem(detailKey, JSON.stringify(data)).catch(() => { });
       }
       return data as Scholarship;
     } catch (networkError: any) {
@@ -314,19 +325,19 @@ export const scholarshipsService = {
             .select('id, file_path')
             .eq('user_id', params.userId)
             .eq('document_type', params.documentType);
-          
+
           if (existingDocs && existingDocs.length > 0) {
             for (const existing of existingDocs) {
               if (existing.file_path && existing.file_path !== 'cloud_link') {
-                await supabase.storage.from('documents').remove([existing.file_path]).catch(() => {});
+                await supabase.storage.from('documents').remove([existing.file_path]).catch(() => { });
               }
               try {
                 await supabase.from('documents').delete().eq('id', existing.id);
-              } catch {}
+              } catch { }
             }
           }
         }
-      } catch {}
+      } catch { }
     }
 
     // 2. Pure Cloud Link / Text Mode (Zero Supabase Storage)
@@ -397,7 +408,7 @@ export const scholarshipsService = {
   async deleteDocument(doc: { id: string; file_path?: string | null }): Promise<void> {
     // Best-effort storage cleanup; the row deletion is what matters for the vault.
     if (doc.file_path) {
-      await supabase.storage.from('documents').remove([doc.file_path]).catch(() => {});
+      await supabase.storage.from('documents').remove([doc.file_path]).catch(() => { });
     }
     const { error } = await supabase.from('documents').delete().eq('id', doc.id);
     if (error) throw error;
@@ -420,26 +431,26 @@ export const scholarshipsService = {
     });
   },
   async updateSOPContent(applicationId: string, content: string): Promise<void> {
-    const { error } = await supabase.rpc('increment_sop_draft', { 
-      application_id: applicationId, 
-      new_content: content 
+    const { error } = await supabase.rpc('increment_sop_draft', {
+      application_id: applicationId,
+      new_content: content
     });
     if (error) throw error;
   },
 
   async getSOPFeedback(content: string, scholarshipId?: string, studentId?: string): Promise<SOPFeedback> {
     const wordCount = content.split(/\s+/).filter(w => w.length > 0).length;
-    
+
     let scholarship: Scholarship | null = null;
     let student: User | null = null;
-    
+
     if (scholarshipId) {
-       const { data } = await supabase.from('scholarships').select('*').eq('id', scholarshipId).single();
-       scholarship = data;
+      const { data } = await supabase.from('scholarships').select('*').eq('id', scholarshipId).single();
+      scholarship = data;
     }
     if (studentId) {
-       const { data } = await supabase.from('users').select('*').eq('id', studentId).single();
-       student = data;
+      const { data } = await supabase.from('users').select('*').eq('id', studentId).single();
+      student = data;
     }
 
     try {
@@ -473,6 +484,50 @@ export const scholarshipsService = {
 
     await new Promise(r => setTimeout(r, 600));
 
+    const targetTitle = scholarship?.name || scholarship?.organization || '';
+    const uniMatch = content.match(/\b(University of [A-Z][a-z]+|Politecnico di [A-Z][a-z]+|Universit[a-z]+ [A-Z][a-z]+|College of [A-Z][a-z]+|Institute of [A-Z][a-z]+)\b/i);
+    let institutionMismatch: { detected: boolean; selected_target: string; detected_in_text: string; warning: string | null } | undefined = undefined;
+    if (uniMatch && targetTitle) {
+      const detectedName = uniMatch[0].trim();
+      const targetNorm = targetTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const detectedNorm = detectedName.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!targetNorm.includes(detectedNorm) && !detectedNorm.includes(targetNorm)) {
+        institutionMismatch = {
+          detected: true,
+          selected_target: targetTitle,
+          detected_in_text: detectedName,
+          warning: `Critical Discrepancy: Your selected target is "${targetTitle}", but your Statement of Purpose explicitly addresses "${detectedName}". Selection committees immediately disqualify applications addressed to another institution.`,
+        };
+      }
+    }
+
+    if (institutionMismatch?.detected) {
+      return {
+        score: 45,
+        feedback: `CRITICAL ALERT: Your draft addresses "${institutionMismatch.detected_in_text}", but you selected "${institutionMismatch.selected_target}". An admissions board will immediately disqualify this file. Align your target institution before submitting.`,
+        institution_mismatch: institutionMismatch,
+        suggestions: [
+          `Correct all mentions of "${institutionMismatch.detected_in_text}" to "${institutionMismatch.selected_target}" immediately`,
+          "Ensure faculty and laboratory references match the target university curriculum",
+          "Re-audit draft once the institution name has been corrected"
+        ],
+        inline_comments: [
+          {
+            paragraph_index: 0,
+            quote: uniMatch ? uniMatch[0] : content.slice(0, 80),
+            severity: 'critical',
+            comment: `CRITICAL TARGET MISMATCH: Statement explicitly addresses ${institutionMismatch.detected_in_text} instead of ${institutionMismatch.selected_target}.`,
+            suggested_revision: `I am applying to ${institutionMismatch.selected_target} to advance my academic focus...`,
+            hint_ladder: {
+              level1_socratic: `Which institution are you actually applying to? How does referencing ${institutionMismatch.detected_in_text} appear to the admissions board of ${institutionMismatch.selected_target}?`,
+              level2_starter: `Align your target: "I am applying to the postgraduate program at ${institutionMismatch.selected_target} to..."`,
+              level3_model: `I am applying to ${institutionMismatch.selected_target} to advance my academic focus...`,
+            }
+          }
+        ]
+      };
+    }
+
     if (wordCount < 150) {
       return {
         score: 35,
@@ -485,8 +540,8 @@ export const scholarshipsService = {
       };
     }
 
-    const hasSpecificMatch = scholarship && scholarship.fields_of_study?.some(f => 
-      content.toLowerCase().includes(f.toLowerCase()) || 
+    const hasSpecificMatch = scholarship && scholarship.fields_of_study?.some(f =>
+      content.toLowerCase().includes(f.toLowerCase()) ||
       (student?.academic_summary?.toLowerCase().includes(f.toLowerCase()))
     );
 
@@ -578,15 +633,21 @@ export const scholarshipsService = {
             }));
           }
         }
-      } catch {}
+      } catch { }
       return [];
     }
   },
 
-  async generateMagicSOP(student: User, scholarship?: Partial<Scholarship> | null): Promise<string> {
+  async generateMagicSOP(
+    student: User,
+    scholarship?: Partial<Scholarship> | null,
+    coWriteSections?: { hookNotes?: string; academicNotes?: string; institutionNotes?: string; impactNotes?: string }
+  ): Promise<string> {
     try {
       const remoteDraft = await requestSOPAI<{ draft: string }>({
         action: 'draft',
+        writingMode: coWriteSections ? 'co_writer' : 'instant',
+        coWriteSections,
         student,
         scholarship: scholarship as Scholarship,
       });
@@ -595,7 +656,7 @@ export const scholarshipsService = {
     } catch (error) {
       console.warn('Remote SOP draft unavailable, using local fallback:', error);
     }
-    
+
     await new Promise(r => setTimeout(r, 800));
 
     const name = student?.full_name || 'Applicant';
@@ -604,8 +665,8 @@ export const scholarshipsService = {
     const subjects = (student?.interested_subjects && student.interested_subjects.length > 0)
       ? student.interested_subjects.join(', ')
       : (student?.target_departments && student.target_departments.length > 0)
-      ? student.target_departments.join(', ')
-      : 'Academic Excellence & Innovation';
+        ? student.target_departments.join(', ')
+        : 'Academic Excellence & Innovation';
     const targetDegree = student?.target_degree_level || 'Degree Program';
     const targetCountry = (student?.target_countries && student.target_countries.length > 0)
       ? student.target_countries.join(', ')
@@ -613,7 +674,27 @@ export const scholarshipsService = {
 
     const scholarshipTitle = scholarship?.name || 'Academic Scholarship Program';
     const orgName = scholarship?.organization || 'Scholarship Committee';
-    const summary = student?.academic_summary 
+
+    if (coWriteSections) {
+      return `STATEMENT OF PURPOSE (CO-WRITTEN SCHOLAR DRAFT)
+
+1. INTELLECTUAL HOOK & PROBLEM STATEMENT
+${coWriteSections.hookNotes || `Across Ethiopia and emerging African economies, specialized academic expertise in ${subjects} is vital to solve pressing infrastructure bottlenecks.`} As an aspiring ${targetDegree} candidate, I am applying for ${scholarshipTitle} with ${orgName} to bridge the gap between academic research and scalable community impact.
+
+2. ACADEMIC FOUNDATION & CAPSTONE EXPERIENCE
+${coWriteSections.academicNotes || `During my studies (${gradeLevel}, GPA: ${gpaStr}), I developed advanced empirical and analytical competencies in ${subjects}. My capstone research and practical lab projects validated my capacity to conduct rigorous postgraduate inquiry.`}
+
+3. TARGET INSTITUTION & RESEARCH ALIGNMENT
+${coWriteSections.institutionNotes || `The advanced research laboratories and renowned faculty at ${scholarshipTitle} provide the ideal environment for my academic plan. Studying in ${targetCountry} will equip me with specialized global methodologies directly applicable to my domain.`}
+
+4. KNOWLEDGE TRANSFER & FUTURE IMPACT IN ETHIOPIA
+${coWriteSections.impactNotes || `Upon graduation, I will return to Ethiopia to integrate these advanced methodologies into our regional institutions, mentor emerging African scholars, and establish enduring academic bridges.`}
+
+Sincerely,
+${name}`;
+    }
+
+    const summary = student?.academic_summary
       ? `My academic highlights: "${student.academic_summary}".`
       : `Throughout my academic journey, I have maintained high standards of academic rigor, curiosity, and proactive engagement.`;
 
@@ -720,7 +801,7 @@ ${name}`;
         description: payload.description || 'Community suggested scholarship.',
         requirements: payload.requirements || ['See official website for full requirements'],
         benefits: { 'funding': payload.funding_details || 'See official site' },
-        
+
         // Structured Benefits
         tuition_coverage: payload.tuition_coverage || 'full',
         stipend_provided: payload.stipend_provided ?? false,

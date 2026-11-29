@@ -7,6 +7,9 @@ export interface AnswerFeedback {
   score: number;
   feedback: string;
   tips: string[];
+  difficultyLevel?: 'foundational' | 'standard' | 'advanced';
+  starGuidance?: string;
+  followUpQuestion?: string;
 }
 
 async function postInterviewAI<T>(body: Record<string, unknown>): Promise<T | null> {
@@ -68,7 +71,31 @@ export function localAnswerFeedback(_question: string, answer: string): AnswerFe
       ? 'Decent answer. Add a concrete example and connect it to the scholarship.'
       : 'Too thin. Expand with a real example and a clear structure.';
 
-  return { score, feedback, tips: tips.slice(0, 4) };
+  const difficultyLevel: 'foundational' | 'standard' | 'advanced' =
+    score >= 75 ? 'advanced' : score >= 55 ? 'standard' : 'foundational';
+
+  const starGuidance =
+    score >= 75
+      ? 'STAR Coaching: Quantify your results and mention how you managed unforeseen project risks.'
+      : score >= 55
+      ? 'STAR Coaching: Clearly isolate the Action YOU personally spearheaded from general group work.'
+      : 'STAR Coaching: Ground your answer in one concrete academic setback or capstone experience.';
+
+  const followUpQuestion =
+    score >= 75
+      ? 'What is the greatest socio-economic risk to your long-term research goal in Ethiopia, and how will you solve it?'
+      : score >= 55
+      ? 'Can you share a specific technical module or faculty advisor at this institution you plan to collaborate with?'
+      : 'Let us take a step back: What is one real-world challenge in your community that motivates you to study this?';
+
+  return {
+    score,
+    feedback,
+    tips: tips.slice(0, 4),
+    difficultyLevel,
+    starGuidance,
+    followUpQuestion,
+  };
 }
 
 export const interviewService = {

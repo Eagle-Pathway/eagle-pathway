@@ -9,6 +9,7 @@ import {
   DEFAULT_SCHOLARSHIPS,
   ScholarshipOption,
 } from '@/lib/scholarshipCatalog';
+import Link from 'next/link';
 import {
   Sparkles,
   FileText,
@@ -25,12 +26,27 @@ import {
   Scale,
   Wand2,
   Check,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  ArrowRight,
+  GraduationCap,
+  AlertTriangle,
+  Send,
+  MessageSquare,
 } from 'lucide-react';
+
+interface HintLadder {
+  level1_socratic?: string;
+  level2_starter?: string;
+  level3_model?: string;
+}
 
 interface InlineComment {
   quote: string;
   severity: 'strength' | 'suggestion' | 'critical';
   comment: string;
+  hint_ladder?: HintLadder;
   suggested_revision?: string;
 }
 
@@ -40,9 +56,17 @@ interface ClicheItem {
   recommended_fix: string;
 }
 
+interface InstitutionMismatch {
+  detected: boolean;
+  selected_target: string;
+  detected_in_text: string;
+  warning: string | null;
+}
+
 interface SopReport {
   score: number;
   verdict?: 'Likely Interview / Finalist' | 'Competitive Pool (Borderline)' | 'Probable Board Rejection';
+  institution_mismatch?: InstitutionMismatch;
   rubrics?: {
     academicAlignment: number;
     narrativeOriginality: number;
@@ -76,6 +100,7 @@ function SopReviewerInner() {
   const [targetApplicationId, setTargetApplicationId] = useState(queryAppId || '');
   const [applications, setApplications] = useState<any[]>([]);
   const [appliedQuotes, setAppliedQuotes] = useState<Set<string>>(new Set());
+  const [revealedHints, setRevealedHints] = useState<Record<number, { level2?: boolean; level3?: boolean }>>({});
 
   // Word & Char counter
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
@@ -148,6 +173,7 @@ function SopReviewerInner() {
     setIsReviewing(true);
     setSopNotice(null);
     setAppliedQuotes(new Set());
+    setRevealedHints({});
     try {
       const res = await fetch('/api/sop-review', {
         method: 'POST',
@@ -367,6 +393,43 @@ function SopReviewerInner() {
         <div className="lg:col-span-5 space-y-4">
           {report ? (
             <div className="space-y-4 animate-in fade-in duration-200">
+              {/* Critical Target Program Mismatch Alert */}
+              {report.institution_mismatch?.detected && (
+                <div className="bg-rose-50 border-2 border-rose-300 rounded-xl p-4 flex items-start gap-3 text-rose-950 shadow-xs animate-in fade-in duration-200">
+                  <div className="p-2 rounded-lg bg-rose-100 text-rose-700 shrink-0 mt-0.5">
+                    <AlertTriangle size={18} />
+                  </div>
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-rose-900">
+                        Target Institution Mismatch
+                      </h4>
+                      <span className="px-2 py-0.5 text-[10px] font-black uppercase rounded-full bg-rose-200 text-rose-900">
+                        Immediate Disqualification Risk
+                      </span>
+                    </div>
+                    <p className="text-xs text-rose-900 leading-relaxed">
+                      You selected <strong>&quot;{report.institution_mismatch.selected_target}&quot;</strong>, but your statement explicitly addresses <strong>&quot;{report.institution_mismatch.detected_in_text}&quot;</strong>.
+                    </p>
+                    <p className="text-[11px] text-rose-800 leading-relaxed">
+                      Admissions committees instantly reject applications addressed to another institution. Ensure your target selection and statement text align before submitting.
+                    </p>
+                    {report.institution_mismatch.detected_in_text && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedProgramMode('custom');
+                          setScholarshipName(report.institution_mismatch?.detected_in_text || '');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] transition-colors mt-1 shadow-2xs cursor-pointer"
+                      >
+                        <span>Set target program to &quot;{report.institution_mismatch.detected_in_text}&quot;</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Score & Verdict Card */}
               <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -532,62 +595,209 @@ function SopReviewerInner() {
                 )}
               </div>
 
-              {/* Inline Comments with 1-Click Apply Revision */}
+              {/* Progressive Socratic Hint Ladder (Fab AI / Pedagogical Scaffolding) */}
               {report.inline_comments && report.inline_comments.length > 0 && (
-                <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-3">
+                <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <h4 className="font-semibold text-xs text-slate-900 uppercase tracking-wider">
-                      Interactive Sentence Revisions
-                    </h4>
-                    <span className="text-[10px] text-slate-400">1-Click Drop-In</span>
+                    <div>
+                      <h4 className="font-semibold text-xs text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <span>Socratic Coaching &amp; Hint Ladders</span>
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 text-brand-blue uppercase">
+                          Pedagogical Mode
+                        </span>
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Refine committee flags step-by-step using progressive scaffolding to keep your authentic voice.
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="space-y-3">
-                    {report.inline_comments.map((comment, i) => (
-                      <div
-                        key={i}
-                        className="p-3 rounded-xl border border-slate-200/70 bg-slate-50/50 space-y-2 text-xs"
-                      >
-                        <blockquote className="italic text-slate-600 border-l-2 border-brand-blue pl-2 text-[11px]">
-                          &quot;{comment.quote}&quot;
-                        </blockquote>
-                        <p className="text-slate-800 font-medium">{comment.comment}</p>
-                        {comment.suggested_revision && (
-                          <div className="bg-emerald-50 text-emerald-950 p-2.5 rounded-lg border border-emerald-200/70 space-y-2">
-                            <div>
-                              <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-0.5">
-                                Committee Model Rewrite:
-                              </span>
-                              <p className="text-xs leading-relaxed italic">
-                                &quot;{comment.suggested_revision}&quot;
-                              </p>
-                            </div>
+                  <div className="space-y-3.5">
+                    {report.inline_comments.map((comment, i) => {
+                      const ladder = comment.hint_ladder;
+                      const isLevel2Open = revealedHints[i]?.level2;
+                      const isLevel3Open = revealedHints[i]?.level3;
+                      const modelRevision = ladder?.level3_model || comment.suggested_revision;
 
-                            <button
-                              type="button"
-                              onClick={() => handleApplyRevision(comment.quote, comment.suggested_revision)}
-                              disabled={appliedQuotes.has(comment.quote)}
-                              className="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[11px] shadow-2xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                      return (
+                        <div
+                          key={i}
+                          className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 space-y-2.5 text-xs transition-all"
+                        >
+                          {/* Quote with Severity */}
+                          <div className="flex items-start justify-between gap-2">
+                            <blockquote className="italic text-slate-700 border-l-2 border-brand-blue pl-2.5 text-[11px] flex-1">
+                              &quot;{comment.quote}&quot;
+                            </blockquote>
+                            <span
+                              className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${
+                                comment.severity === 'critical'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : comment.severity === 'strength'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
                             >
-                              {appliedQuotes.has(comment.quote) ? (
-                                <>
-                                  <Check size={12} />
-                                  <span>Applied to Draft</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Wand2 size={12} />
-                                  <span>Apply Revision to Draft</span>
-                                </>
-                              )}
-                            </button>
+                              {comment.severity}
+                            </span>
                           </div>
-                        )}
-                      </div>
-                    ))}
+
+                          {/* Diagnostic Observation */}
+                          <p className="text-slate-800 font-medium leading-relaxed">{comment.comment}</p>
+
+                          {/* Step 1: Socratic Inquiry (Always Visible) */}
+                          <div className="bg-blue-50/70 border border-blue-200/60 rounded-lg p-2.5 space-y-1">
+                            <div className="flex items-center gap-1.5 text-blue-900 font-bold text-[10px] uppercase tracking-wider">
+                              <HelpCircle size={13} className="text-blue-600" />
+                              <span>Level 1 · Socratic Reflection</span>
+                            </div>
+                            <p className="text-xs text-blue-950 font-normal leading-relaxed">
+                              {ladder?.level1_socratic ||
+                                `What specific metric, coursework module, or faculty research validates this claim?`}
+                            </p>
+                          </div>
+
+                          {/* Step 2: Structural Starter / Framework */}
+                          <div className="space-y-1.5">
+                            {!isLevel2Open ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedHints((prev) => ({
+                                    ...prev,
+                                    [i]: { ...prev[i], level2: true },
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-brand-blue hover:text-blue-800 transition-colors py-0.5 cursor-pointer"
+                              >
+                                <ChevronDown size={13} />
+                                <span>Reveal Level 2 Hint · Framing Template &amp; Sentence Starter</span>
+                              </button>
+                            ) : (
+                              <div className="bg-amber-50/70 border border-amber-200/70 rounded-lg p-2.5 space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-amber-900 font-bold text-[10px] uppercase tracking-wider">
+                                    Level 2 · Structural Sentence Starter
+                                  </span>
+                                  <span className="text-[10px] text-amber-700 font-medium">Scaffolding active</span>
+                                </div>
+                                <p className="text-xs text-amber-950 italic leading-relaxed">
+                                  {ladder?.level2_starter ||
+                                    `Framing template: "During my academic project in [Field], I addressed [Problem] by applying [Method], resulting in..."`}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Step 3: Committee Model Rewrite (Anti-Crutch Shielded) */}
+                          {modelRevision && (
+                            <div className="space-y-1.5 pt-1 border-t border-slate-200/60">
+                              {!isLevel3Open ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedHints((prev) => ({
+                                      ...prev,
+                                      [i]: { ...prev[i], level3: true },
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-slate-800 transition-colors py-0.5 cursor-pointer"
+                                >
+                                  <ChevronDown size={13} />
+                                  <span>Reveal Level 3 · Committee Model Rewrite (Drop-In)</span>
+                                </button>
+                              ) : (
+                                <div className="bg-emerald-50 text-emerald-950 p-2.5 rounded-lg border border-emerald-200/70 space-y-2">
+                                  <div>
+                                    <div className="flex items-center justify-between mb-0.5">
+                                      <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
+                                        Level 3 · Committee Model Rewrite:
+                                      </span>
+                                      <span className="text-[10px] text-emerald-700 font-medium">Full Solution</span>
+                                    </div>
+                                    <p className="text-xs leading-relaxed italic">
+                                      &quot;{modelRevision}&quot;
+                                    </p>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApplyRevision(comment.quote, modelRevision)}
+                                    disabled={appliedQuotes.has(comment.quote)}
+                                    className="px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[11px] shadow-2xs flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {appliedQuotes.has(comment.quote) ? (
+                                      <>
+                                        <Check size={12} />
+                                        <span>Applied to Draft</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Wand2 size={12} />
+                                        <span>Apply Revision to Draft</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
+
+              {/* Official Admissions Consultant Escalation Bridge */}
+              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white border border-slate-800 rounded-2xl p-5 shadow-sm space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-brand-gold/20 text-brand-gold flex items-center justify-center font-black text-sm">
+                      ✨
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-white uppercase tracking-wider">
+                          1-on-1 Admissions Consultant Review
+                        </span>
+                        <span className="text-[10px] font-bold bg-brand-gold text-slate-950 px-2 py-0.5 rounded-full">
+                          Official Team
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300">
+                        Senior European &amp; Italian university admissions experts
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Want our dedicated admissions consultants to conduct a comprehensive line-by-line audit, committee stress-test, and final polish of your Statement of Purpose? Contact our team directly:
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <a
+                    href="https://t.me/Italy_premiumservice"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs transition-colors shadow-2xs"
+                  >
+                    <Send size={14} />
+                    <span>Telegram: @Italy_premiumservice</span>
+                  </a>
+
+                  <a
+                    href="https://wa.me/4915215828900?text=Hello%20Eagle%20Pathway%2C%20I%20would%20like%20to%20request%20a%201-on-1%20SOP%20Review%20for%20my%20application."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors shadow-2xs"
+                  >
+                    <MessageSquare size={14} />
+                    <span>WhatsApp: +49 152 158 28900</span>
+                  </a>
+                </div>
+              </div>
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-slate-200/80 p-6 text-center space-y-3.5 shadow-xs">

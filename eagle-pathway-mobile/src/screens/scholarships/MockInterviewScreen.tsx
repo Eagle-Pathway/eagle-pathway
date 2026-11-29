@@ -126,10 +126,45 @@ export function MockInterviewScreen() {
                 <View>
                   <View style={s.feedbackCard}>
                     <View style={s.scoreRow}>
-                      <Text style={s.scoreLabel}>Answer score</Text>
+                      <View>
+                        <Text style={s.scoreLabel}>Answer score</Text>
+                        {feedback.difficultyLevel && (
+                          <View style={[
+                            s.diffBadge,
+                            feedback.difficultyLevel === 'advanced' ? s.diffAdvanced :
+                            feedback.difficultyLevel === 'foundational' ? s.diffFoundational : s.diffStandard
+                          ]}>
+                            <Text style={s.diffBadgeText}>
+                              {feedback.difficultyLevel === 'advanced' ? 'Advanced Depth Probe' :
+                               feedback.difficultyLevel === 'foundational' ? 'Scaffolded Bridging' : 'Calibrated Pacing'}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
                       <Text style={[s.scoreValue, { color: feedback.score >= 75 ? Colors.green : feedback.score >= 55 ? Colors.goldDark : Colors.red }]}>{feedback.score}/100</Text>
                     </View>
                     <Text style={s.feedbackText}>{feedback.feedback}</Text>
+
+                    {feedback.starGuidance && (
+                      <View style={s.starCard}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                          <Ionicons name="sparkles" size={14} color={Colors.blue} />
+                          <Text style={s.starTitle}>STAR Strategy Coaching</Text>
+                        </View>
+                        <Text style={s.starText}>{feedback.starGuidance}</Text>
+                      </View>
+                    )}
+
+                    {feedback.followUpQuestion && (
+                      <View style={s.followUpCard}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                          <Ionicons name="compass-outline" size={15} color={Colors.blueDark} />
+                          <Text style={s.followUpTitle}>Adaptive Follow-Up Probe</Text>
+                        </View>
+                        <Text style={s.followUpText}>"{feedback.followUpQuestion}"</Text>
+                      </View>
+                    )}
+
                     {feedback.tips.map((tip, i) => (
                       <View key={i} style={s.tipRow}>
                         <Ionicons name="bulb-outline" size={16} color={Colors.gold} />
@@ -158,6 +193,26 @@ export function MockInterviewScreen() {
               <Text style={[s.body, { textAlign: 'center' }]}>
                 Keep practicing — strong interview answers are specific, structured, and tied to the scholarship's mission.
               </Text>
+
+              {/* Human-in-the-Loop Tutor Escalation Bridge */}
+              <View style={s.tutorBridgeCard}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <Ionicons name="school" size={20} color={Colors.blue} />
+                  <Text style={s.tutorBridgeTitle}>1-on-1 Mock Interview Mentorship</Text>
+                </View>
+                <Text style={s.tutorBridgeSub}>
+                  Rehearse live with a verified international scholarship winner who has navigated authentic selection panels.
+                </Text>
+                <TouchableOpacity
+                  style={s.tutorBridgeBtn}
+                  onPress={() => router.push('/(tabs)/tutors')}
+                  activeOpacity={0.85}
+                >
+                  <Text style={s.tutorBridgeBtnText}>Book 1-on-1 Interview Session</Text>
+                  <Ionicons name="arrow-forward" size={14} color={Colors.white} />
+                </TouchableOpacity>
+              </View>
+
               <TouchableOpacity style={s.primaryBtn} onPress={start} activeOpacity={0.85}>
                 <Text style={s.primaryBtnText}>Practice again</Text>
               </TouchableOpacity>
@@ -198,4 +253,20 @@ const s = StyleSheet.create({
   summaryScore: { alignItems: 'center', marginBottom: Spacing.xl },
   summaryNum: { fontSize: 56, fontWeight: Typography.bold },
   summaryLbl: { fontSize: Typography.sm, color: Colors.textSecondary },
+  diffBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.full, marginTop: 4 },
+  diffAdvanced: { backgroundColor: '#EDE9FE' },
+  diffFoundational: { backgroundColor: '#FEF3C7' },
+  diffStandard: { backgroundColor: '#E0E7FF' },
+  diffBadgeText: { fontSize: 10, fontWeight: Typography.bold, color: Colors.blueDark, textTransform: 'uppercase' },
+  starCard: { backgroundColor: '#EFF6FF', borderRadius: Radius.md, padding: Spacing.sm, marginBottom: Spacing.md, borderWidth: 1, borderColor: '#BFDBFE' },
+  starTitle: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.blue, textTransform: 'uppercase' },
+  starText: { fontSize: Typography.sm, color: Colors.text, lineHeight: 18 },
+  followUpCard: { backgroundColor: '#F8FAFC', borderRadius: Radius.md, padding: Spacing.sm, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.border },
+  followUpTitle: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.blueDark, textTransform: 'uppercase' },
+  followUpText: { fontSize: Typography.sm, color: Colors.text, fontStyle: 'italic', lineHeight: 18 },
+  tutorBridgeCard: { width: '100%', backgroundColor: '#EFF6FF', borderRadius: Radius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: '#BFDBFE', marginBottom: Spacing.xl, alignItems: 'flex-start' },
+  tutorBridgeTitle: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.blueDark },
+  tutorBridgeSub: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
+  tutorBridgeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.blue, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: Radius.lg },
+  tutorBridgeBtnText: { color: Colors.white, fontSize: Typography.sm, fontWeight: Typography.bold },
 });

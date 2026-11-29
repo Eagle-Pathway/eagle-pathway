@@ -26,6 +26,7 @@ import {
   FileCheck,
   Smartphone,
 } from 'lucide-react';
+import Avatar from '@/components/ui/Avatar';
 
 interface NavItem {
   name: string;
@@ -222,9 +223,12 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
         {/* Footer */}
         <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-full bg-brand-gold/20 text-brand-gold font-bold text-xs flex items-center justify-center">
-              {user?.full_name ? user.full_name[0].toUpperCase() : 'U'}
-            </div>
+            <Avatar
+              src={user?.avatar_url}
+              name={user?.full_name}
+              email={user?.email}
+              size="sm"
+            />
             <span className="text-xs font-medium text-gray-900 truncate max-w-[120px]">
               {user?.full_name || user?.email || 'Account'}
             </span>

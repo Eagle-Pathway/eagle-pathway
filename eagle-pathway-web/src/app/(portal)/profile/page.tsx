@@ -5,6 +5,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
 import { getErrorMessage } from '@/utils/errorHandler';
 import { validatePhone } from '@eagle-pathway/shared';
+import Avatar from '@/components/ui/Avatar';
 import {
   User as UserIcon,
   Mail,
@@ -69,7 +70,6 @@ const SESSION_FORMAT_OPTIONS = [
 
 export default function ProfilePage() {
   const { user, updateProfile } = useAuthStore();
-  const [avatarError, setAvatarError] = useState(false);
 
   // Common Fields
   const [fullName, setFullName] = useState('');
@@ -341,19 +341,13 @@ export default function ProfilePage() {
           </h2>
 
           <div className="flex items-center gap-5">
-            <div className="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-base shadow-xs overflow-hidden flex-shrink-0">
-              {user?.avatar_url && !avatarError ? (
-                <img
-                  src={user.avatar_url}
-                  alt={user.full_name || 'User'}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarError(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                (fullName || 'EP').slice(0, 2).toUpperCase()
-              )}
-            </div>
+            <Avatar
+              src={user?.avatar_url}
+              name={fullName || user?.full_name}
+              email={user?.email}
+              size="xl"
+              className="bg-slate-900 text-white ring-1 ring-slate-800"
+            />
 
             <div>
               <p className="text-sm font-bold text-slate-900">{fullName || 'Eagle Scholar'}</p>
