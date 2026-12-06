@@ -216,6 +216,25 @@ export async function POST(req: NextRequest) {
 
     // 6. PERMANENT PURGE (HARD DELETE)
     if (action === 'purge') {
+      // Check for active bookings before purging to prevent orphaned financial history
+      const { data: tutorRow } = await supabaseAdmin.from('tutors').select('id').eq('user_id', userId).maybeSingle();
+      if (tutorRow?.id) {
+        const { count: bookingCount } = await supabaseAdmin
+          .from('bookings')
+          .select('id', { count: 'exact', head: true })
+          .eq('tutor_id', tutorRow.id);
+        if (bookingCount && bookingCount > 0) {
+          return NextResponse.json(
+            { error: 'Cannot permanently delete this tutor because they have existing bookings. Suspend or revoke instead.' },
+            { status: 400 }
+          );
+        }
+        await supabaseAdmin.from('tutors').delete().eq('id', tutorRow.id);
+      }
+
+      await supabaseAdmin.from('tutor_applications').delete().eq('tutor_id', userId);
+      await supabaseAdmin.from('notifications').delete().eq('user_id', userId);
+
       const { error: authErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
       if (authErr) console.warn('Auth purge warning:', authErr);
       const { error: dbErr } = await supabaseAdmin.from('users').delete().eq('id', userId);

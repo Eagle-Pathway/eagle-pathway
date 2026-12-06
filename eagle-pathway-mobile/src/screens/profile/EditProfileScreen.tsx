@@ -159,7 +159,7 @@ export function EditProfileScreen() {
     telegram_username: user?.telegram_username || '',
     cgpa: user?.cgpa || '',
     teaching_experience: user?.teaching_experience || '1 – 2 Years',
-    hourly_rate: '400',
+    hourly_rate: '',
     children_count: user?.children_count || 1,
     children_grades: user?.children_grades || ['KG / Elementary (Grades 1-8)'],
     preferred_tutor_gender: user?.preferred_tutor_gender || 'No Preference',

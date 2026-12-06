@@ -7,6 +7,9 @@ import {
   calculateMatchScore,
   getStatusColor,
   validatePhone,
+  normalizeEthiopianPhone,
+  detectEmailTypo,
+  getTutorMissingFields,
   validateEmail,
   sleep,
 } from '../src/index';
@@ -121,10 +124,68 @@ describe('validatePhone', () => {
     expect(validatePhone('0912345678')).toBe(true);
     expect(validatePhone('+251912345678')).toBe(true);
     expect(validatePhone('251912345678')).toBe(true);
+    expect(validatePhone('0712345678')).toBe(true);
   });
 
   it('should reject invalid phone numbers', () => {
     expect(validatePhone('1234567890')).toBe(false);
     expect(validatePhone('invalid')).toBe(false);
+  });
+});
+
+describe('normalizeEthiopianPhone', () => {
+  it('normalizes 9-digit, +251, and 251 formats to 09/07 format', () => {
+    expect(normalizeEthiopianPhone('911412847')).toBe('0911412847');
+    expect(normalizeEthiopianPhone('+251911412847')).toBe('0911412847');
+    expect(normalizeEthiopianPhone('251911412847')).toBe('0911412847');
+    expect(normalizeEthiopianPhone('0911 412 847')).toBe('0911412847');
+    expect(normalizeEthiopianPhone('711412847')).toBe('0711412847');
+  });
+});
+
+describe('detectEmailTypo', () => {
+  it('catches common domain typos like .chom and .comh', () => {
+    expect(detectEmailTypo('tibabudawit66@gmail.chom')?.suggestedEmail).toBe('tibabudawit66@gmail.com');
+    expect(detectEmailTypo('haymanot@gmail.comh')?.suggestedEmail).toBe('haymanot@gmail.com');
+    expect(detectEmailTypo('user@gmal.com')?.suggestedEmail).toBe('user@gmail.com');
+  });
+
+  it('allows valid emails', () => {
+    expect(detectEmailTypo('tibabudawit66@gmail.com')).toBeNull();
+    expect(detectEmailTypo('student@aau.edu.et')).toBeNull();
+  });
+});
+
+describe('getTutorMissingFields', () => {
+  it('flags missing Hourly Rate and Subjects Taught when unset', () => {
+    const missing = getTutorMissingFields(
+      {
+        full_name: 'Tibabu Dawit',
+        phone: '0911412847',
+        living_address: 'Bole, Addis Ababa',
+        university_name: 'AAU',
+        cgpa: '3.7',
+        telegram_username: 'tibabu',
+      },
+      null,
+      { hourly_rate: null, subjects: [] }
+    );
+    expect(missing).toEqual(['Hourly Rate', 'Subjects Taught']);
+  });
+
+  it('returns empty array when all required fields and rate are set', () => {
+    const missing = getTutorMissingFields(
+      {
+        full_name: 'Abebe',
+        phone: '0911223344',
+        living_address: 'Bole',
+        university_name: 'AAU',
+        cgpa: '3.8',
+        telegram_username: 'abebe',
+      },
+      null,
+      { hourly_rate: 500, subjects: ['Math'] }
+    );
+    expect(missing).toEqual([]);
   });
 });

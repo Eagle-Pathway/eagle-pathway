@@ -57,7 +57,7 @@ export default function BookingScreen() {
     return () => { isMounted = false; };
   }, [tutorId]);
 
-  const sessionCost = tutor ? Math.round(tutor.hourly_rate * durationHours) : 0;
+  const sessionCost = tutor ? Math.round((tutor.hourly_rate || 0) * durationHours) : 0;
   const platformFee = Math.round(sessionCost * PLATFORM_FEE_RATE);
   const totalPerSession = sessionCost + platformFee;
   const finalTotal = isRecurring ? totalPerSession * 4 : totalPerSession;

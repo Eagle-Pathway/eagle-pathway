@@ -6,6 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { UserRole } from '@eagle-pathway/shared';
 import {
+  validatePhone,
+  normalizeEthiopianPhone,
+  validateEmail,
+  detectEmailTypo,
+} from '@eagle-pathway/shared';
+import {
   User,
   Mail,
   Phone,
@@ -31,13 +37,32 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [suggestedEmail, setSuggestedEmail] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuggestedEmail(null);
 
-    if (!fullName || !email || !phone || !password) {
+    if (!fullName.trim() || !email.trim() || !phone.trim() || !password) {
       setErrorMsg('Please fill out all required fields.');
+      return;
+    }
+
+    if (!validateEmail(email)) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+
+    const emailTypo = detectEmailTypo(email);
+    if (emailTypo) {
+      setSuggestedEmail(emailTypo.suggestedEmail);
+      setErrorMsg(emailTypo.message);
+      return;
+    }
+
+    if (!validatePhone(phone)) {
+      setErrorMsg('Please enter a valid Ethiopian phone number (e.g. 0911234567).');
       return;
     }
 
@@ -46,14 +71,18 @@ export default function RegisterPage() {
       return;
     }
 
+    const normalizedPhone = normalizeEthiopianPhone(phone);
+
     setLoading(true);
     try {
-      await signUp(email, password, fullName, phone, role);
+      await signUp(email, password, fullName, normalizedPhone, role);
       router.push('/dashboard');
     } catch (err: any) {
       const msg = err?.message?.toLowerCase() || '';
       if (msg.includes('already registered') || msg.includes('unique constraint') || msg.includes('user already exists')) {
         setErrorMsg('An account with this email address already exists. Please sign in instead.');
+      } else if (msg.includes('phone number is already')) {
+        setErrorMsg('This phone number is already registered to another account. Please sign in instead.');
       } else {
         setErrorMsg('Could not complete registration. Please check your information and try again.');
       }
@@ -97,7 +126,24 @@ export default function RegisterPage() {
       {errorMsg && (
         <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200/80 flex items-start gap-3 text-red-700 text-xs font-medium leading-relaxed">
           <AlertCircle size={16} className="text-red-500 flex-shrink-0 mt-0.5" />
-          <span>{errorMsg}</span>
+          <div className="space-y-2 flex-1">
+            <span>{errorMsg}</span>
+            {suggestedEmail && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail(suggestedEmail);
+                    setSuggestedEmail(null);
+                    setErrorMsg(null);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-red-700 text-white font-semibold text-[11px] hover:bg-red-800 transition-colors cursor-pointer"
+                >
+                  Use {suggestedEmail}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

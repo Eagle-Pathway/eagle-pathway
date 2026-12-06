@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getTutorMissingFields } from '@eagle-pathway/shared';
 import {
   ClipboardList,
   MapPin,
@@ -13,6 +15,7 @@ import {
   Calendar,
   AlertCircle,
   Loader2,
+  ArrowRight,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { TutorJobSkeleton } from '@/components/ui/Skeletons';
@@ -45,18 +48,32 @@ export default function TutorJobsPage() {
   const [applySuccess, setApplySuccess] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applyLoading, setApplyLoading] = useState(false);
+  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
+  const [tutorApp, setTutorApp] = useState<any | null>(null);
+  const [showProfileGateModal, setShowProfileGateModal] = useState(false);
 
   useEffect(() => {
-    async function fetchJobs() {
+    async function fetchJobsAndProfile() {
       try {
-        const { data, error } = await supabase
+        const jobsPromise = supabase
           .from('tutor_job_posts')
           .select('*')
           .eq('status', 'open')
           .order('created_at', { ascending: false });
 
-        if (error) throw error;
-        setJobs((data as any) || []);
+        const profilePromise = user?.id
+          ? Promise.all([
+              supabase.from('tutors').select('hourly_rate, subjects').eq('user_id', user.id).maybeSingle(),
+              supabase.from('tutor_applications').select('*').eq('tutor_id', user.id).maybeSingle(),
+            ])
+          : Promise.resolve([null, null] as const);
+
+        const [jobsRes, profileRes] = await Promise.all([jobsPromise, profilePromise]);
+
+        if (jobsRes.error) throw jobsRes.error;
+        setJobs((jobsRes.data as any) || []);
+        if (profileRes[0]?.data) setTutorProfile(profileRes[0].data);
+        if (profileRes[1]?.data) setTutorApp(profileRes[1].data);
       } catch (err) {
         console.warn('Fetch tutor jobs error:', err);
       } finally {
@@ -64,8 +81,18 @@ export default function TutorJobsPage() {
       }
     }
 
-    fetchJobs();
-  }, []);
+    fetchJobsAndProfile();
+  }, [user?.id]);
+
+  const missingProfileFields = getTutorMissingFields(user as any, tutorApp, tutorProfile);
+
+  const handleOpenApply = (jobId: string) => {
+    if (missingProfileFields.length > 0) {
+      setShowProfileGateModal(true);
+      return;
+    }
+    setApplyingJobId(jobId);
+  };
 
   const handleApplyProposal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,6 +159,29 @@ export default function TutorJobsPage() {
           <span>{jobs.length} Open Requests</span>
         </div>
       </div>
+
+      {missingProfileFields.length > 0 && !loading && (
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertCircle size={18} className="text-amber-700 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="text-xs font-bold text-amber-950 uppercase tracking-wider">
+                Complete Your Tutor Profile &amp; Hourly Rate Before Applying
+              </h3>
+              <p className="text-xs text-amber-900">
+                Missing required fields: <strong>{missingProfileFields.join(', ')}</strong>.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/profile"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
+          >
+            <span>Fill Profile &amp; Set Rate</span>
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
 
       {applySuccess && (
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center gap-2.5 text-emerald-800 text-xs font-semibold animate-in fade-in duration-150">
@@ -207,11 +257,11 @@ export default function TutorJobsPage() {
 
                 <div className="pt-3 border-t border-slate-100">
                   <button
-                    onClick={() => setApplyingJobId(job.id)}
+                    onClick={() => handleOpenApply(job.id)}
                     className="w-full py-2 px-3.5 rounded-lg bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5"
                   >
                     <Send size={13} />
-                    <span>Submit Proposal</span>
+                    <span>{missingProfileFields.length > 0 ? 'Complete Profile to Apply' : 'Submit Proposal'}</span>
                   </button>
                 </div>
               </div>
@@ -271,6 +321,53 @@ export default function TutorJobsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Gate Modal */}
+      {showProfileGateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full shadow-xl border border-amber-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-amber-100 text-amber-700 shrink-0">
+                <AlertCircle size={20} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Complete Your Tutor Profile First</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Before applying to student tutoring requests, please complete your profile and set your hourly tutoring rate:
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 bg-amber-50 p-3 rounded-lg border border-amber-200/70">
+              {missingProfileFields.map((field) => (
+                <span
+                  key={field}
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white text-amber-900 border border-amber-200"
+                >
+                  • {field}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowProfileGateModal(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Later
+              </button>
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors"
+              >
+                <span>Go to Profile &amp; Set Rate</span>
+                <ArrowRight size={13} />
+              </Link>
+            </div>
           </div>
         </div>
       )}

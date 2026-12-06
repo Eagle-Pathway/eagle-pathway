@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Skeleton } from '@/components/common';
 import { useTutorJobStore } from '@/store/tutorJobStore';
 import { tutorJobsService } from '@/services/tutorJobs';
+import { supabase } from '@/services/supabase';
 import { useAuthStore } from '@/store/authStore';
 
 function toEATDisplay(utcTime: string): string {
@@ -25,6 +26,7 @@ export function TutorJobDetailScreen() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
   const { user } = useAuthStore();
   const { loadJobDetail, selectedJob, clearSelectedJob, loadTutorApplication, tutorApplication } = useTutorJobStore();
+  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
   const [hasApplied, setHasApplied] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -56,6 +58,12 @@ export function TutorJobDetailScreen() {
       if (user) {
         useAuthStore.getState().loadProfile().catch(console.error);
         loadTutorApplication(user.id);
+        supabase
+          .from('tutors')
+          .select('hourly_rate, subjects')
+          .eq('user_id', user.id)
+          .maybeSingle()
+          .then(({ data }) => setTutorProfile(data));
       }
     }, [user?.id])
   );
@@ -105,7 +113,7 @@ export function TutorJobDetailScreen() {
 
   const insets = useSafeAreaInsets();
   const job = selectedJob;
-  const approval = tutorJobsService.getTutorApprovalStatus(user, tutorApplication);
+  const approval = tutorJobsService.getTutorApprovalStatus(user, tutorApplication, tutorProfile);
   const showApply = !hasApplied && job.status === 'open';
 
   return (

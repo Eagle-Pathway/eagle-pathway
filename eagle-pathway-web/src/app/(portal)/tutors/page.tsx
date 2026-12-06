@@ -263,7 +263,7 @@ function TutorsContent() {
                   <span className="text-sm font-bold text-slate-900">
                     {t.hourly_rate ? `${t.hourly_rate} ETB` : 'Flexible'}
                   </span>
-                  <span className="text-[11px] text-slate-400 font-medium"> / hr</span>
+                  {t.hourly_rate ? <span className="text-[11px] text-slate-400 font-medium"> / hr</span> : null}
                 </div>
 
                 <Link

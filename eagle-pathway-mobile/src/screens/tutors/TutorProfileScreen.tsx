@@ -65,7 +65,7 @@ export default function TutorProfileScreen() {
   const startEditing = () => {
     if (!tutor) return;
     setEditBio(tutor.bio);
-    setEditRate(tutor.hourly_rate.toString());
+    setEditRate(tutor.hourly_rate ? tutor.hourly_rate.toString() : '');
     setIsEditing(true);
   };
 
@@ -216,7 +216,7 @@ export default function TutorProfileScreen() {
                 />
                 <Text style={{ color: Colors.text }}>/hour</Text>
               </View>
-            ) : `ETB ${tutor.hourly_rate} / hour` },
+            ) : (tutor.hourly_rate ? `ETB ${tutor.hourly_rate} / hour` : 'Rate not set') },
           ].map((row, i, arr) => (
             <View key={row.label} style={[styles.infoRow, i === arr.length - 1 && { borderBottomWidth: 0 }]}>
               <View style={styles.infoIcon}>

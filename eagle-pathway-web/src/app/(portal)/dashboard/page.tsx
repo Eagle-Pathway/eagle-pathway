@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
-import type { Scholarship, Tutor, Application, Booking } from '@eagle-pathway/shared';
+import { getTutorMissingFields, type Scholarship, type Tutor, type Application, type Booking } from '@eagle-pathway/shared';
 import {
   GraduationCap,
   Users,
@@ -26,6 +26,7 @@ import {
   UserPlus,
   ShieldCheck,
   TrendingUp,
+  AlertCircle,
 } from 'lucide-react';
 import { formatDate, differenceInDays } from '@/lib/date';
 
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   // Tutor-specific state
   const [tutorJobs, setTutorJobs] = useState<any[]>([]);
   const [tutorEarnings, setTutorEarnings] = useState({ total: 0, hours: 0 });
+  const [tutorProfileData, setTutorProfileData] = useState<{ hourly_rate?: number | null; subjects?: string[] | null; is_verified?: boolean } | null>(null);
 
   // Parent-specific state
   const [linkedChildren, setLinkedChildren] = useState<any[]>([]);
@@ -55,13 +57,14 @@ export default function DashboardPage() {
       if (!user?.id) return;
       try {
         if (isTutor) {
-          // Resolve Tutor profile ID (tutors.id)
+          // Resolve Tutor profile ID & details
           const { data: tutorProfile } = await supabase
             .from('tutors')
-            .select('id')
+            .select('id, hourly_rate, subjects, is_verified')
             .eq('user_id', user.id)
             .maybeSingle();
 
+          setTutorProfileData(tutorProfile || { hourly_rate: null, subjects: [] });
           const resolvedTutorId = tutorProfile?.id || user.id;
 
           // Load Tutor Data
@@ -200,6 +203,7 @@ export default function DashboardPage() {
   // TUTOR DASHBOARD
   // ==========================================
   if (isTutor) {
+    const missingTutorFields = getTutorMissingFields(user as any, null, tutorProfileData);
     return (
       <div className="space-y-6 pb-16">
         {/* Tutor Header Bar */}
@@ -232,6 +236,42 @@ export default function DashboardPage() {
             </Link>
           </div>
         </div>
+
+        {/* Complete Tutor Profile & Hourly Rate Alert Banner */}
+        {missingTutorFields.length > 0 && (
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-amber-100 text-amber-700 shrink-0 mt-0.5">
+                <AlertCircle size={18} />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-bold text-amber-950 uppercase tracking-wider">
+                  Complete Your Tutor Profile &amp; Set Your Hourly Rate
+                </h3>
+                <p className="text-xs text-amber-900 leading-relaxed">
+                  Students and admin verify your rate, subjects, and academic details before approving you or accepting job proposals:
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {missingTutorFields.map((field) => (
+                    <span
+                      key={field}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200"
+                    >
+                      • {field}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Link
+              href="/profile"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
+            >
+              <span>Complete Profile &amp; Set Rate</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
 
         {/* Tutor KPI Cards (Admin Overview Sparkline Standard) */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">

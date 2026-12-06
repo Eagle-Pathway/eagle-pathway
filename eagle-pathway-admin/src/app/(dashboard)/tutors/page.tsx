@@ -1,18 +1,20 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle } from 'lucide-react';
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast, useConfirm } from '@/components/ui/Feedback';
+import { detectEmailTypo } from '@eagle-pathway/shared';
 
 interface TutorWithUser {
+  id?: string;
   user_id: string;
   is_verified: boolean;
   subjects: string[];
   education: string;
   location: string;
-  hourly_rate: number;
+  hourly_rate: number | null;
   users: { full_name: string; phone: string; email: string; };
 }
 
@@ -61,6 +63,7 @@ export default function TutorsPage() {
   const showToast = useToast();
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<'profiles' | 'applications'>('profiles');
+  const [profileFilter, setProfileFilter] = useState<'all' | 'pending' | 'verified' | 'duplicates'>('all');
   const [tutors, setTutors] = useState<TutorWithUser[]>([]);
   const [tutorApps, setTutorApps] = useState<TutorApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +80,7 @@ export default function TutorsPage() {
   async function fetchTutors() {
     const [{ data: tutorUsers }, { data: tutorProfiles, error }] = await Promise.all([
       supabase.from('users').select('id, full_name, phone, email, role, roles, active_role'),
-      supabase.from('tutors').select('user_id, is_verified, subjects, education, location, hourly_rate, users ( full_name, phone, email )').order('created_at', { ascending: false }),
+      supabase.from('tutors').select('id, user_id, is_verified, subjects, education, location, hourly_rate, users ( full_name, phone, email )').order('created_at', { ascending: false }),
     ]);
 
     if (!error && tutorProfiles) {
@@ -90,12 +93,13 @@ export default function TutorsPage() {
       const merged: TutorWithUser[] = [
         ...(tutorProfiles as unknown as TutorWithUser[]),
         ...missingUsers.map(u => ({
+          id: `user-${u.id}`,
           user_id: u.id,
           is_verified: false,
           subjects: [],
           education: '',
           location: '',
-          hourly_rate: 0,
+          hourly_rate: null,
           users: { full_name: u.full_name, phone: u.phone, email: u.email }
         }))
       ];
@@ -143,6 +147,39 @@ export default function TutorsPage() {
       await Promise.all([fetchTutors(), fetchTutorApplications()]);
     } catch (err: any) {
       showToast('error', `Failed to update: ${err.message}`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handlePurgeTutor = async (tutor: TutorWithUser) => {
+    const label = `${tutor.users?.full_name || 'Unknown'} (${tutor.users?.email || tutor.users?.phone || tutor.user_id})`;
+    const ok = await confirm({
+      title: 'Remove Duplicate / Ghost Tutor',
+      message: `Permanently delete ${label}? This removes the auth user and tutor record. Accounts with existing bookings cannot be deleted.`,
+    });
+    if (!ok) return;
+
+    setActionLoading(tutor.user_id);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
+
+      const res = await fetch('/api/admin/users/action', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'purge', userId: tutor.user_id }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || 'Could not remove tutor account.');
+
+      showToast('success', 'Duplicate / ghost tutor account removed.');
+      window.dispatchEvent(new Event('tutor_count_updated'));
+      await Promise.all([fetchTutors(), fetchTutorApplications()]);
+    } catch (err: any) {
+      showToast('error', err.message || 'Could not remove tutor account.');
     } finally {
       setActionLoading(null);
     }
@@ -258,14 +295,47 @@ export default function TutorsPage() {
     }
   }
 
-  const filteredTutors = tutors.filter(t =>
-    t.users?.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-    t.users?.phone?.includes(search)
-  );
-  const filteredApps = tutorApps.filter(a =>
-    a.tutor?.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-    a.tutor?.phone?.includes(search)
-  );
+  // Identify duplicate names across tutor accounts
+  const nameCounts = new Map<string, number>();
+  tutors.forEach((t) => {
+    const normalized = (t.users?.full_name || '').trim().toLowerCase();
+    if (normalized) {
+      nameCounts.set(normalized, (nameCounts.get(normalized) || 0) + 1);
+    }
+  });
+
+  const isDuplicateTutor = (t: TutorWithUser) => {
+    const normalized = (t.users?.full_name || '').trim().toLowerCase();
+    return Boolean(normalized && (nameCounts.get(normalized) || 0) > 1);
+  };
+
+  const filteredTutors = tutors.filter((t) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      t.users?.full_name?.toLowerCase().includes(q) ||
+      t.users?.phone?.toLowerCase().includes(q) ||
+      t.users?.email?.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    if (profileFilter === 'verified') return t.is_verified;
+    if (profileFilter === 'pending') return !t.is_verified;
+    if (profileFilter === 'duplicates') {
+      return isDuplicateTutor(t) || Boolean(t.users?.email && detectEmailTypo(t.users.email));
+    }
+    return true;
+  });
+
+  const filteredApps = tutorApps.filter(a => {
+    const q = search.trim().toLowerCase();
+    return (
+      !q ||
+      a.tutor?.full_name?.toLowerCase().includes(q) ||
+      a.tutor?.phone?.toLowerCase().includes(q) ||
+      a.tutor?.email?.toLowerCase().includes(q)
+    );
+  });
+
+  const duplicateCount = tutors.filter((t) => isDuplicateTutor(t) || Boolean(t.users?.email && detectEmailTypo(t.users.email))).length;
 
   const itemsPerPage = 10;
   const currentList = activeTab === 'profiles' ? filteredTutors : filteredApps;
@@ -365,26 +435,51 @@ export default function TutorsPage() {
       </div>
 
       <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 overflow-hidden">
-        <div className="p-4 border-b border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-4">
+        <div className="p-4 border-b border-slate-200/80 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Search className="h-4 w-4 text-slate-400" />
             </div>
             <input
               type="text"
-              placeholder="Search by name or phone..."
+              placeholder="Search by name, phone, or email..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
               className="block w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs placeholder-slate-400 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue transition-all"
             />
           </div>
           {activeTab === 'profiles' && (
-            <button
-              onClick={() => exportToCSV(filteredTutors.map(t => ({ ID: t.user_id, Name: t.users?.full_name, Phone: t.users?.phone, Email: t.users?.email, Verified: t.is_verified, Rate: t.hourly_rate, Location: t.location })), 'tutors_export')}
-              className="flex items-center px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl shadow-xs hover:bg-slate-50 transition-colors text-xs font-semibold whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Export CSV
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+                {([
+                  { id: 'all', label: 'All' },
+                  { id: 'pending', label: 'Pending' },
+                  { id: 'verified', label: 'Verified' },
+                  { id: 'duplicates', label: `Duplicates (${duplicateCount})` },
+                ] as const).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => { setProfileFilter(pill.id); setCurrentPage(1); }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                      profileFilter === pill.id
+                        ? pill.id === 'duplicates'
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-slate-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => exportToCSV(filteredTutors.map(t => ({ ID: t.user_id, Name: t.users?.full_name, Phone: t.users?.phone, Email: t.users?.email, Verified: t.is_verified, Rate: t.hourly_rate, Location: t.location })), 'tutors_export')}
+                className="flex items-center px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl shadow-xs hover:bg-slate-50 transition-colors text-xs font-semibold whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Export CSV
+              </button>
+            </div>
           )}
         </div>
 
@@ -405,22 +500,48 @@ export default function TutorsPage() {
                   <tr><td colSpan={5} className="px-6 py-10 text-center text-xs text-slate-500">No tutors found.</td></tr>
                 ) : paginatedTutors.map((tutor) => {
                   const matchingApp = tutorApps.find(a => a.tutor_id === tutor.user_id);
+                  const isDupe = isDuplicateTutor(tutor);
+                  const emailTypo = tutor.users?.email ? detectEmailTypo(tutor.users.email) : null;
+                  const isDefaultUntouchedRate = tutor.hourly_rate === 400 && (!tutor.subjects || tutor.subjects.length === 0) && !tutor.education;
                   return (
-                    <tr key={tutor.user_id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={tutor.id || tutor.user_id} className={`transition-colors ${isDupe || emailTypo ? 'bg-rose-50/30 hover:bg-rose-50/60' : 'hover:bg-slate-50/60'}`}>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="h-9 w-9 flex-shrink-0 bg-brand-gold/15 text-brand-gold ring-1 ring-brand-gold/30 rounded-full flex items-center justify-center font-bold text-xs">
                             {tutor.users?.full_name?.charAt(0) || '?'}
                           </div>
                           <div className="ml-3">
-                            <div className="text-xs font-semibold text-slate-900">{tutor.users?.full_name || 'Unknown'}</div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">{tutor.users?.phone || 'No phone'}</div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-semibold text-slate-900">{tutor.users?.full_name || 'Unknown'}</span>
+                              {isDupe && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                  <AlertTriangle className="w-2.5 h-2.5" /> Duplicate
+                                </span>
+                              )}
+                              {emailTypo && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                  Email Typo
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {tutor.users?.phone || 'No phone'}
+                              {tutor.users?.email ? ` · ${tutor.users.email}` : ''}
+                            </div>
                           </div>
                         </div>
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="text-xs text-slate-900 max-w-xs truncate font-medium">{tutor.subjects?.join(', ') || 'None'}</div>
-                        <div className="text-[11px] font-semibold text-brand-gold mt-0.5">{tutor.hourly_rate} ETB / hr</div>
+                        <div className="text-[11px] font-semibold mt-0.5">
+                          {tutor.hourly_rate && tutor.hourly_rate > 0 ? (
+                            <span className={isDefaultUntouchedRate ? 'text-slate-400' : 'text-brand-gold'}>
+                              {tutor.hourly_rate} ETB / hr{isDefaultUntouchedRate ? ' (default)' : ''}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic font-normal">Rate not set</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         {tutor.is_verified ? (
@@ -472,12 +593,25 @@ export default function TutorsPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-right">
-                        <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
-                          disabled={actionLoading === tutor.user_id}
-                          className={`inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
-                            }`}>
-                          {actionLoading === tutor.user_id ? 'Saving...' : tutor.is_verified ? 'Revoke' : 'Approve'}
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
+                            disabled={actionLoading === tutor.user_id}
+                            className={`inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
+                              }`}>
+                            {actionLoading === tutor.user_id ? 'Saving...' : tutor.is_verified ? 'Revoke' : 'Approve'}
+                          </button>
+                          {(isDupe || !tutor.is_verified) && (
+                            <button
+                              type="button"
+                              onClick={() => handlePurgeTutor(tutor)}
+                              disabled={actionLoading === tutor.user_id}
+                              title="Remove duplicate or ghost account"
+                              className="inline-flex items-center p-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-700 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-all shadow-2xs disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

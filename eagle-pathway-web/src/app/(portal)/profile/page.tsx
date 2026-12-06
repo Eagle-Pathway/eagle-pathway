@@ -89,7 +89,7 @@ export default function ProfilePage() {
   const [telegramUsername, setTelegramUsername] = useState('');
   const [cgpa, setCgpa] = useState('');
   const [teachingExperience, setTeachingExperience] = useState('1 – 2 Years');
-  const [hourlyRate, setHourlyRate] = useState('400');
+  const [hourlyRate, setHourlyRate] = useState('');
   const [tutorSubjects, setTutorSubjects] = useState<string[]>([]);
   const [isOnline, setIsOnline] = useState(true);
   const [isInPerson, setIsInPerson] = useState(false);

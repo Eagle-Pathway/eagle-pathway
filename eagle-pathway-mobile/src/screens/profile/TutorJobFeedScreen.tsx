@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { formatDistanceToNow } from 'date-fns';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
@@ -12,6 +12,7 @@ import { EmptyState, Skeleton, ScaleBounce } from '@/components/common';
 import { useAuthStore } from '@/store/authStore';
 import { useTutorJobStore } from '@/store/tutorJobStore';
 import { tutorJobsService } from '@/services/tutorJobs';
+import { supabase } from '@/services/supabase';
 import { getUserRole } from '@/utils/role';
 import { withTimeout } from '@/utils/asyncUtils';
 
@@ -23,13 +24,28 @@ function timeAgo(utc: string): string {
 
 export function TutorJobFeedScreen() {
   const { user } = useAuthStore();
-  const { jobs, loadingJobs, loadJobs } = useTutorJobStore();
+  const { jobs, loadingJobs, loadJobs, loadTutorApplication, tutorApplication } = useTutorJobStore();
+  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [filterMode, setFilterMode] = useState<'all' | 'In-person' | 'Online' | 'Hybrid'>('all');
   const [filterGender, setFilterGender] = useState<'all' | 'female' | 'male'>('all');
 
   useEffect(() => { withTimeout(loadJobs(), 3500); }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.id) {
+        loadTutorApplication(user.id);
+        supabase
+          .from('tutors')
+          .select('hourly_rate, subjects')
+          .eq('user_id', user.id)
+          .maybeSingle()
+          .then(({ data }) => setTutorProfile(data));
+      }
+    }, [user?.id])
+  );
 
   useEffect(() => {
     if (user && jobs.length > 0) {
@@ -63,6 +79,7 @@ export function TutorJobFeedScreen() {
   }
 
   const openJobs = jobs.filter(j => j.status === 'open');
+  const missingFields = tutorJobsService.getTutorProfileMissingFields(user, tutorApplication, tutorProfile);
 
   const filteredJobs = jobs.filter(job => {
     if (filterMode !== 'all') {
@@ -148,6 +165,21 @@ export function TutorJobFeedScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.blue} />}
       >
+        {missingFields.length > 0 && (
+          <TouchableOpacity
+            style={s.incompleteGateBanner}
+            onPress={() => router.push('/profile/edit')}
+            activeOpacity={0.9}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Ionicons name="alert-circle" size={18} color="#B45309" />
+              <Text style={s.incompleteGateTitle}>Complete Your Profile &amp; Rate Before Applying</Text>
+            </View>
+            <Text style={s.incompleteGateSub}>
+              Missing required details: {missingFields.join(', ')}. Tap here to update your profile.
+            </Text>
+          </TouchableOpacity>
+        )}
         {loadingJobs && jobs.length === 0 ? (
           <View style={{ gap: Spacing.md }}>
             {[1, 2, 3].map(i => (
@@ -591,5 +623,24 @@ const s = StyleSheet.create({
   timeAgo: { 
     fontSize: 11, 
     color: '#94A3B8',
+  },
+  incompleteGateBanner: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1.5,
+    borderColor: '#FCD34D',
+    borderRadius: Radius.xl,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  incompleteGateTitle: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+    color: '#92400E',
+    flex: 1,
+  },
+  incompleteGateSub: {
+    fontSize: Typography.xs,
+    color: '#78350F',
+    lineHeight: 17,
   },
 });

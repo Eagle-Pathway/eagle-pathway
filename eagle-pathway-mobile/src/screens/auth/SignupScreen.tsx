@@ -19,7 +19,12 @@ import { useAuthStore } from '@/store/authStore';
 import { authService } from '@/services/auth';
 import { UserRole } from '@/types';
 import { showError, getErrorMessage } from '@/utils/errorHandler';
-import { validatePasswordStrength } from '@eagle-pathway/shared';
+import {
+  validatePasswordStrength,
+  detectEmailTypo,
+  normalizeEthiopianPhone,
+  validatePhone,
+} from '@eagle-pathway/shared';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -105,7 +110,22 @@ export default function SignupScreen() {
     if (!fullName.trim()) return toast.warning('Name Required', 'Please enter your full name');
     if (!email.trim()) return toast.warning('Email Required', 'Please enter your email');
     if (!EMAIL_RE.test(email.trim())) return toast.warning('Invalid Email', 'Please enter a valid email address');
+    const emailTypo = detectEmailTypo(email);
+    if (emailTypo) {
+      return Alert.alert(
+        'Check Your Email',
+        emailTypo.message,
+        [
+          { text: 'Fix Automatically', onPress: () => setEmail(emailTypo.suggestedEmail) },
+          { text: 'Edit Manually', style: 'cancel' },
+        ],
+      );
+    }
     if (!phone.trim()) return toast.warning('Phone Required', 'Please enter your phone number');
+    if (!validatePhone(phone.trim())) {
+      return toast.warning('Invalid Phone', 'Please enter a valid Ethiopian phone number (e.g. 0911234567).');
+    }
+    const normalizedPhone = normalizeEthiopianPhone(phone.trim());
     
     const strength = validatePasswordStrength(password);
     if (!strength.isValid) {
@@ -117,7 +137,7 @@ export default function SignupScreen() {
 
     try {
       const referralCode = params.referral_code || params.ref;
-      await signUp(email.trim(), password, fullName.trim(), phone.trim(), role, {
+      await signUp(email.trim(), password, fullName.trim(), normalizedPhone, role, {
         referral_code: typeof referralCode === 'string' ? referralCode : undefined,
         signup_source: typeof params.source === 'string' ? params.source : typeof params.utm_source === 'string' ? params.utm_source : undefined,
         utm_source: typeof params.utm_source === 'string' ? params.utm_source : undefined,

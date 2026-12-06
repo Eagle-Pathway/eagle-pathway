@@ -314,8 +314,10 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
           </View>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.price}>ETB {tutor.hourly_rate}</Text>
-          <Text style={styles.priceLabel}>per hour</Text>
+          <Text style={styles.price}>
+            {tutor.hourly_rate ? `ETB ${tutor.hourly_rate}` : 'Negotiable'}
+          </Text>
+          {!!tutor.hourly_rate && <Text style={styles.priceLabel}>per hour</Text>}
           <View style={{ marginTop: 4 }}>
             {tutor.is_online && <Pill label="Online" variant="green" />}
             {tutor.is_in_person && !tutor.is_online && <Pill label="In-Person" variant="blue" />}

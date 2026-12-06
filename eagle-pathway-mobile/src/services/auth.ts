@@ -3,6 +3,7 @@ import { User, UserRole } from '../types';
 import * as Linking from 'expo-linking';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
+import { normalizeEthiopianPhone } from '@eagle-pathway/shared';
 
 export interface SignupAttribution {
   referral_code?: string;
@@ -38,14 +39,33 @@ export const authService = {
     role: string,
     attribution: SignupAttribution = {},
   ) {
+    const normalizedPhone = phone && phone.trim() ? normalizeEthiopianPhone(phone) : '';
+
+    // Pre-check normalized phone number before creating an Auth record to prevent ghost duplicate accounts
+    if (normalizedPhone) {
+      try {
+        const { data: isAvailable, error: phoneRpcError } = await supabase.rpc('check_phone_available', {
+          p_phone: normalizedPhone,
+        });
+        if (!phoneRpcError && isAvailable === false) {
+          const err: any = new Error('This phone number is already linked to another account. Please sign in instead.');
+          err.code = 'phone_exists';
+          throw err;
+        }
+      } catch (e: any) {
+        if (e?.code === 'phone_exists') throw e;
+        // Ignore if RPC not yet deployed
+      }
+    }
+
     // No emailRedirectTo — verification uses a 6-digit code ({{ .Token }}), not a deep link.
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
       options: {
         data: {
           full_name: fullName.trim(),
-          phone: phone.trim(),
+          phone: normalizedPhone,
           role,
           ...attribution,
         }
@@ -123,7 +143,7 @@ export const authService = {
     email: string,
     attribution: SignupAttribution = {},
   ) {
-    const cleanPhone = phone && phone.trim() ? phone.trim() : null;
+    const cleanPhone = phone && phone.trim() ? normalizeEthiopianPhone(phone) : null;
     const { data, error } = await supabase
       .from('users')
       .upsert(
@@ -150,24 +170,8 @@ export const authService = {
 
     if (error) {
       console.error('[createProfile] Upsert error:', error.message);
-      // If phone uniqueness constraint failed, retry without phone so profile exists
       if (error.message.includes('users_phone_key') || error.message.includes('duplicate key')) {
-        const { data: retryData } = await supabase
-          .from('users')
-          .upsert(
-            {
-              id: userId,
-              full_name: fullName,
-              role,
-              roles: [role],
-              active_role: role,
-              email,
-            },
-            { onConflict: 'id', ignoreDuplicates: true }
-          )
-          .select()
-          .maybeSingle();
-        return retryData as User;
+        throw new Error('This phone number is already linked to another account. Please sign in with your existing account.');
       }
       throw error;
     }

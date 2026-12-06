@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Avatar, Skeleton, ScaleBounce } from '@/components/common';
 import { User, Booking, Tutor, PayoutRequest, BookingStatus, Scholarship } from '@/types';
-import { getFlagEmoji } from '@eagle-pathway/shared';
+import { getFlagEmoji, getTutorMissingFields } from '@eagle-pathway/shared';
 import { scholarshipsService } from '@/services/scholarships';
 import { HomeActiveSessionBanner } from '@/components/tutors/HomeActiveSessionBanner';
 
@@ -70,6 +70,7 @@ const TUTOR_GUIDES = [
 ];
 
 export const TutorHome: React.FC<TutorHomeProps> = ({
+  user,
   firstName,
   greeting,
   initials,
@@ -135,6 +136,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
   const realRating = tutorProfile?.rating ? tutorProfile.rating.toFixed(1) : (completedCount > 0 ? '5.0' : 'New');
   const realTotalSessions = tutorProfile?.total_sessions ?? completedCount;
   const realReviewsCount = tutorProfile?.total_reviews ?? 0;
+  const missingProfileFields = getTutorMissingFields(user as any, null, tutorProfile);
 
   const handleUpdateStatus = async (id: string, status: BookingStatus) => {
     try {
@@ -284,6 +286,38 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
 
         {/* Live Active Session & Scheduled Today Banner */}
         <HomeActiveSessionBanner />
+
+        {/* Complete Profile & Hourly Rate Alert Banner */}
+        {missingProfileFields.length > 0 && (
+          <TouchableOpacity
+            style={styles.incompleteBanner}
+            onPress={() => router.push('/profile/edit')}
+            activeOpacity={0.9}
+          >
+            <View style={styles.incompleteHeader}>
+              <View style={styles.incompleteIconBg}>
+                <Ionicons name="alert-circle" size={20} color="#B45309" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.incompleteTitle}>Complete Your Tutor Profile</Text>
+                <Text style={styles.incompleteSub}>
+                  Set your hourly rate and fill missing info to get verified and apply for jobs:
+                </Text>
+              </View>
+            </View>
+            <View style={styles.missingPillsWrap}>
+              {missingProfileFields.map((field) => (
+                <View key={field} style={styles.missingPill}>
+                  <Text style={styles.missingPillText}>• {field}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={styles.incompleteCta}>
+              <Text style={styles.incompleteCtaText}>Fill Profile &amp; Set Hourly Rate</Text>
+              <Ionicons name="arrow-forward" size={14} color={Colors.white} />
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Tutor Jobs Board Banner */}
         <TouchableOpacity
@@ -1379,6 +1413,74 @@ const styles = StyleSheet.create({
   submitBtnText: {
     color: Colors.white,
     fontSize: Typography.base,
+    fontWeight: Typography.bold,
+  },
+  incompleteBanner: {
+    marginHorizontal: Spacing.xl,
+    marginTop: Spacing.md,
+    backgroundColor: '#FFFBEB',
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
+    borderWidth: 1.5,
+    borderColor: '#FCD34D',
+  },
+  incompleteHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+  },
+  incompleteIconBg: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.lg,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  incompleteTitle: {
+    fontSize: Typography.md,
+    fontWeight: Typography.bold,
+    color: '#92400E',
+  },
+  incompleteSub: {
+    fontSize: Typography.xs,
+    color: '#78350F',
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  missingPillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: Spacing.sm,
+  },
+  missingPill: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  missingPillText: {
+    fontSize: 10,
+    fontWeight: Typography.bold,
+    color: '#92400E',
+  },
+  incompleteCta: {
+    marginTop: Spacing.md,
+    backgroundColor: '#D97706',
+    borderRadius: Radius.lg,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  incompleteCtaText: {
+    color: Colors.white,
+    fontSize: Typography.xs,
     fontWeight: Typography.bold,
   },
 });

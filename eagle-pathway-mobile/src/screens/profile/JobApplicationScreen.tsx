@@ -44,6 +44,7 @@ export function JobApplicationScreen() {
 
   const [profileIncomplete, setProfileIncomplete] = useState(false);
   const [showProfileGate, setShowProfileGate] = useState(false);
+  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
   const insets = useSafeAreaInsets();
 
   useFocusEffect(
@@ -51,6 +52,12 @@ export function JobApplicationScreen() {
       if (user) {
         useAuthStore.getState().loadProfile().catch(console.error);
         loadTutorApplication(user.id);
+        supabase
+          .from('tutors')
+          .select('hourly_rate, subjects')
+          .eq('user_id', user.id)
+          .maybeSingle()
+          .then(({ data }) => setTutorProfile(data));
       }
     }, [user?.id])
   );
@@ -71,9 +78,10 @@ export function JobApplicationScreen() {
 
   useEffect(() => {
     if (user) {
+      const missingFields = tutorJobsService.getTutorProfileMissingFields(user as any, tutorApplication, tutorProfile);
       const isApproved = tutorApplication?.status === 'approved';
-      const isComplete = tutorJobsService.isJobProfileComplete(user as any, tutorApplication);
-      setShowProfileGate(!isApproved && !isComplete);
+      const isComplete = tutorJobsService.isJobProfileComplete(user as any, tutorApplication, tutorProfile);
+      setShowProfileGate(missingFields.length > 0 || (!isApproved && !isComplete));
 
       if (tutorApplication) {
         setForm(prev => ({
@@ -87,7 +95,7 @@ export function JobApplicationScreen() {
         }));
       }
     }
-  }, [tutorApplication, user]);
+  }, [tutorApplication, tutorProfile, user]);
 
   const handlePickFile = async (type: 'grade10' | 'grade12' | 'transcript') => {
     try {

@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
+import { getTutorMissingFields, type TutorProfileCheckRecord } from '@eagle-pathway/shared';
 import type { TutorJobPost, TutorJobApplication, TutorApplication } from '../types';
 
 const SIGNED_URL_TTL = 60 * 60;
@@ -238,36 +239,23 @@ export const tutorJobsService = {
 
   getTutorProfileMissingFields(
     user?: any | null,
-    tutorApp?: TutorApplication | null
+    tutorApp?: TutorApplication | null,
+    tutorProfile?: TutorProfileCheckRecord | null,
   ): string[] {
-    const missing: string[] = [];
-    const name = user?.full_name;
-    const phone = user?.phone_number || user?.phone || tutorApp?.phone_number;
-    const address = user?.living_address || user?.sub_city || tutorApp?.living_address;
-    const uni = user?.university_name || tutorApp?.university_name;
-    const cgpa = user?.cgpa || tutorApp?.cgpa;
-    const tg = user?.telegram_username || user?.telegram_handle || tutorApp?.telegram_username;
-
-    if (!name) missing.push('Full Name');
-    if (!phone) missing.push('Phone Number');
-    if (!address) missing.push('Residence Address');
-    if (!uni) missing.push('University Name');
-    if (!cgpa) missing.push('CGPA');
-    if (!tg) missing.push('Telegram Username');
-
-    return missing;
+    return getTutorMissingFields(user, tutorApp, tutorProfile);
   },
 
   getTutorApprovalStatus(
     user?: any | null,
-    tutorApp?: TutorApplication | null
+    tutorApp?: TutorApplication | null,
+    tutorProfile?: TutorProfileCheckRecord | null,
   ): { 
     canApply: boolean; 
     missingFields: string[]; 
     status: 'can_apply' | 'missing_fields' | 'pending_approval' | 'rejected'; 
     reason: string 
   } {
-    const missing = this.getTutorProfileMissingFields(user, tutorApp);
+    const missing = this.getTutorProfileMissingFields(user, tutorApp, tutorProfile);
 
     if (missing.length > 0) {
       return {
@@ -318,9 +306,10 @@ export const tutorJobsService = {
 
   isJobProfileComplete(
     user?: any | null,
-    tutorApp?: TutorApplication | null
+    tutorApp?: TutorApplication | null,
+    tutorProfile?: TutorProfileCheckRecord | null,
   ): boolean {
-    const status = this.getTutorApprovalStatus(user, tutorApp);
+    const status = this.getTutorApprovalStatus(user, tutorApp, tutorProfile);
     return status.canApply;
   },
 };

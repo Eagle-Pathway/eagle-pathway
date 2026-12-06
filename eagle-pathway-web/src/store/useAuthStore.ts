@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
 import type { User, UserRole } from '@eagle-pathway/shared';
+import { normalizeEthiopianPhone } from '@eagle-pathway/shared';
 
 interface AuthState {
   user: User | null;
@@ -178,13 +179,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signUp: async (email: string, password: string, fullName: string, phone: string, role: UserRole) => {
     set({ isLoading: true });
     try {
+      const normalizedPhone = normalizeEthiopianPhone(phone);
+      try {
+        const { data: isAvailable, error: phoneRpcError } = await supabase.rpc('check_phone_available', {
+          p_phone: normalizedPhone,
+        });
+        if (!phoneRpcError && isAvailable === false) {
+          throw new Error('This phone number is already linked to another account. Please sign in instead.');
+        }
+      } catch (rpcErr: any) {
+        if (rpcErr?.message?.includes('phone number is already')) throw rpcErr;
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
         options: {
           data: {
             full_name: fullName.trim(),
-            phone: phone.trim(),
+            phone: normalizedPhone,
             role,
           },
         },

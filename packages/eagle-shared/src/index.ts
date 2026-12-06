@@ -94,13 +94,80 @@ export const getStatusColor = (status: string): string => {
 };
 
 export const validatePhone = (phone: string): boolean => {
-  const ethiopianPhoneRegex = /^(\+251|251|0)?[9]\d{8}$/;
-  return ethiopianPhoneRegex.test(phone.replace(/\s/g, ''));
+  const ethiopianPhoneRegex = /^(\+251|251|0)?[79]\d{8}$/;
+  return ethiopianPhoneRegex.test(phone.replace(/[\s-]/g, ''));
+};
+
+export const normalizeEthiopianPhone = (phone: string): string => {
+  const digits = phone.replace(/\D/g, '');
+  if (/^251[79]\d{8}$/.test(digits)) {
+    return '0' + digits.slice(3);
+  }
+  if (/^[79]\d{8}$/.test(digits)) {
+    return '0' + digits;
+  }
+  if (/^0[79]\d{8}$/.test(digits)) {
+    return digits;
+  }
+  return phone.trim();
+};
+
+const EMAIL_TYPO_DOMAINS: Record<string, string> = {
+  'gmail.chom': 'gmail.com',
+  'gmail.comh': 'gmail.com',
+  'gmail.comm': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.cmo': 'gmail.com',
+  'gmail.ocm': 'gmail.com',
+  'gmail.cm': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gnail.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gmaill.com': 'gmail.com',
+  'gamil.com': 'gmail.com',
+  'gimail.com': 'gmail.com',
+  'yaho.com': 'yahoo.com',
+  'yhoo.com': 'yahoo.com',
+  'yahoo.con': 'yahoo.com',
+  'yahoo.chom': 'yahoo.com',
+  'yahoo.comh': 'yahoo.com',
+  'outlok.com': 'outlook.com',
+  'outlook.con': 'outlook.com',
+  'hotmal.com': 'hotmail.com',
+  'hotmail.con': 'hotmail.com',
+};
+
+export const detectEmailTypo = (email: string): { suggestedEmail: string; message: string } | null => {
+  const clean = email.trim().toLowerCase();
+  const atIndex = clean.indexOf('@');
+  if (atIndex <= 0 || atIndex === clean.length - 1) return null;
+  const local = clean.slice(0, atIndex);
+  const domain = clean.slice(atIndex + 1);
+
+  if (EMAIL_TYPO_DOMAINS[domain]) {
+    const fixedDomain = EMAIL_TYPO_DOMAINS[domain];
+    const suggestedEmail = `${local}@${fixedDomain}`;
+    return {
+      suggestedEmail,
+      message: `Your email "${clean}" looks like a typo. Did you mean "${suggestedEmail}"?`,
+    };
+  }
+
+  if (/\.(chom|comh|comm|cmo|ocm|con)$/.test(domain)) {
+    const fixedDomain = domain.replace(/\.(chom|comh|comm|cmo|ocm|con)$/, '.com');
+    const suggestedEmail = `${local}@${fixedDomain}`;
+    return {
+      suggestedEmail,
+      message: `Your email "${clean}" appears to have a domain typo. Did you mean "${suggestedEmail}"?`,
+    };
+  }
+
+  return null;
 };
 
 export const validateEmail = (email: string): boolean => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
+  return emailRegex.test(email.trim());
 };
 
 export const sleep = (ms: number): Promise<void> => {
@@ -171,4 +238,64 @@ export const getFlagEmoji = (flagOrName: string | undefined | null): string => {
   }
 
   return '🌍';
+};
+
+export interface TutorProfileCheckUser {
+  full_name?: string | null;
+  phone?: string | null;
+  phone_number?: string | null;
+  living_address?: string | null;
+  sub_city?: string | null;
+  university_name?: string | null;
+  cgpa?: string | number | null;
+  telegram_username?: string | null;
+  telegram_handle?: string | null;
+  interested_subjects?: string[] | null;
+  hourly_rate?: number | null;
+}
+
+export interface TutorProfileCheckApp {
+  phone_number?: string | null;
+  living_address?: string | null;
+  university_name?: string | null;
+  cgpa?: string | number | null;
+  telegram_username?: string | null;
+}
+
+export interface TutorProfileCheckRecord {
+  hourly_rate?: number | null;
+  subjects?: string[] | null;
+}
+
+export const getTutorMissingFields = (
+  user?: TutorProfileCheckUser | null,
+  tutorApp?: TutorProfileCheckApp | null,
+  tutorProfile?: TutorProfileCheckRecord | null,
+): string[] => {
+  const missing: string[] = [];
+  const name = user?.full_name?.trim();
+  const phone = (user?.phone_number || user?.phone || tutorApp?.phone_number || '').trim();
+  const address = (user?.living_address || user?.sub_city || tutorApp?.living_address || '').trim();
+  const uni = (user?.university_name || tutorApp?.university_name || '').trim();
+  const cgpaRaw = user?.cgpa ?? tutorApp?.cgpa;
+  const cgpa = cgpaRaw !== undefined && cgpaRaw !== null ? String(cgpaRaw).trim() : '';
+  const tg = (user?.telegram_username || user?.telegram_handle || tutorApp?.telegram_username || '').trim();
+  const rate = Number(tutorProfile?.hourly_rate ?? user?.hourly_rate ?? 0);
+  const subjects =
+    (Array.isArray(tutorProfile?.subjects) && tutorProfile!.subjects.length > 0
+      ? tutorProfile!.subjects
+      : Array.isArray(user?.interested_subjects) && user!.interested_subjects.length > 0
+        ? user!.interested_subjects
+        : []);
+
+  if (!name) missing.push('Full Name');
+  if (!phone) missing.push('Phone Number');
+  if (!address) missing.push('Residence Address');
+  if (!uni) missing.push('University Name');
+  if (!cgpa) missing.push('CGPA');
+  if (!tg) missing.push('Telegram Username');
+  if (!rate || Number.isNaN(rate) || rate <= 0) missing.push('Hourly Rate');
+  if (subjects.length === 0) missing.push('Subjects Taught');
+
+  return missing;
 };
