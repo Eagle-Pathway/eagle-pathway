@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -30,6 +30,15 @@ export default function RegisterPage() {
   const signInWithGoogle = useAuthStore((state) => state.signInWithGoogle);
 
   const [role, setRole] = useState<UserRole>('student');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const paramRole = new URLSearchParams(window.location.search).get('role');
+      if (paramRole === 'tutor' || paramRole === 'parent' || paramRole === 'student') {
+        setRole(paramRole);
+      }
+    }
+  }, []);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');

@@ -81,7 +81,7 @@ export function JobApplicationScreen() {
       const missingFields = tutorJobsService.getTutorProfileMissingFields(user as any, tutorApplication, tutorProfile);
       const isApproved = tutorApplication?.status === 'approved';
       const isComplete = tutorJobsService.isJobProfileComplete(user as any, tutorApplication, tutorProfile);
-      setShowProfileGate(missingFields.length > 0 || (!isApproved && !isComplete));
+      setShowProfileGate(Boolean(jobId) && (missingFields.length > 0 || (!isApproved && !isComplete)));
 
       if (tutorApplication) {
         setForm(prev => ({
@@ -95,7 +95,7 @@ export function JobApplicationScreen() {
         }));
       }
     }
-  }, [tutorApplication, tutorProfile, user]);
+  }, [jobId, tutorApplication, tutorProfile, user]);
 
   const handlePickFile = async (type: 'grade10' | 'grade12' | 'transcript') => {
     try {

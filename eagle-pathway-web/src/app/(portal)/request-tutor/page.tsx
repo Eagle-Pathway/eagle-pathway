@@ -248,6 +248,26 @@ export default function RequestTutorPage() {
         </div>
       </div>
 
+      {/* Educator / Tutor Redirection Notice */}
+      <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start justify-between gap-3 shadow-xs">
+        <div className="flex items-start gap-2.5">
+          <BookOpen size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-emerald-900">Are you a Tutor or Teacher looking to teach?</p>
+            <p className="text-emerald-700 mt-0.5">
+              This form is strictly for parents and students hiring a tutor. If you want to offer tutoring, please register as an instructor.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/register?role=tutor"
+          className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition-colors inline-flex items-center gap-1 shadow-xs"
+        >
+          <span>Apply to Teach</span>
+          <ArrowRight size={12} />
+        </Link>
+      </div>
+
       {errorMsg && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
           <AlertCircle size={15} className="flex-shrink-0" />
