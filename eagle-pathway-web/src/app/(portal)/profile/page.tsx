@@ -105,10 +105,11 @@ export default function ProfilePage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const role = user?.role || 'student';
-  const isTutor = role === 'tutor' || (user as any)?.active_role === 'tutor';
-  const isParent = role === 'parent' || (user as any)?.active_role === 'parent';
-  const isAdmin = role === 'admin' || (user as any)?.active_role === 'admin';
+  const role = (user?.role || 'student').toLowerCase();
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
+  const isParent = role === 'parent' || activeRole === 'parent';
+  const isAdmin = role === 'admin' || activeRole === 'admin';
   const isStudent = !isTutor && !isParent && !isAdmin;
 
   useEffect(() => {
@@ -260,14 +261,14 @@ export default function ProfilePage() {
             .from('tutors')
             .update(tutorPayload)
             .eq('id', tutorRecordId);
-          if (tErr) console.warn('Tutors table update error:', tErr);
+          if (tErr) throw tErr;
         } else {
           const { data: newTutor, error: tErr } = await supabase
             .from('tutors')
             .upsert(tutorPayload, { onConflict: 'user_id' })
             .select('id')
             .maybeSingle();
-          if (tErr) console.warn('Tutors table upsert error:', tErr);
+          if (tErr) throw tErr;
           if (newTutor) setTutorRecordId(newTutor.id);
         }
       }
@@ -519,7 +520,7 @@ export default function ProfilePage() {
 
         {/* 👨‍🏫 ROLE: Tutor Fields */}
         {isTutor && (
-          <div className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs space-y-6">
+          <div id="tutor-details" className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs space-y-6">
             <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               <Briefcase size={16} className="text-brand-blue" />
               <span>Tutor Credentials &amp; Experience</span>

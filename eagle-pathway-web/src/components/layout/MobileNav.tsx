@@ -50,8 +50,9 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
   if (!isOpen) return null;
 
   const role = (user?.role || 'student').toLowerCase();
-  const isTutor = role === 'tutor';
-  const isParent = role === 'parent';
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
+  const isParent = !isTutor && (role === 'parent' || activeRole === 'parent');
 
   const studentItems: NavItem[] = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },

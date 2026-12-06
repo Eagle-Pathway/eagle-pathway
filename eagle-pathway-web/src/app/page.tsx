@@ -836,12 +836,6 @@ export default function LandingPage() {
                     >
                       Apply to Teach
                     </Link>
-                    <Link
-                      href="/tutor-jobs"
-                      className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-white"
-                    >
-                      View Student Requests
-                    </Link>
                   </div>
                 </div>
 
@@ -1635,7 +1629,7 @@ export default function LandingPage() {
             <h4 className="font-bold text-white text-xs uppercase tracking-wider mb-2.5">For Tutors &amp; Parents</h4>
             <ul className="space-y-1.5 text-slate-400 text-[11px]">
               <li><Link href="/register" className="hover:text-white">Apply to Teach (Educators)</Link></li>
-              <li><Link href="/tutor-jobs" className="hover:text-white">Browse Student Jobs</Link></li>
+              <li><Link href="/login" className="hover:text-white">Tutor Portal Sign In</Link></li>
               <li><Link href="/earnings" className="hover:text-white">Tutor Earnings &amp; CBE Payouts</Link></li>
               <li><Link href="/parent/children" className="hover:text-white">Parent Portal &amp; Child Tracking</Link></li>
               <li><Link href="/resources" className="hover:text-white">Parent Admissions Guides</Link></li>

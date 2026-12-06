@@ -53,8 +53,9 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const role = (user?.role || 'student').toLowerCase();
-  const isTutor = role === 'tutor';
-  const isParent = role === 'parent';
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
+  const isParent = !isTutor && (role === 'parent' || activeRole === 'parent');
 
   // Navigation Items per Role
   const studentSections: NavSection[] = [

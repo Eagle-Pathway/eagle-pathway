@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getTutorMissingFields } from '@eagle-pathway/shared';
@@ -40,7 +41,18 @@ interface TutorJob {
 }
 
 export default function TutorJobsPage() {
+  const router = useRouter();
   const { user } = useAuthStore();
+  const role = (user?.role || '').toLowerCase();
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
+
+  useEffect(() => {
+    if (user && !isTutor) {
+      router.replace('/dashboard');
+    }
+  }, [user, isTutor, router]);
+
   const [jobs, setJobs] = useState<TutorJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
@@ -61,7 +73,7 @@ export default function TutorJobsPage() {
           .eq('status', 'open')
           .order('created_at', { ascending: false });
 
-        const profilePromise = user?.id
+        const profilePromise = user?.id && isTutor
           ? Promise.all([
               supabase.from('tutors').select('hourly_rate, subjects').eq('user_id', user.id).maybeSingle(),
               supabase.from('tutor_applications').select('*').eq('tutor_id', user.id).maybeSingle(),
@@ -82,9 +94,15 @@ export default function TutorJobsPage() {
     }
 
     fetchJobsAndProfile();
-  }, [user?.id]);
+  }, [user?.id, isTutor]);
 
-  const missingProfileFields = getTutorMissingFields(user as any, tutorApp, tutorProfile);
+  const missingProfileFields = isTutor
+    ? getTutorMissingFields(user as any, tutorApp, tutorProfile)
+    : [];
+
+  if (user && !isTutor) {
+    return null;
+  }
 
   const handleOpenApply = (jobId: string) => {
     if (missingProfileFields.length > 0) {
@@ -174,7 +192,7 @@ export default function TutorJobsPage() {
             </div>
           </div>
           <Link
-            href="/profile"
+            href="/profile#tutor-details"
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
           >
             <span>Fill Profile &amp; Set Rate</span>
@@ -361,7 +379,7 @@ export default function TutorJobsPage() {
                 Later
               </button>
               <Link
-                href="/profile"
+                href="/profile#tutor-details"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors"
               >
                 <span>Go to Profile &amp; Set Rate</span>

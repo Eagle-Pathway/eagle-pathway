@@ -33,8 +33,9 @@ import { formatDate, differenceInDays } from '@/lib/date';
 export default function DashboardPage() {
   const { user } = useAuthStore();
   const role = (user?.role || 'student').toLowerCase();
-  const isTutor = role === 'tutor';
-  const isParent = role === 'parent';
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
+  const isParent = !isTutor && (role === 'parent' || activeRole === 'parent');
 
   // Common State
   const [loading, setLoading] = useState(true);
@@ -264,7 +265,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <Link
-              href="/profile"
+              href="/profile#tutor-details"
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
             >
               <span>Complete Profile &amp; Set Rate</span>

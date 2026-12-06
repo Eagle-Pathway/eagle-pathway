@@ -30,7 +30,9 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
     }
   };
 
-  const role = user?.role || 'student';
+  const role = (user?.role || 'student').toLowerCase();
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
 
   return (
     <header className="h-20 bg-white border-b border-gray-200/80 sticky top-0 z-20 px-6 md:px-10 flex items-center justify-between gap-4">
@@ -62,7 +64,7 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
       {/* Right: Quick Actions, Notifications & Profile */}
       <div className="flex items-center gap-3 md:gap-4">
         {/* Quick Action Pill */}
-        {role === 'tutor' ? (
+        {isTutor ? (
           <Link
             href="/tutor-jobs"
             className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 transition-colors shadow-xs"

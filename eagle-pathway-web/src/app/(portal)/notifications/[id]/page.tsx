@@ -147,6 +147,10 @@ export default function NotificationDetailPage() {
   let categoryLabel = 'System Alert';
   let categoryColor = 'bg-slate-100 text-slate-700 border-slate-200';
   let CategoryIcon = Bell;
+  const role = (user?.role || '').toLowerCase();
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isTutor = role === 'tutor' || activeRole === 'tutor';
+
   let actionUrl: string | null = null;
   let actionLabel = 'Explore Opportunity';
 
@@ -158,9 +162,12 @@ export default function NotificationDetailPage() {
     } else if (rawUrl.includes('/application-detail')) {
       rawUrl = '/tracker';
     } else if (rawUrl.includes('/tutor-job-detail')) {
-      rawUrl = '/tutor-jobs';
+      rawUrl = isTutor ? '/tutor-jobs' : '/tutors';
     } else if (rawUrl.startsWith('/(tabs)/')) {
       rawUrl = rawUrl.replace('/(tabs)/', '/');
+    }
+    if (!isTutor && rawUrl === '/tutor-jobs') {
+      rawUrl = '/tutors';
     }
     actionUrl = rawUrl;
     actionLabel = 'Open Destination';
@@ -203,8 +210,8 @@ export default function NotificationDetailPage() {
     categoryColor = 'bg-indigo-50 text-indigo-800 border-indigo-200/70';
     CategoryIcon = Briefcase;
     if (!actionUrl) {
-      actionUrl = '/tutor-jobs';
-      actionLabel = 'View Tutor Opportunities';
+      actionUrl = isTutor ? '/tutor-jobs' : '/tutors';
+      actionLabel = isTutor ? 'View Tutor Opportunities' : 'Browse Verified Tutors';
     }
   }
 
