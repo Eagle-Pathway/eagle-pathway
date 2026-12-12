@@ -24,7 +24,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
-  Building2
+  Building2,
+  FileCheck2
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -102,6 +103,7 @@ export default function Sidebar() {
     { name: 'Scholarships', href: '/scholarships', icon: GraduationCap },
     { name: 'Success Stories', href: '/success-stories', icon: Award },
     { name: 'Resources', href: '/resources', icon: BookOpen },
+    { name: 'Support Docs', href: '/support-docs', icon: FileCheck2 },
     { name: 'Bookings', href: '/bookings', icon: Calendar },
     { name: 'Service Requests', href: '/services', icon: Globe },
     { name: 'Notifications', href: '/notifications', icon: Bell },

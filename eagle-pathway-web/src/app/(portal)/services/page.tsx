@@ -140,6 +140,13 @@ export default function ServicesPage() {
             Professional admissions mentoring, embassy visa mock preparation, and transcript authentication for Ethiopian scholars.
           </p>
         </div>
+        <a
+          href="/support-services"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200/80 text-brand-blue text-xs font-semibold hover:bg-blue-100/70 transition-colors shrink-0"
+        >
+          <span>Visa &amp; Office Support Guides</span>
+          <ChevronRight size={14} />
+        </a>
       </div>
 
       {/* Services Grid */}

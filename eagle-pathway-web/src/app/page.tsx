@@ -418,6 +418,9 @@ export default function LandingPage() {
               <Sparkles size={13} className="text-[#C9A84C]" />
               <span>Eagle AI</span>
             </a>
+            <Link href="/support-services" className="hover:text-slate-900 transition-colors">
+              Visa &amp; Support
+            </Link>
             <a href="#faq" className="hover:text-slate-900 transition-colors">
               FAQ
             </a>
@@ -502,6 +505,9 @@ export default function LandingPage() {
               <a href="#ai-suite" onClick={() => setMobileMenuOpen(false)} className="text-[#9A7B2C] font-bold">
                 Eagle AI Engine
               </a>
+              <Link href="/support-services" onClick={() => setMobileMenuOpen(false)}>
+                Visa &amp; Support Guides
+              </Link>
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
                 Frequently Asked Questions
               </a>
@@ -1666,6 +1672,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px]">
           <div>&copy; {new Date().getFullYear()} Eagle Pathway Inc. All rights reserved.</div>
           <div className="flex gap-4">
+            <Link href="/support-services" className="hover:text-slate-400">Visa &amp; Support Docs</Link>
             <Link href="/services" className="hover:text-slate-400">Advisory Services</Link>
             <Link href="/success-stories" className="hover:text-slate-400">Success Stories</Link>
             <Link href="/resources" className="hover:text-slate-400">Study Guides</Link>
