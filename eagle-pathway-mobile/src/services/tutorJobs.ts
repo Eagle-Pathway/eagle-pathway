@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
-import { getTutorMissingFields, type TutorProfileCheckRecord } from '@eagle-pathway/shared';
+import { getTutorMissingFields, isTutorListingActive, type TutorProfileCheckRecord } from '@eagle-pathway/shared';
 import type { TutorJobPost, TutorJobApplication, TutorApplication } from '../types';
 
 const SIGNED_URL_TTL = 60 * 60;
@@ -248,11 +248,11 @@ export const tutorJobsService = {
   getTutorApprovalStatus(
     user?: any | null,
     tutorApp?: TutorApplication | null,
-    tutorProfile?: TutorProfileCheckRecord | null,
+    tutorProfile?: (TutorProfileCheckRecord & { is_verified?: boolean | null; listing_payment_status?: string | null }) | null,
   ): { 
     canApply: boolean; 
     missingFields: string[]; 
-    status: 'can_apply' | 'missing_fields' | 'pending_approval' | 'rejected'; 
+    status: 'can_apply' | 'missing_fields' | 'payment_required' | 'payment_pending' | 'payment_failed' | 'pending_approval' | 'rejected'; 
     reason: string 
   } {
     const missing = this.getTutorProfileMissingFields(user, tutorApp, tutorProfile);
@@ -275,32 +275,38 @@ export const tutorJobsService = {
       };
     }
 
-    if (tutorApp?.status === 'pending') {
+    if (tutorProfile?.listing_payment_status === 'pending') {
       return {
         canApply: false,
         missingFields: [],
-        status: 'pending_approval',
-        reason: 'Your profile is complete, but your tutor account is currently pending admin review. You will be notified once approved.',
+        status: 'payment_pending',
+        reason: 'Your 799 ETB listing fee is awaiting verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.',
       };
     }
 
-    const role = (user?.role || user?.user_metadata?.role || '').toLowerCase();
-    const isApproved = tutorApp?.status === 'approved' || user?.is_verified === true || role === 'tutor';
-
-    if (isApproved) {
+    if (tutorProfile?.listing_payment_status === 'failed') {
       return {
-        canApply: true,
+        canApply: false,
         missingFields: [],
-        status: 'can_apply',
-        reason: 'Your account is approved! You can apply for jobs immediately.',
+        status: 'payment_failed',
+        reason: 'Your previous 799 ETB listing payment could not be verified. Please retry payment on the activation screen.',
+      };
+    }
+
+    if (!isTutorListingActive(tutorProfile)) {
+      return {
+        canApply: false,
+        missingFields: [],
+        status: 'payment_required',
+        reason: 'Please pay the one-time 799 ETB tutor registration fee to activate your listing and apply to jobs.',
       };
     }
 
     return {
-      canApply: false,
+      canApply: true,
       missingFields: [],
-      status: 'pending_approval',
-      reason: 'Your tutor profile application is under review by admin.',
+      status: 'can_apply',
+      reason: 'Your account is active! You can apply for jobs immediately.',
     };
   },
 

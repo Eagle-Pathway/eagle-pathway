@@ -56,6 +56,7 @@ function TutorsContent() {
           .from('tutors')
           .select('*, user:users(*)')
           .eq('is_verified', true)
+          .eq('listing_payment_status', 'paid')
           .order('rating', { ascending: false });
 
         if (error) throw error;

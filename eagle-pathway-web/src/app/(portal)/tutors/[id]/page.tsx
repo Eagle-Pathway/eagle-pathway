@@ -73,7 +73,9 @@ export default function TutorProfilePage() {
             .from('tutors')
             .select('*, user:users(*)')
             .eq('id', tutorId)
-            .single(),
+            .eq('is_verified', true)
+            .eq('listing_payment_status', 'paid')
+            .maybeSingle(),
           supabase
             .from('tutor_reviews')
             .select('*, student:users(*)')

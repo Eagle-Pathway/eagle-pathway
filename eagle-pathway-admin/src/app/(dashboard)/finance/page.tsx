@@ -130,7 +130,7 @@ export default function FinancePage() {
     const { error } = await supabase
       .from('payments')
       .update({
-        status: status === 'approved' ? 'completed' : 'failed',
+        status: status === 'approved' ? 'approved' : 'failed',
         verification_status: verificationStatus,
         verified_at: new Date().toISOString(),
         admin_notes: status === 'rejected' ? 'Invalid or unverified receipt. Please check details and try again.' : 'Manually verified and approved by admin.',
@@ -142,7 +142,7 @@ export default function FinancePage() {
     if (!error) {
       setPayments(prev => prev.map(p => p.id === paymentId ? {
         ...p,
-        status: status === 'approved' ? 'completed' : 'failed',
+        status: status === 'approved' ? 'approved' : 'failed',
         verification_status: verificationStatus
       } : p));
 
@@ -150,17 +150,22 @@ export default function FinancePage() {
         setSelectedReceiptModal(null);
       }
 
-      // Notify the student
+      // Notify the user (tutor_listing activation notification is emitted atomically by SQL trigger)
       const payment = payments.find(p => p.id === paymentId);
       if (payment?.user_id) {
-        await supabase.from('notifications').insert({
-          user_id: payment.user_id,
-          type: 'application_update',
-          title: status === 'approved' ? 'Payment Verified 100% ✅' : 'Payment Verification Issue ⚠️',
-          body: status === 'approved'
-            ? 'Your bank payment receipt has been verified by the admin team. Your package is now 100% active!'
-            : "Your payment receipt could not be verified with the bank. Please check your transaction details and re-submit.",
-        });
+        const isTutorListing = payment.payment_type === 'tutor_listing';
+        if (!isTutorListing || status === 'rejected') {
+          await supabase.from('notifications').insert({
+            user_id: payment.user_id,
+            type: 'application_update',
+            title: status === 'approved' ? 'Payment Verified 100% ✅' : 'Payment Verification Issue ⚠️',
+            body: status === 'approved'
+              ? 'Your bank payment receipt has been verified by the admin team. Your package is now 100% active!'
+              : isTutorListing
+              ? 'Your 799 ETB tutor listing receipt could not be verified. Please check your transaction details and retry on Tutor Activation.'
+              : 'Your payment receipt could not be verified with the bank. Please check your transaction details and re-submit.',
+          });
+        }
       }
       showNotification('success', `Payment receipt marked as ${verificationStatus}.`);
       fetchData();
@@ -583,8 +588,13 @@ export default function FinancePage() {
                                                                                                       </td>
 
                                                                                                       <td className="px-4 py-3">
-                                                                                                        <div className="text-xs font-bold text-slate-900">{p.user?.full_name || 'Student'}</div>
+                                                                                                        <div className="text-xs font-bold text-slate-900">{p.user?.full_name || 'User'}</div>
                                                                                                         <div className="text-[11px] text-slate-500">{p.user?.phone || 'N/A'}</div>
+                                                                                                        {p.payment_type === 'tutor_listing' && (
+                                                                                                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-blue-50 text-brand-blue border border-blue-200/70 text-[10px] font-bold">
+                                                                                                            Tutor Listing (799 ETB)
+                                                                                                          </span>
+                                                                                                        )}
                                                                                                       </td>
 
                                                                                                       <td className="px-4 py-3">

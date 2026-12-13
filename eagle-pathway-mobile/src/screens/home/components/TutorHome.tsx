@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Avatar, Skeleton, ScaleBounce } from '@/components/common';
 import { User, Booking, Tutor, PayoutRequest, BookingStatus, Scholarship } from '@/types';
-import { getFlagEmoji, getTutorMissingFields } from '@eagle-pathway/shared';
+import { getFlagEmoji, getTutorMissingFields, isTutorListingActive, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import { scholarshipsService } from '@/services/scholarships';
 import { HomeActiveSessionBanner } from '@/components/tutors/HomeActiveSessionBanner';
 
@@ -314,6 +314,45 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
             </View>
             <View style={styles.incompleteCta}>
               <Text style={styles.incompleteCtaText}>Fill Profile &amp; Set Hourly Rate</Text>
+              <Ionicons name="arrow-forward" size={14} color={Colors.white} />
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* Step 2: 799 ETB Listing Activation Banner */}
+        {missingProfileFields.length === 0 && !isTutorListingActive(tutorProfile) && (
+          <TouchableOpacity
+            style={[styles.incompleteBanner, { backgroundColor: '#EFF6FF', borderColor: '#93C5FD' }]}
+            onPress={() => router.push('/tutor-activation')}
+            activeOpacity={0.9}
+          >
+            <View style={styles.incompleteHeader}>
+              <View style={[styles.incompleteIconBg, { backgroundColor: '#DBEAFE' }]}>
+                <Ionicons
+                  name={tutorProfile?.listing_payment_status === 'pending' ? 'time' : 'shield-checkmark'}
+                  size={20}
+                  color={Colors.blue}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.incompleteTitle, { color: '#1E3A8A' }]}>
+                  {tutorProfile?.listing_payment_status === 'pending'
+                    ? `Listing Activation Pending (${TUTOR_LISTING_FEE_ETB} ETB)`
+                    : `Activate Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
+                </Text>
+                <Text style={[styles.incompleteSub, { color: '#1E40AF' }]}>
+                  {tutorProfile?.listing_payment_status === 'pending'
+                    ? 'Receipt queued for review. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.'
+                    : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr or CBE to go live and apply for tutoring jobs.`}
+                </Text>
+              </View>
+            </View>
+            <View style={[styles.incompleteCta, { backgroundColor: Colors.blue }]}>
+              <Text style={styles.incompleteCtaText}>
+                {tutorProfile?.listing_payment_status === 'pending'
+                  ? 'View Activation Status'
+                  : `Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate`}
+              </Text>
               <Ionicons name="arrow-forward" size={14} color={Colors.white} />
             </View>
           </TouchableOpacity>

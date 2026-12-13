@@ -73,12 +73,14 @@ describe('tutorsService Offline & Resilience', () => {
 
   it('fetches tutors online and caches them in AsyncStorage', async () => {
     const mockOrder = vi.fn().mockResolvedValue({ data: mockTutors, error: null });
-    const mockEq = vi.fn().mockReturnValue({ order: mockOrder });
+    const mockEq: any = vi.fn(() => ({ eq: mockEq, order: mockOrder }));
     const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
     (mockSupabase.from as any).mockReturnValue({ select: mockSelect });
 
     const result = await tutorsService.getTutors();
     expect(result).toEqual(mockTutors);
+    expect(mockEq).toHaveBeenCalledWith('is_verified', true);
+    expect(mockEq).toHaveBeenCalledWith('listing_payment_status', 'paid');
 
     const cached = await AsyncStorage.getItem('eagle_tutors_offline_cache_v1');
     expect(cached).toBeTruthy();

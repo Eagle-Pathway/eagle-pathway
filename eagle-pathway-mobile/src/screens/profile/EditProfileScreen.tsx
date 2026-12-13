@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  TextInput,
+  TextInput, Switch,
 } from 'react-native';
 import { toast } from '@/utils/toast';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -160,6 +160,8 @@ export function EditProfileScreen() {
     cgpa: user?.cgpa || '',
     teaching_experience: user?.teaching_experience || '1 – 2 Years',
     hourly_rate: '',
+    is_online: true,
+    is_in_person: false,
     children_count: user?.children_count || 1,
     children_grades: user?.children_grades || ['KG / Elementary (Grades 1-8)'],
     preferred_tutor_gender: user?.preferred_tutor_gender || 'No Preference',
@@ -169,6 +171,7 @@ export function EditProfileScreen() {
     custom_department: '',
   });
   const [tutorRecordId, setTutorRecordId] = useState<string | null>(null);
+  const [tutorListingStatus, setTutorListingStatus] = useState<string>('unpaid');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
@@ -176,18 +179,20 @@ export function EditProfileScreen() {
     if (isTutor && user?.id) {
       supabase
         .from('tutors')
-        .select('id, hourly_rate, subjects')
+        .select('id, hourly_rate, subjects, is_online, is_in_person, listing_payment_status')
         .eq('user_id', user.id)
         .maybeSingle()
         .then(({ data }) => {
           if (data) {
             setTutorRecordId(data.id);
-            if (data.hourly_rate) {
-              setFormData(f => ({ ...f, hourly_rate: data.hourly_rate.toString() }));
-            }
-            if (Array.isArray(data.subjects) && data.subjects.length > 0) {
-              setFormData(f => ({ ...f, interested_subjects: data.subjects }));
-            }
+            setTutorListingStatus((data as any).listing_payment_status || 'unpaid');
+            setFormData(f => ({
+              ...f,
+              hourly_rate: data.hourly_rate ? data.hourly_rate.toString() : f.hourly_rate,
+              interested_subjects: Array.isArray(data.subjects) && data.subjects.length > 0 ? data.subjects : f.interested_subjects,
+              is_online: typeof (data as any).is_online === 'boolean' ? (data as any).is_online : f.is_online,
+              is_in_person: typeof (data as any).is_in_person === 'boolean' ? (data as any).is_in_person : f.is_in_person,
+            }));
           }
         });
     }
@@ -323,6 +328,8 @@ export function EditProfileScreen() {
           user_id: user.id,
           hourly_rate: parsedRate,
           subjects: formData.interested_subjects,
+          is_online: formData.is_online,
+          is_in_person: formData.is_in_person,
           bio: formData.academic_summary || null,
         };
         if (tutorRecordId) {
@@ -333,6 +340,11 @@ export function EditProfileScreen() {
       }
 
       setLoading(false);
+      if (isTutor && tutorListingStatus !== 'paid') {
+        toast.success('Profile Saved!', 'Next step: pay the 799 ETB listing fee to activate your profile.');
+        router.replace('/tutor-activation');
+        return;
+      }
       toast.success('Profile Saved', 'Profile saved successfully!');
       router.back();
     } catch (e: any) {
@@ -587,6 +599,34 @@ export function EditProfileScreen() {
         <Text style={{ fontSize: 11, color: Colors.textSecondary, marginTop: 4 }}>
           This rate is displayed to students and used for session bookings.
         </Text>
+
+        <View style={[editProfStyles.switchCard, { marginTop: Spacing.md }]}>
+          <View style={editProfStyles.switchRow}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={editProfStyles.switchTitle}>Online Tutoring</Text>
+              <Text style={editProfStyles.switchSub}>Teach remotely via Google Meet / Zoom</Text>
+            </View>
+            <Switch
+              value={formData.is_online}
+              onValueChange={v => setFormData(f => ({ ...f, is_online: v }))}
+              trackColor={{ false: '#CBD5E1', true: Colors.blue }}
+            />
+          </View>
+        </View>
+
+        <View style={editProfStyles.switchCard}>
+          <View style={editProfStyles.switchRow}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={editProfStyles.switchTitle}>In-Person Tutoring</Text>
+              <Text style={editProfStyles.switchSub}>Meet students at home in Addis Ababa</Text>
+            </View>
+            <Switch
+              value={formData.is_in_person}
+              onValueChange={v => setFormData(f => ({ ...f, is_in_person: v }))}
+              trackColor={{ false: '#CBD5E1', true: Colors.blue }}
+            />
+          </View>
+        </View>
       </Section>
 
       <Section title="✍️ About Yourself">

@@ -14,6 +14,7 @@ import { useTutorJobStore } from '@/store/tutorJobStore';
 import { tutorJobsService } from '@/services/tutorJobs';
 import { supabase } from '@/services/supabase';
 import { getUserRole } from '@/utils/role';
+import { isTutorListingActive, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import { withTimeout } from '@/utils/asyncUtils';
 
 function timeAgo(utc: string): string {
@@ -25,7 +26,7 @@ function timeAgo(utc: string): string {
 export function TutorJobFeedScreen() {
   const { user } = useAuthStore();
   const { jobs, loadingJobs, loadJobs, loadTutorApplication, tutorApplication } = useTutorJobStore();
-  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
+  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null; is_verified?: boolean | null; listing_payment_status?: string | null } | null>(null);
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [filterMode, setFilterMode] = useState<'all' | 'In-person' | 'Online' | 'Hybrid'>('all');
@@ -39,7 +40,7 @@ export function TutorJobFeedScreen() {
         loadTutorApplication(user.id);
         supabase
           .from('tutors')
-          .select('hourly_rate, subjects')
+          .select('hourly_rate, subjects, is_verified, listing_payment_status')
           .eq('user_id', user.id)
           .maybeSingle()
           .then(({ data }) => setTutorProfile(data));
@@ -177,6 +178,27 @@ export function TutorJobFeedScreen() {
             </View>
             <Text style={s.incompleteGateSub}>
               Missing required details: {missingFields.join(', ')}. Tap here to update your profile.
+            </Text>
+          </TouchableOpacity>
+        )}
+        {missingFields.length === 0 && !isTutorListingActive(tutorProfile) && (
+          <TouchableOpacity
+            style={[s.incompleteGateBanner, { backgroundColor: '#EFF6FF', borderColor: '#93C5FD' }]}
+            onPress={() => router.push('/tutor-activation')}
+            activeOpacity={0.9}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Ionicons name="shield-checkmark" size={18} color={Colors.blue} />
+              <Text style={[s.incompleteGateTitle, { color: '#1E3A8A' }]}>
+                {tutorProfile?.listing_payment_status === 'pending'
+                  ? `Listing Activation Pending (${TUTOR_LISTING_FEE_ETB} ETB)`
+                  : `Activate Listing (${TUTOR_LISTING_FEE_ETB} ETB) to Apply`}
+              </Text>
+            </View>
+            <Text style={[s.incompleteGateSub, { color: '#1E40AF' }]}>
+              {tutorProfile?.listing_payment_status === 'pending'
+                ? 'Your 799 ETB payment is under review. Tap to check status or send receipt on Telegram (@eagle_tutorials_services).'
+                : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee to unlock job proposals. Tap here to activate.`}
             </Text>
           </TouchableOpacity>
         )}

@@ -60,7 +60,7 @@ export function TutorJobDetailScreen() {
         loadTutorApplication(user.id);
         supabase
           .from('tutors')
-          .select('hourly_rate, subjects')
+          .select('hourly_rate, subjects, is_verified, listing_payment_status')
           .eq('user_id', user.id)
           .maybeSingle()
           .then(({ data }) => setTutorProfile(data));
@@ -144,18 +144,20 @@ export function TutorJobDetailScreen() {
           />
         </View>
 
-        {/* Notice Card for Non-Approved / Missing Fields Status */}
+        {/* Notice Card for Non-Approved / Missing Fields / Payment Required Status */}
         {!approval.canApply && showApply && (
           <View style={[
             s.noticeCard,
             approval.status === 'missing_fields' && { backgroundColor: '#fff7ed', borderColor: Colors.orange },
-            approval.status === 'pending_approval' && { backgroundColor: Colors.blueLight, borderColor: Colors.blue },
-            approval.status === 'rejected' && { backgroundColor: Colors.redLight, borderColor: Colors.red },
+            (approval.status === 'pending_approval' || approval.status === 'payment_pending' || approval.status === 'payment_required') && { backgroundColor: Colors.blueLight, borderColor: Colors.blue },
+            (approval.status === 'rejected' || approval.status === 'payment_failed') && { backgroundColor: Colors.redLight, borderColor: Colors.red },
           ]}>
             <View style={s.noticeHeader}>
               <View style={s.noticeIconWrap}>
                 {approval.status === 'missing_fields' ? (
                   <Ionicons name="document-text-outline" size={20} color={Colors.orange} />
+                ) : approval.status === 'payment_required' || approval.status === 'payment_pending' ? (
+                  <Ionicons name="shield-checkmark-outline" size={20} color={Colors.blue} />
                 ) : approval.status === 'pending_approval' ? (
                   <Ionicons name="lock-closed-outline" size={20} color={Colors.blue} />
                 ) : (
@@ -165,11 +167,17 @@ export function TutorJobDetailScreen() {
               <Text style={[
                 s.noticeTitle,
                 approval.status === 'missing_fields' && { color: Colors.orange },
-                approval.status === 'pending_approval' && { color: Colors.blue },
-                approval.status === 'rejected' && { color: Colors.red },
+                (approval.status === 'pending_approval' || approval.status === 'payment_pending' || approval.status === 'payment_required') && { color: Colors.blue },
+                (approval.status === 'rejected' || approval.status === 'payment_failed') && { color: Colors.red },
               ]}>
                 {approval.status === 'missing_fields'
                   ? 'Complete Your Profile to Apply'
+                  : approval.status === 'payment_required'
+                  ? 'Activate Listing (799 ETB) to Apply'
+                  : approval.status === 'payment_pending'
+                  ? '799 ETB Payment Pending Verification'
+                  : approval.status === 'payment_failed'
+                  ? 'Payment Failed — Retry Required'
                   : approval.status === 'pending_approval'
                   ? 'Application Under Admin Review'
                   : 'Account Not Approved'}
@@ -225,6 +233,22 @@ export function TutorJobDetailScreen() {
               title="Complete Profile & Apply"
               onPress={() => router.push('/profile/edit')}
               variant="primary"
+              size="lg"
+              fullWidth
+            />
+          ) : approval.status === 'payment_required' || approval.status === 'payment_failed' ? (
+            <Button
+              title="Pay 799 ETB & Activate Listing"
+              onPress={() => router.push('/tutor-activation')}
+              variant="primary"
+              size="lg"
+              fullWidth
+            />
+          ) : approval.status === 'payment_pending' ? (
+            <Button
+              title="Check 799 ETB Payment Status"
+              onPress={() => router.push('/tutor-activation')}
+              variant="outline"
               size="lg"
               fullWidth
             />

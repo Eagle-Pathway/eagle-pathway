@@ -116,6 +116,7 @@ export function ProfileScreen() {
   }> = [
       ...(role === 'tutor'
         ? [
+          { iconName: 'shield-checkmark-outline' as const, label: 'Listing Activation', badge: '799 ETB', bgColor: '#EFF6FF', iconColor: Colors.blue, route: '/tutor-activation' },
           { iconName: 'briefcase-outline' as const, label: 'Tutor Jobs', badge: openJobsCount > 0 ? `${openJobsCount} open` : null, bgColor: '#FFF7ED', iconColor: Colors.orange, route: '/tutor-jobs' },
           { iconName: 'document-text-outline' as const, label: 'My Applications', badge: null, bgColor: '#F0FDF4', iconColor: Colors.green, route: '/my-applications' },
         ]

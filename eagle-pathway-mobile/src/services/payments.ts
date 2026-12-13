@@ -33,7 +33,7 @@ export const paymentsService = {
   async submitPaymentReceipt(params: {
     userId: string;
     referenceId?: string; // booking_id or application_id
-    paymentType: 'scholarship_package' | 'tutor_booking';
+    paymentType: 'scholarship_package' | 'tutor_booking' | 'tutor_listing';
     method: 'telebirr' | 'cbe';
     amount: number;
     transactionId: string;
@@ -92,6 +92,9 @@ export const paymentsService = {
       if (error.message.includes('idx_payments_receipt_hash')) {
         throw new Error('This exact receipt screenshot has already been submitted on Eagle Pathway. Please do not submit duplicate receipts.');
       }
+      if (error.message.includes('idx_payments_one_active_tutor_listing')) {
+        throw new Error('A tutor listing payment is already pending or completed for your account.');
+      }
       if (error.message.includes('unique_provider_reference') || error.code === '23505') {
         throw new Error('This transaction reference ID has already been redeemed on Eagle Pathway.');
       }
@@ -104,6 +107,7 @@ export const paymentsService = {
         body: {
           payment_id: paymentRecord.id,
           user_id: params.userId,
+          payment_type: params.paymentType,
           method: params.method,
           transaction_id: params.transactionId,
           amount: params.amount,

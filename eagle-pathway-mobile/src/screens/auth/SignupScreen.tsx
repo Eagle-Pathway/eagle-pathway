@@ -175,6 +175,8 @@ export default function SignupScreen() {
       setLoading(false);
       if (role === 'student') {
         router.replace('/onboarding');
+      } else if (role === 'tutor') {
+        router.replace('/profile/edit');
       } else {
         router.replace('/(tabs)/home');
       }
@@ -283,44 +285,7 @@ export default function SignupScreen() {
         </View>
 
         <View style={styles.form}>
-          {/* One-Tap Google Sign In */}
-          <TouchableOpacity
-            style={[styles.googleBtn, isGoogleLoading && { opacity: 0.7 }]}
-            disabled={isGoogleLoading || isLoading}
-            onPress={async () => {
-              if (isGoogleLoading) return;
-              setIsGoogleLoading(true);
-              try {
-                const res = await signInWithGoogle();
-                // Only navigate directly if callback screen is NOT actively handling the navigation
-                if (res?.session && !res?.handledByCallback && useAuthStore.getState().isAuthenticated) {
-                  router.replace('/(tabs)/home');
-                }
-              } catch (e: any) {
-                const msg = e?.message || '';
-                if (!/cancelled|closed/i.test(msg)) {
-                  showError(e, 'Google Sign-Up Failed');
-                }
-              } finally {
-                setIsGoogleLoading(false);
-              }
-            }}
-            activeOpacity={0.82}
-          >
-            <Ionicons name="logo-google" size={19} color="#4285F4" />
-            <Text style={styles.googleBtnText}>
-              {isGoogleLoading ? 'Connecting to Google…' : 'Continue with Google'}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Clean Divider */}
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR SIGN UP WITH EMAIL</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Role Selector Cards */}
+          {/* Role Selector Cards (placed first so both Google & Email sign-ups respect the chosen role) */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>I am a...</Text>
             <View style={styles.roleRow}>
@@ -353,6 +318,43 @@ export default function SignupScreen() {
                 );
               })}
             </View>
+          </View>
+
+          {/* One-Tap Google Sign In */}
+          <TouchableOpacity
+            style={[styles.googleBtn, isGoogleLoading && { opacity: 0.7 }]}
+            disabled={isGoogleLoading || isLoading}
+            onPress={async () => {
+              if (isGoogleLoading) return;
+              setIsGoogleLoading(true);
+              try {
+                const res = await signInWithGoogle(role);
+                // Only navigate directly if callback screen is NOT actively handling the navigation
+                if (res?.session && !res?.handledByCallback && useAuthStore.getState().isAuthenticated) {
+                  router.replace(role === 'tutor' ? '/profile/edit' : '/(tabs)/home');
+                }
+              } catch (e: any) {
+                const msg = e?.message || '';
+                if (!/cancelled|closed/i.test(msg)) {
+                  showError(e, 'Google Sign-Up Failed');
+                }
+              } finally {
+                setIsGoogleLoading(false);
+              }
+            }}
+            activeOpacity={0.82}
+          >
+            <Ionicons name="logo-google" size={19} color="#4285F4" />
+            <Text style={styles.googleBtnText}>
+              {isGoogleLoading ? 'Connecting to Google…' : `Continue with Google as ${ROLES.find(r => r.key === role)?.label || 'Student'}`}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Clean Divider */}
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>OR SIGN UP WITH EMAIL</Text>
+            <View style={styles.dividerLine} />
           </View>
 
           {/* Full Name */}

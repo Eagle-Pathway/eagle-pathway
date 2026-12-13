@@ -54,6 +54,8 @@ export interface User {
 }
 
 // ─── TUTOR ───────────────────────────────────────────────────────────────────
+export type TutorListingPaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
+
 export interface Tutor {
   id: string;
   user_id: string;
@@ -71,6 +73,10 @@ export interface Tutor {
   education: string;
   availability: Record<string, string[]>;
   is_verified: boolean;
+  listing_payment_status?: TutorListingPaymentStatus;
+  listing_fee_amount?: number;
+  listing_paid_at?: string | null;
+  listing_payment_id?: string | null;
   user?: User;
 }
 

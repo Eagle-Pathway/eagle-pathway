@@ -837,7 +837,7 @@ export default function LandingPage() {
 
                   <div className="pt-2 flex items-center gap-3">
                     <Link
-                      href="/register"
+                      href="/register?role=tutor"
                       className="px-5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-xs"
                     >
                       Apply to Teach
@@ -1634,7 +1634,7 @@ export default function LandingPage() {
           <div>
             <h4 className="font-bold text-white text-xs uppercase tracking-wider mb-2.5">For Tutors &amp; Parents</h4>
             <ul className="space-y-1.5 text-slate-400 text-[11px]">
-              <li><Link href="/register" className="hover:text-white">Apply to Teach (Educators)</Link></li>
+              <li><Link href="/register?role=tutor" className="hover:text-white">Apply to Teach (Educators)</Link></li>
               <li><Link href="/login" className="hover:text-white">Tutor Portal Sign In</Link></li>
               <li><Link href="/earnings" className="hover:text-white">Tutor Earnings &amp; CBE Payouts</Link></li>
               <li><Link href="/parent/children" className="hover:text-white">Parent Portal &amp; Child Tracking</Link></li>

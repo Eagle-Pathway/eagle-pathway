@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle, Wallet, Send } from 'lucide-react';
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast, useConfirm } from '@/components/ui/Feedback';
@@ -11,6 +11,8 @@ interface TutorWithUser {
   id?: string;
   user_id: string;
   is_verified: boolean;
+  listing_payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
+  listing_fee_amount?: number | null;
   subjects: string[];
   education: string;
   location: string;
@@ -63,7 +65,7 @@ export default function TutorsPage() {
   const showToast = useToast();
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<'profiles' | 'applications'>('profiles');
-  const [profileFilter, setProfileFilter] = useState<'all' | 'pending' | 'verified' | 'duplicates'>('all');
+  const [profileFilter, setProfileFilter] = useState<'all' | 'pending' | 'verified' | 'unpaid' | 'duplicates'>('all');
   const [tutors, setTutors] = useState<TutorWithUser[]>([]);
   const [tutorApps, setTutorApps] = useState<TutorApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,11 +78,16 @@ export default function TutorsPage() {
   const [rejectCategory, setRejectCategory] = useState('');
   const [rejectReason, setRejectReason] = useState('');
   const [signedDocs, setSignedDocs] = useState<Record<string, string | null>>({});
+  const [fastActivateTutor, setFastActivateTutor] = useState<TutorWithUser | null>(null);
+  const [fastActivateMethod, setFastActivateMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [fastActivateRef, setFastActivateRef] = useState('');
+  const [fastActivating, setFastActivating] = useState(false);
+  const [notifyingUnpaid, setNotifyingUnpaid] = useState(false);
 
   async function fetchTutors() {
     const [{ data: tutorUsers }, { data: tutorProfiles, error }] = await Promise.all([
       supabase.from('users').select('id, full_name, phone, email, role, roles, active_role'),
-      supabase.from('tutors').select('id, user_id, is_verified, subjects, education, location, hourly_rate, users ( full_name, phone, email )').order('created_at', { ascending: false }),
+      supabase.from('tutors').select('id, user_id, is_verified, listing_payment_status, listing_fee_amount, subjects, education, location, hourly_rate, users ( full_name, phone, email )').order('created_at', { ascending: false }),
     ]);
 
     if (!error && tutorProfiles) {
@@ -96,6 +103,7 @@ export default function TutorsPage() {
           id: `user-${u.id}`,
           user_id: u.id,
           is_verified: false,
+          listing_payment_status: 'unpaid' as const,
           subjects: [],
           education: '',
           location: '',
@@ -124,6 +132,72 @@ export default function TutorsPage() {
     }
     load();
   }, []);
+
+  const handleNotifyUnpaidTutors = async () => {
+    const ok = await confirm({
+      title: `Notify ${unpaidCount} Unpaid Tutors?`,
+      message: `Send an in-app notification, mobile push notification, and email reminding all ${unpaidCount} unpaid tutors to complete their 799 ETB activation via Telebirr (0932508910), CBE (1000272681353), and Telegram (@eagle_tutorials_services).`,
+      confirmLabel: 'Send Reminder Now',
+    });
+    if (!ok) return;
+
+    setNotifyingUnpaid(true);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
+
+      const res = await fetch('/api/admin/notify-unpaid-tutors', {
+        method: 'POST',
+        headers,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to send reminders.');
+
+      showToast(
+        'success',
+        `Notified ${json.notifiedCount} tutors (${json.pushCount} push, ${json.emailedCount} emails).`
+      );
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not send reminders.');
+    } finally {
+      setNotifyingUnpaid(false);
+    }
+  };
+
+  const handleFastActivateSubmit = async () => {
+    if (!fastActivateTutor) return;
+    setFastActivating(true);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
+
+      const res = await fetch('/api/admin/tutor-listing-payments', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          tutorUserId: fastActivateTutor.user_id,
+          action: 'activate',
+          method: fastActivateMethod,
+          transactionId: fastActivateRef.trim() || undefined,
+          notes: 'Activated by admin after Telegram (@eagle_tutorials_services) / manual verification.',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to activate tutor listing.');
+
+      showToast('success', '799 ETB payment verified & tutor listing activated! 🎉');
+      setFastActivateTutor(null);
+      setFastActivateRef('');
+      window.dispatchEvent(new Event('tutor_count_updated'));
+      await Promise.all([fetchTutors(), fetchTutorApplications()]);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Activation failed.');
+    } finally {
+      setFastActivating(false);
+    }
+  };
 
   const toggleVerification = async (id: string, currentStatus: boolean) => {
     const willBeVerified = !currentStatus;
@@ -319,6 +393,7 @@ export default function TutorsPage() {
     if (!matchesSearch) return false;
     if (profileFilter === 'verified') return t.is_verified;
     if (profileFilter === 'pending') return !t.is_verified;
+    if (profileFilter === 'unpaid') return t.listing_payment_status !== 'paid' && t.listing_payment_status !== 'pending';
     if (profileFilter === 'duplicates') {
       return isDuplicateTutor(t) || Boolean(t.users?.email && detectEmailTypo(t.users.email));
     }
@@ -336,6 +411,7 @@ export default function TutorsPage() {
   });
 
   const duplicateCount = tutors.filter((t) => isDuplicateTutor(t) || Boolean(t.users?.email && detectEmailTypo(t.users.email))).length;
+  const unpaidCount = tutors.filter((t) => t.listing_payment_status !== 'paid' && t.listing_payment_status !== 'pending').length;
 
   const itemsPerPage = 10;
   const currentList = activeTab === 'profiles' ? filteredTutors : filteredApps;
@@ -453,6 +529,7 @@ export default function TutorsPage() {
               <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
                 {([
                   { id: 'all', label: 'All' },
+                  { id: 'unpaid', label: `Unpaid (${unpaidCount})` },
                   { id: 'pending', label: 'Pending' },
                   { id: 'verified', label: 'Verified' },
                   { id: 'duplicates', label: `Duplicates (${duplicateCount})` },
@@ -473,8 +550,19 @@ export default function TutorsPage() {
                   </button>
                 ))}
               </div>
+              {unpaidCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleNotifyUnpaidTutors}
+                  disabled={notifyingUnpaid}
+                  className="flex items-center px-3.5 py-2 bg-brand-blue text-white rounded-xl shadow-xs hover:bg-brand-blue/90 transition-colors text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5 mr-1.5" />
+                  {notifyingUnpaid ? 'Sending…' : `Notify Unpaid (${unpaidCount})`}
+                </button>
+              )}
               <button
-                onClick={() => exportToCSV(filteredTutors.map(t => ({ ID: t.user_id, Name: t.users?.full_name, Phone: t.users?.phone, Email: t.users?.email, Verified: t.is_verified, Rate: t.hourly_rate, Location: t.location })), 'tutors_export')}
+                onClick={() => exportToCSV(filteredTutors.map(t => ({ ID: t.user_id, Name: t.users?.full_name, Phone: t.users?.phone, Email: t.users?.email, PaymentStatus: t.listing_payment_status || 'unpaid', Verified: t.is_verified, Rate: t.hourly_rate, Location: t.location })), 'tutors_export')}
                 className="flex items-center px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl shadow-xs hover:bg-slate-50 transition-colors text-xs font-semibold whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Export CSV
@@ -544,15 +632,36 @@ export default function TutorsPage() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
-                        {tutor.is_verified ? (
-                          <div className="flex items-center text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full text-[11px] font-semibold w-max">
-                            <Shield className="w-3 h-3 mr-1" /> Verified
-                          </div>
-                        ) : (
-                          <div className="flex items-center text-amber-700 bg-amber-50 border border-amber-200/60 px-2.5 py-0.5 rounded-full text-[11px] font-semibold w-max">
-                            <ShieldAlert className="w-3 h-3 mr-1" /> Pending
-                          </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {tutor.is_verified ? (
+                            <div className="flex items-center text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full text-[11px] font-semibold w-max">
+                              <Shield className="w-3 h-3 mr-1" /> Verified
+                            </div>
+                          ) : (
+                            <div className="flex items-center text-amber-700 bg-amber-50 border border-amber-200/60 px-2.5 py-0.5 rounded-full text-[11px] font-semibold w-max">
+                              <ShieldAlert className="w-3 h-3 mr-1" /> Pending
+                            </div>
+                          )}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            tutor.listing_payment_status === 'paid'
+                              ? 'bg-blue-50 text-brand-blue border-blue-200/70'
+                              : tutor.listing_payment_status === 'pending'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : tutor.listing_payment_status === 'failed' || tutor.listing_payment_status === 'refunded'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}>
+                            {tutor.listing_payment_status === 'paid'
+                              ? '799 ETB Paid'
+                              : tutor.listing_payment_status === 'pending'
+                              ? 'Fee Pending'
+                              : tutor.listing_payment_status === 'failed'
+                              ? 'Fee Failed'
+                              : tutor.listing_payment_status === 'refunded'
+                              ? 'Refunded'
+                              : 'Unpaid'}
+                          </span>
+                        </div>
                         <div className="text-[11px] text-slate-400 mt-1 flex items-center">
                           <FileText className="w-3 h-3 mr-1" /> {tutor.education || 'No background'}
                         </div>
@@ -594,6 +703,21 @@ export default function TutorsPage() {
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {tutor.listing_payment_status !== 'paid' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFastActivateTutor(tutor);
+                                setFastActivateMethod('telebirr');
+                                setFastActivateRef('');
+                              }}
+                              disabled={actionLoading === tutor.user_id}
+                              title="Confirm 799 ETB payment (Telebirr/CBE/Telegram) & activate tutor"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 transition-all shadow-xs disabled:opacity-50"
+                            >
+                              <Wallet className="w-3.5 h-3.5" /> Activate (799)
+                            </button>
+                          )}
                           <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
                             disabled={actionLoading === tutor.user_id}
                             className={`inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
@@ -926,6 +1050,85 @@ export default function TutorsPage() {
                   Close Viewer
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Fast-Activate 799 ETB Payment Modal */}
+      {fastActivateTutor && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-brand-blue">
+                Telegram / Bank Verification
+              </p>
+              <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                Confirm 799 ETB Payment &amp; Activate Tutor
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Tutor: <strong className="text-slate-800">{fastActivateTutor.users?.full_name}</strong> ({fastActivateTutor.users?.phone || fastActivateTutor.users?.email})
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Channel</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFastActivateMethod('telebirr')}
+                    className={`py-2 rounded-xl border text-xs font-semibold ${
+                      fastActivateMethod === 'telebirr'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    Telebirr (0932508910)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFastActivateMethod('cbe')}
+                    className={`py-2 rounded-xl border text-xs font-semibold ${
+                      fastActivateMethod === 'cbe'
+                        ? 'border-purple-600 bg-purple-50 text-purple-800'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    CBE (1000272681353)
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Transaction Reference ID (Optional if verified on Telegram @eagle_tutorials_services)
+                </label>
+                <input
+                  type="text"
+                  value={fastActivateRef}
+                  onChange={(e) => setFastActivateRef(e.target.value)}
+                  placeholder="e.g. FT26222VM9M4 or DHB2P3E7LW"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-brand-blue/20 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setFastActivateTutor(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleFastActivateSubmit}
+                disabled={fastActivating}
+                className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {fastActivating ? 'Activating…' : 'Verify 799 ETB & Activate'}
+              </button>
             </div>
           </div>
         </div>

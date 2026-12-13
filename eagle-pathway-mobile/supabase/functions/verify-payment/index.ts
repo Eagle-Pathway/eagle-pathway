@@ -195,8 +195,23 @@ serve(async (req) => {
 
     const callerId = authData.user.id;
 
-    const body: VerificationPayload & { receipt_url?: string; receipt_hash?: string } = await req.json();
-    const { payment_id, user_id, method, transaction_id, amount: expectedAmount, receipt_url, receipt_hash } = body;
+    const body: VerificationPayload & { payment_type?: string; receipt_url?: string; receipt_hash?: string } = await req.json();
+    const { payment_id, user_id, method, transaction_id, amount: clientAmount, payment_type, receipt_url, receipt_hash } = body;
+
+    let resolvedPaymentType = payment_type || '';
+    if (payment_id && !resolvedPaymentType) {
+      const { data: pRow } = await supabase
+        .from('payments')
+        .select('payment_type, amount')
+        .eq('id', payment_id)
+        .maybeSingle();
+      if (pRow?.payment_type) resolvedPaymentType = pRow.payment_type;
+    }
+
+    // Never trust discounted client-submitted amounts for fixed-price tutor listing fee
+    const expectedAmount = resolvedPaymentType === 'tutor_listing'
+      ? Math.max(799, Number(clientAmount) || 799)
+      : Number(clientAmount) || 0;
 
     // Caller must match user_id or be an admin
     if (user_id && user_id !== callerId) {
@@ -406,6 +421,7 @@ serve(async (req) => {
           verification_status: finalDecisionStatus,
           bank_verification_data: bankRecord,
           verified_at: finalDecisionStatus === 'verified' ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
         })
         .eq('id', payment_id);
     }

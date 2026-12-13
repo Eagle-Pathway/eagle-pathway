@@ -35,9 +35,23 @@ export default function AuthCallbackScreen() {
     } catch (e) {
       console.log('[AuthCallback] Profile load deferred:', e);
     } finally {
-      // First-run onboarding check: smoothly route students with incomplete profile directly to onboarding
+      // First-run onboarding check: smoothly route students with incomplete profile directly to onboarding,
+      // and new tutors directly to profile setup
       const currentUser = useAuthStore.getState().user;
       const role = getUserRole(currentUser).toLowerCase();
+      if (currentUser && role === 'tutor') {
+        const { data: existingTutor } = await supabase
+          .from('tutors')
+          .select('id, hourly_rate')
+          .eq('user_id', currentUser.id)
+          .maybeSingle();
+        if (!existingTutor?.hourly_rate) {
+          router.replace('/profile/edit');
+          return;
+        }
+        router.replace('/(tabs)/home');
+        return;
+      }
       if (currentUser && role === 'student' && isProfileIncomplete(currentUser)) {
         try {
           const seen = await AsyncStorage.getItem(ONBOARDED_KEY);

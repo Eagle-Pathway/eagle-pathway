@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
+import Link from 'next/link';
 import { getErrorMessage } from '@/utils/errorHandler';
-import { validatePhone } from '@eagle-pathway/shared';
+import { validatePhone, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import Avatar from '@/components/ui/Avatar';
 import {
   User as UserIcon,
@@ -94,6 +95,7 @@ export default function ProfilePage() {
   const [isOnline, setIsOnline] = useState(true);
   const [isInPerson, setIsInPerson] = useState(false);
   const [tutorRecordId, setTutorRecordId] = useState<string | null>(null);
+  const [tutorListingStatus, setTutorListingStatus] = useState<string>('unpaid');
 
   // Parent Fields
   const [childrenGrades, setChildrenGrades] = useState<string[]>([]);
@@ -139,12 +141,13 @@ export default function ProfilePage() {
       if (user.role === 'tutor' || (user as any)?.active_role === 'tutor') {
         supabase
           .from('tutors')
-          .select('id, hourly_rate, subjects, is_online, is_in_person, bio')
+          .select('id, hourly_rate, subjects, is_online, is_in_person, bio, is_verified, listing_payment_status')
           .eq('user_id', user.id)
           .maybeSingle()
           .then(({ data }) => {
             if (data) {
               setTutorRecordId(data.id);
+              setTutorListingStatus((data as any).listing_payment_status || 'unpaid');
               if (data.hourly_rate) setHourlyRate(String(data.hourly_rate));
               if (Array.isArray(data.subjects) && data.subjects.length > 0) {
                 setTutorSubjects(data.subjects);
@@ -311,9 +314,24 @@ export default function ProfilePage() {
 
       {/* Success Notification */}
       {saveSuccess && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center gap-3 text-emerald-800 text-xs font-semibold shadow-xs animate-in fade-in duration-150">
-          <CheckCircle2 size={18} className="text-emerald-600 flex-shrink-0" />
-          <span>Your profile information has been saved successfully!</span>
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-800 text-xs font-semibold shadow-xs animate-in fade-in duration-150">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 size={18} className="text-emerald-600 flex-shrink-0" />
+            <span>
+              Your profile information has been saved successfully!
+              {isTutor && tutorListingStatus !== 'paid'
+                ? ` Complete your ${TUTOR_LISTING_FEE_ETB} ETB listing activation to publish your profile and apply for jobs.`
+                : ''}
+            </span>
+          </div>
+          {isTutor && tutorListingStatus !== 'paid' && (
+            <Link
+              href="/tutor-activation"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-bold shrink-0"
+            >
+              <span>Activate Listing ({TUTOR_LISTING_FEE_ETB} ETB)</span>
+            </Link>
+          )}
         </div>
       )}
 

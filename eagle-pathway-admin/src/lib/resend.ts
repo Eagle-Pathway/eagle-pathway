@@ -4,6 +4,8 @@
  * Configured for verified domain: eaglespathway.com
  */
 
+import { TUTOR_LISTING_FEE_ETB, EAGLE_OFFICIAL_PAYMENT_CHANNELS } from '@eagle-pathway/shared';
+
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const DEFAULT_SENDER = 'Eagle Pathway <support@eaglespathway.com>';
 
@@ -115,7 +117,7 @@ export async function sendTutorApprovalEmail(params: { to: string; fullName: str
     </html>
   `;
 
-  return sendEmail({ to, subject, html });
+  return sendEmail({ to: params.to, subject, html });
 }
 
 /**
@@ -183,5 +185,60 @@ export async function sendTutorRejectionEmail(params: { to: string; fullName: st
     </html>
   `;
 
-  return sendEmail({ to, subject, html });
+  return sendEmail({ to: params.to, subject, html });
+}
+
+/**
+ * Send 799 ETB Tutor Listing Activation Reminder Email to existing unpaid tutors
+ */
+export async function sendTutorActivationFeeEmail(params: { to: string; fullName: string }) {
+  const name = params.fullName || 'Tutor';
+  const subject = `Action Required: Activate Your Eagle Pathway Tutor Profile (${TUTOR_LISTING_FEE_ETB} ETB)`;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>${subject}</title>
+    </head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; margin: 0; padding: 20px;">
+      <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e5e7eb;">
+        <div style="background-color: #0B2A5B; padding: 28px 24px; text-align: center;">
+          <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700;">Eagle Pathway</h1>
+          <p style="color: #D4AF37; margin: 4px 0 0 0; font-size: 13px; font-weight: 600;">Tutor Listing Activation</p>
+        </div>
+
+        <div style="padding: 28px 24px; color: #1f2937;">
+          <h2 style="color: #111827; margin-top: 0; font-size: 19px; font-weight: 700;">Hello ${name}, Activate Your Tutor Listing!</h2>
+          <p style="font-size: 14px; line-height: 1.6; color: #4b5563;">
+            Eagle Pathway now uses a one-time <strong>${TUTOR_LISTING_FEE_ETB} ETB</strong> tutor registration &amp; listing fee to keep our verified educator directory trusted and unlock tutoring job applications.
+          </p>
+
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+            <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: 700; color: #0B2A5B;">Official Payment Accounts (${TUTOR_LISTING_FEE_ETB} ETB One-Time):</p>
+            <p style="margin: 4px 0; font-size: 13px; color: #1f2937;">• <strong>Telebirr:</strong> ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber} (${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name})</p>
+            <p style="margin: 4px 0; font-size: 13px; color: #1f2937;">• <strong>CBE:</strong> ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber} (${EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name})</p>
+            <p style="margin: 10px 0 0 0; font-size: 13px; color: #0369a1;">
+              Send your receipt screenshot to <a href="${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}" style="font-weight: 700; color: #0369a1;">${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</a> on Telegram or submit it directly in the portal for fast activation.
+            </p>
+          </div>
+
+          <div style="text-align: center; margin-top: 24px;">
+            <a href="https://web.eaglespathway.com/tutor-activation" style="background-color: #0B2A5B; color: #ffffff; padding: 12px 26px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
+              Pay ${TUTOR_LISTING_FEE_ETB} ETB &amp; Activate Listing
+            </a>
+          </div>
+        </div>
+
+        <div style="background-color: #f9fafb; padding: 18px 24px; text-align: center; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280;">
+          <p style="margin: 0;">© ${new Date().getFullYear()} Eagle Pathway. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return sendEmail({ to: params.to, subject, html });
 }

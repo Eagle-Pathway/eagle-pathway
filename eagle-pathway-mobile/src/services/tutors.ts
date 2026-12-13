@@ -18,7 +18,8 @@ export const tutorsService = {
       let query = supabase
         .from('tutors')
         .select('*, user:users(*)')
-        .eq('is_verified', true);
+        .eq('is_verified', true)
+        .eq('listing_payment_status', 'paid');
 
       if (filters?.isOnline) query = query.eq('is_online', true);
       if (filters?.isInPerson) query = query.eq('is_in_person', true);
@@ -95,7 +96,8 @@ export const tutorsService = {
       const { count, error } = await supabase
         .from('tutors')
         .select('*', { count: 'exact', head: true })
-        .eq('is_verified', true);
+        .eq('is_verified', true)
+        .eq('listing_payment_status', 'paid');
       if (error) throw error;
       return count ?? 0;
     } catch {

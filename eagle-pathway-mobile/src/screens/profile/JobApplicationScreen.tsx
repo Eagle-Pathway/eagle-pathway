@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Ionicons } from '@expo/vector-icons';
+import { isTutorListingActive, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import { Button, ProgressBar, Card } from '@/components/common';
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { supabase } from '@/services/supabase';
@@ -44,7 +45,8 @@ export function JobApplicationScreen() {
 
   const [profileIncomplete, setProfileIncomplete] = useState(false);
   const [showProfileGate, setShowProfileGate] = useState(false);
-  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
+  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null; is_verified?: boolean | null; listing_payment_status?: string | null } | null>(null);
+  const [showPaymentGate, setShowPaymentGate] = useState(false);
   const insets = useSafeAreaInsets();
 
   useFocusEffect(
@@ -54,7 +56,7 @@ export function JobApplicationScreen() {
         loadTutorApplication(user.id);
         supabase
           .from('tutors')
-          .select('hourly_rate, subjects')
+          .select('hourly_rate, subjects, is_verified, listing_payment_status')
           .eq('user_id', user.id)
           .maybeSingle()
           .then(({ data }) => setTutorProfile(data));
@@ -79,9 +81,9 @@ export function JobApplicationScreen() {
   useEffect(() => {
     if (user) {
       const missingFields = tutorJobsService.getTutorProfileMissingFields(user as any, tutorApplication, tutorProfile);
-      const isApproved = tutorApplication?.status === 'approved';
-      const isComplete = tutorJobsService.isJobProfileComplete(user as any, tutorApplication, tutorProfile);
-      setShowProfileGate(Boolean(jobId) && (missingFields.length > 0 || (!isApproved && !isComplete)));
+      const listingActive = isTutorListingActive(tutorProfile);
+      setShowProfileGate(Boolean(jobId) && missingFields.length > 0);
+      setShowPaymentGate(Boolean(jobId) && missingFields.length === 0 && !listingActive);
 
       if (tutorApplication) {
         setForm(prev => ({
@@ -199,6 +201,38 @@ export function JobApplicationScreen() {
   );
 
   if (showProfileGate) return <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>{renderProfileGate()}</SafeAreaView>;
+
+  if (showPaymentGate) {
+    return (
+      <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
+        <View style={profStyles.gateContainer}>
+          <Text style={profStyles.gateIcon}>🛡️</Text>
+          <Text style={profStyles.gateTitle}>
+            {tutorProfile?.listing_payment_status === 'pending'
+              ? 'Activation Pending Verification'
+              : `Activate Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
+          </Text>
+          <Text style={profStyles.gateText}>
+            {tutorProfile?.listing_payment_status === 'pending'
+              ? 'Your 799 ETB payment is currently under review. Once verified, you can apply to all student tutoring requests.'
+              : `A one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee is required to activate your tutor listing and submit job proposals.`}
+          </Text>
+          <Button
+            title={
+              tutorProfile?.listing_payment_status === 'pending'
+                ? 'View Payment Status'
+                : `Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate`
+            }
+            onPress={() => router.replace('/tutor-activation')}
+            variant="primary"
+          />
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: Spacing.md }}>
+            <Text style={{ color: Colors.textSecondary, fontSize: Typography.base }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>

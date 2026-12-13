@@ -299,3 +299,32 @@ export const getTutorMissingFields = (
 
   return missing;
 };
+
+// ─── TUTOR LISTING FEE & OFFICIAL PAYMENT ACCOUNTS ───────────────────────────
+export const TUTOR_LISTING_FEE_ETB = 799;
+
+export const EAGLE_OFFICIAL_PAYMENT_CHANNELS = {
+  telebirr: {
+    name: 'Genene',
+    accountNumber: '0932508910',
+    label: 'Telebirr',
+  },
+  cbe: {
+    bankName: 'Commercial Bank of Ethiopia (CBE)',
+    name: 'Genene Tise',
+    accountNumber: '1000272681353',
+    accountSuffix: '1353',
+    label: 'CBE Bank',
+  },
+  telegram: {
+    handle: '@eagle_tutorials_services',
+    url: 'https://t.me/eagle_tutorials_services',
+  },
+} as const;
+
+export const isTutorListingActive = (
+  tutor?: { is_verified?: boolean | null; listing_payment_status?: string | null } | null,
+): boolean => {
+  if (!tutor) return false;
+  return tutor.listing_payment_status === 'paid' && Boolean(tutor.is_verified);
+};

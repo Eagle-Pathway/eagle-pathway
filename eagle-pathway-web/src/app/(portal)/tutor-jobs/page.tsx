@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
-import { getTutorMissingFields } from '@eagle-pathway/shared';
+import { getTutorMissingFields, isTutorListingActive, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import {
   ClipboardList,
   MapPin,
@@ -60,9 +60,15 @@ export default function TutorJobsPage() {
   const [applySuccess, setApplySuccess] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applyLoading, setApplyLoading] = useState(false);
-  const [tutorProfile, setTutorProfile] = useState<{ hourly_rate?: number | null; subjects?: string[] | null } | null>(null);
+  const [tutorProfile, setTutorProfile] = useState<{
+    hourly_rate?: number | null;
+    subjects?: string[] | null;
+    is_verified?: boolean | null;
+    listing_payment_status?: string | null;
+  } | null>(null);
   const [tutorApp, setTutorApp] = useState<any | null>(null);
   const [showProfileGateModal, setShowProfileGateModal] = useState(false);
+  const [showPaymentGateModal, setShowPaymentGateModal] = useState(false);
 
   useEffect(() => {
     async function fetchJobsAndProfile() {
@@ -75,7 +81,7 @@ export default function TutorJobsPage() {
 
         const profilePromise = user?.id && isTutor
           ? Promise.all([
-              supabase.from('tutors').select('hourly_rate, subjects').eq('user_id', user.id).maybeSingle(),
+              supabase.from('tutors').select('hourly_rate, subjects, is_verified, listing_payment_status').eq('user_id', user.id).maybeSingle(),
               supabase.from('tutor_applications').select('*').eq('tutor_id', user.id).maybeSingle(),
             ])
           : Promise.resolve([null, null] as const);
@@ -99,6 +105,8 @@ export default function TutorJobsPage() {
   const missingProfileFields = isTutor
     ? getTutorMissingFields(user as any, tutorApp, tutorProfile)
     : [];
+  const listingActive = isTutor ? isTutorListingActive(tutorProfile) : true;
+  const listingStatus = tutorProfile?.listing_payment_status || 'unpaid';
 
   if (user && !isTutor) {
     return null;
@@ -107,6 +115,10 @@ export default function TutorJobsPage() {
   const handleOpenApply = (jobId: string) => {
     if (missingProfileFields.length > 0) {
       setShowProfileGateModal(true);
+      return;
+    }
+    if (!listingActive) {
+      setShowPaymentGateModal(true);
       return;
     }
     setApplyingJobId(jobId);
@@ -196,6 +208,33 @@ export default function TutorJobsPage() {
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
           >
             <span>Fill Profile &amp; Set Rate</span>
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
+
+      {missingProfileFields.length === 0 && !listingActive && !loading && (
+        <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertCircle size={18} className="text-brand-blue shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                {listingStatus === 'pending'
+                  ? `Tutor Listing Activation Pending Verification (${TUTOR_LISTING_FEE_ETB} ETB)`
+                  : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB One-Time Fee)`}
+              </h3>
+              <p className="text-xs text-slate-700">
+                {listingStatus === 'pending'
+                  ? 'Your 799 ETB payment is being verified. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.'
+                  : `Complete your one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee to submit tutoring proposals and appear in the Tutor Directory.`}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/tutor-activation"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
+          >
+            <span>{listingStatus === 'pending' ? 'View Activation Status' : `Activate Now (${TUTOR_LISTING_FEE_ETB} ETB)`}</span>
             <ArrowRight size={14} />
           </Link>
         </div>
@@ -383,6 +422,45 @@ export default function TutorJobsPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors"
               >
                 <span>Go to Profile &amp; Set Rate</span>
+                <ArrowRight size={13} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Payment Activation Gate Modal */}
+      {showPaymentGateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full shadow-xl border border-blue-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-blue-50 text-brand-blue shrink-0">
+                <AlertCircle size={20} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {listingStatus === 'pending' ? 'Activation Pending Verification' : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  {listingStatus === 'pending'
+                    ? 'Your 799 ETB listing payment is currently under review. Once verified, you can apply to all open student requests.'
+                    : `A one-time registration fee of ${TUTOR_LISTING_FEE_ETB} ETB is required to activate your tutor listing and apply to student tutoring requests.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowPaymentGateModal(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Close
+              </button>
+              <Link
+                href="/tutor-activation"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs transition-colors"
+              >
+                <span>{listingStatus === 'pending' ? 'Check Status' : `Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate`}</span>
                 <ArrowRight size={13} />
               </Link>
             </div>

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
-import { getTutorMissingFields, type Scholarship, type Tutor, type Application, type Booking } from '@eagle-pathway/shared';
+import { getTutorMissingFields, isTutorListingActive, TUTOR_LISTING_FEE_ETB, type Scholarship, type Tutor, type Application, type Booking } from '@eagle-pathway/shared';
 import {
   GraduationCap,
   Users,
@@ -47,7 +47,7 @@ export default function DashboardPage() {
   // Tutor-specific state
   const [tutorJobs, setTutorJobs] = useState<any[]>([]);
   const [tutorEarnings, setTutorEarnings] = useState({ total: 0, hours: 0 });
-  const [tutorProfileData, setTutorProfileData] = useState<{ hourly_rate?: number | null; subjects?: string[] | null; is_verified?: boolean } | null>(null);
+  const [tutorProfileData, setTutorProfileData] = useState<{ hourly_rate?: number | null; subjects?: string[] | null; is_verified?: boolean; listing_payment_status?: string | null } | null>(null);
 
   // Parent-specific state
   const [linkedChildren, setLinkedChildren] = useState<any[]>([]);
@@ -61,11 +61,11 @@ export default function DashboardPage() {
           // Resolve Tutor profile ID & details
           const { data: tutorProfile } = await supabase
             .from('tutors')
-            .select('id, hourly_rate, subjects, is_verified')
+            .select('id, hourly_rate, subjects, is_verified, listing_payment_status')
             .eq('user_id', user.id)
             .maybeSingle();
 
-          setTutorProfileData(tutorProfile || { hourly_rate: null, subjects: [] });
+          setTutorProfileData(tutorProfile || { hourly_rate: null, subjects: [], is_verified: false, listing_payment_status: 'unpaid' });
           const resolvedTutorId = tutorProfile?.id || user.id;
 
           // Load Tutor Data
@@ -143,6 +143,7 @@ export default function DashboardPage() {
             .from('tutors')
             .select('*, user:users(*)')
             .eq('is_verified', true)
+            .eq('listing_payment_status', 'paid')
             .limit(3);
           setTutors((tutorList as any) || []);
         } else {
@@ -162,6 +163,7 @@ export default function DashboardPage() {
               .from('tutors')
               .select('*, user:users(*)')
               .eq('is_verified', true)
+              .eq('listing_payment_status', 'paid')
               .order('rating', { ascending: false })
               .limit(4),
             supabase
@@ -269,6 +271,40 @@ export default function DashboardPage() {
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
             >
               <span>Complete Profile &amp; Set Rate</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
+
+        {/* Step 2: 799 ETB Tutor Listing Activation Banner */}
+        {missingTutorFields.length === 0 && !isTutorListingActive(tutorProfileData) && (
+          <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-blue-100 text-brand-blue shrink-0 mt-0.5">
+                <ShieldCheck size={18} />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  {tutorProfileData?.listing_payment_status === 'pending'
+                    ? `Tutor Listing Activation Pending (${TUTOR_LISTING_FEE_ETB} ETB)`
+                    : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB One-Time Fee)`}
+                </h3>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {tutorProfileData?.listing_payment_status === 'pending'
+                    ? 'Your 799 ETB payment receipt is queued for verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.'
+                    : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (0932508910) or CBE (1000272681353) to activate your profile and apply to tutoring jobs.`}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/tutor-activation"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
+            >
+              <span>
+                {tutorProfileData?.listing_payment_status === 'pending'
+                  ? 'View Activation Status'
+                  : `Activate Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
+              </span>
               <ArrowRight size={14} />
             </Link>
           </div>

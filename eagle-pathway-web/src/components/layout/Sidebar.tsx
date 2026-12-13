@@ -26,6 +26,7 @@ import {
   Settings,
   FileCheck,
   Smartphone,
+  ShieldCheck,
 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 
@@ -95,6 +96,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
       title: 'Teaching Hub',
       items: [
         { name: 'Tutor Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { name: 'Listing Activation', href: '/tutor-activation', icon: ShieldCheck, badge: '799 ETB', badgeColor: 'bg-brand-gold' },
         { name: 'Tutoring Jobs', href: '/tutor-jobs', icon: ClipboardList, badge: 'Live', badgeColor: 'bg-emerald-600' },
         { name: 'My Sessions', href: '/bookings', icon: Calendar },
         { name: 'Earnings & Payouts', href: '/earnings', icon: Wallet, highlight: true },

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { UserRole } from '@eagle-pathway/shared';
 import {
@@ -47,6 +48,35 @@ export default function RegisterPage() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [suggestedEmail, setSuggestedEmail] = useState<string | null>(null);
+  const [awaitingOtp, setAwaitingOtp] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otpCode.trim().length < 6) {
+      setErrorMsg('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+    setVerifyingOtp(true);
+    setErrorMsg(null);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: otpCode.trim(),
+        type: 'signup',
+      });
+      if (error) throw error;
+      if (data.session?.user?.id) {
+        await useAuthStore.getState().loadProfile(data.session.user.id);
+      }
+      router.push(role === 'tutor' ? '/profile#tutor-details' : '/dashboard');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Verification failed. Please check the code and try again.');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,8 +114,12 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      await signUp(email, password, fullName, normalizedPhone, role);
-      router.push('/dashboard');
+      const res = await signUp(email, password, fullName, normalizedPhone, role);
+      if (res?.requiresEmailVerification) {
+        setAwaitingOtp(true);
+      } else {
+        router.push(role === 'tutor' ? '/profile#tutor-details' : '/dashboard');
+      }
     } catch (err: any) {
       const msg = err?.message?.toLowerCase() || '';
       if (msg.includes('already registered') || msg.includes('unique constraint') || msg.includes('user already exists')) {
@@ -156,6 +190,47 @@ export default function RegisterPage() {
         </div>
       )}
 
+      {awaitingOtp ? (
+        <form onSubmit={handleVerifyOtp} className="space-y-4">
+          <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-slate-700 leading-relaxed">
+            We sent a 6-digit verification code to <strong className="text-slate-900">{email}</strong>. Enter it below to activate your account.
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Verification Code
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder="123456"
+              required
+              className="w-full px-4 py-3 text-center tracking-[0.4em] font-bold text-lg bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={verifyingOtp}
+            className="w-full py-3.5 px-4 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-sm font-bold shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+          >
+            {verifyingOtp ? <Loader2 size={18} className="animate-spin text-[#C9A84C]" /> : 'Verify & Continue'}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+              } catch {}
+            }}
+            className="w-full text-xs font-semibold text-[#0B2A5B] hover:underline"
+          >
+            Resend code
+          </button>
+        </form>
+      ) : (
+        <>
       {/* Role Selection Tabs */}
       <div className="mb-6">
         <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2.5">
@@ -344,6 +419,8 @@ export default function RegisterPage() {
           </Link>
         </p>
       </div>
+        </>
+      )}
     </div>
   );
 }

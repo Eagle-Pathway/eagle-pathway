@@ -11,7 +11,7 @@ interface AuthState {
   initAuth: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (role?: UserRole) => Promise<void>;
-  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<void>;
+  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<{ requiresEmailVerification: boolean }>;
   signOut: () => Promise<void>;
   loadProfile: (userId: string) => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
@@ -56,6 +56,38 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (error) throw error;
       if (data) {
+        // Apply OAuth-selected role if user just signed up via Google OAuth
+        if (typeof window !== 'undefined') {
+          try {
+            const oauthRole = localStorage.getItem('eagle_oauth_role') as UserRole | null;
+            if (oauthRole) {
+              localStorage.removeItem('eagle_oauth_role');
+              const createdAtMs = data.created_at ? new Date(data.created_at).getTime() : 0;
+              const isFreshAccount = createdAtMs > 0 && Date.now() - createdAtMs < 10 * 60 * 1000;
+              if (isFreshAccount && oauthRole !== data.role && (oauthRole === 'tutor' || oauthRole === 'parent' || oauthRole === 'student')) {
+                const { data: updatedUser, error: roleErr } = await supabase
+                  .from('users')
+                  .update({ role: oauthRole, active_role: oauthRole, roles: [oauthRole] })
+                  .eq('id', userId)
+                  .select()
+                  .maybeSingle();
+                if (!roleErr && updatedUser) {
+                  Object.assign(data, updatedUser);
+                } else {
+                  data.role = oauthRole;
+                  data.active_role = oauthRole;
+                }
+                try {
+                  await supabase.from('user_roles').upsert(
+                    { user_id: userId, role: oauthRole },
+                    { onConflict: 'user_id,role', ignoreDuplicates: true }
+                  );
+                } catch {}
+              }
+            }
+          } catch {}
+        }
+
         // Sync Google avatar if profile has none
         const { session } = get();
         const googleAvatar = session?.user?.user_metadata?.avatar_url || session?.user?.user_metadata?.picture;
@@ -208,7 +240,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         if (data.user?.id) {
           await get().loadProfile(data.user.id);
         }
+        return { requiresEmailVerification: false };
       }
+      return { requiresEmailVerification: true };
     } finally {
       set({ isLoading: false });
     }

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User, UserRole } from '../types';
 import { SignupAttribution, authService } from '../services/auth';
 import { notificationsService } from '../services/notifications';
@@ -25,7 +26,7 @@ interface AuthState {
   signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole, attribution?: SignupAttribution) => Promise<void>;
   verifySignup: (email: string, token: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  signInWithGoogle: () => Promise<any>;
+  signInWithGoogle: (role?: UserRole) => Promise<any>;
   loadProfile: () => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
   uploadAvatar: (fileUri: string, fileName: string) => Promise<void>;
@@ -183,8 +184,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signInWithGoogle: async () => {
+  signInWithGoogle: async (selectedRole?: UserRole) => {
     try {
+      if (selectedRole) {
+        await AsyncStorage.setItem('eagle_oauth_role', selectedRole).catch(() => {});
+      }
       const res = await googleAuthService.signInWithGoogle();
       if (res?.session) {
         set({ session: res.session });
@@ -227,6 +231,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         let profile = await authService.getProfile(session.user.id);
 
+        // Apply role chosen on SignupScreen prior to Google OAuth for fresh accounts
+        try {
+          const oauthRole = (await AsyncStorage.getItem('eagle_oauth_role')) as UserRole | null;
+          if (oauthRole) {
+            await AsyncStorage.removeItem('eagle_oauth_role');
+            const createdAtMs = profile.created_at ? new Date(profile.created_at).getTime() : 0;
+            const isFreshAccount = createdAtMs > 0 && Date.now() - createdAtMs < 10 * 60 * 1000;
+            if (isFreshAccount && oauthRole !== profile.role && (oauthRole === 'tutor' || oauthRole === 'parent' || oauthRole === 'student')) {
+              const updated = await authService.updateProfile(session.user.id, {
+                role: oauthRole,
+                active_role: oauthRole,
+                roles: [oauthRole],
+              });
+              await supabase.from('user_roles').upsert(
+                { user_id: session.user.id, role: oauthRole },
+                { onConflict: 'user_id,role', ignoreDuplicates: true }
+              );
+              profile = { ...profile, ...updated, role: oauthRole, active_role: oauthRole };
+            }
+          }
+        } catch {}
+
         // If user profile has no avatar but Google provided one in auth metadata, sync it
         const googleAvatar = session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture;
         if (googleAvatar && !profile.avatar_url) {
@@ -241,7 +267,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const metadata = u.user_metadata || {};
         const fullName = metadata.full_name || metadata.name || u.email?.split('@')[0] || 'Eagle User';
         const email = u.email || '';
-        const role = (metadata.role as UserRole) || 'student';
+        let storedOauthRole: UserRole | null = null;
+        try {
+          storedOauthRole = (await AsyncStorage.getItem('eagle_oauth_role')) as UserRole | null;
+          if (storedOauthRole) await AsyncStorage.removeItem('eagle_oauth_role');
+        } catch {}
+        const role = (metadata.role as UserRole) || storedOauthRole || 'student';
         const avatarUrl = metadata.avatar_url || metadata.picture || null;
 
         try {
