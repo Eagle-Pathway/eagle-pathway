@@ -17,12 +17,26 @@ export async function POST(request: NextRequest) {
 
     const adminSupabase = getStrictAdminClient();
 
-    // Preserve the tutor's custom hourly rate — never overwrite self-configured pricing
+    // Preserve custom pricing and enforce 999 ETB payment gate before allowing verification
     const { data: existingTutor } = await adminSupabase
       .from('tutors')
-      .select('id, hourly_rate')
+      .select('id, hourly_rate, is_verified, listing_payment_status')
       .eq('user_id', userId)
       .maybeSingle();
+
+    if (isVerified && existingTutor?.listing_payment_status !== 'paid') {
+      return NextResponse.json(
+        {
+          error:
+            'Tutor has not paid the 999 ETB listing fee yet. Verify payment via Activate (999) or Finance before approving.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (existingTutor && existingTutor.is_verified === isVerified) {
+      return NextResponse.json({ success: true, isVerified, unchanged: true });
+    }
 
     let upsertErr;
     if (existingTutor) {

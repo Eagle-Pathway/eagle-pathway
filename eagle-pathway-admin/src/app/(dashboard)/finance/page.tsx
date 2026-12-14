@@ -22,7 +22,8 @@ export default function FinancePage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'balances' | 'transactions' | 'receipts' | 'payouts'>('balances');
-  const [receiptFilter, setReceiptFilter] = useState<'all' | 'manual_review' | 'verified' | 'rejected'>('all');
+  const [receiptFilter, setReceiptFilter] = useState<'all' | 'manual_review' | 'verified' | 'rejected' | 'refunded'>('all');
+  const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [providerFilter, setProviderFilter] = useState<'all' | 'telebirr' | 'cbe'>('all');
   const [selectedReceiptModal, setSelectedReceiptModal] = useState<any | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
@@ -124,59 +125,63 @@ export default function FinancePage() {
     };
   }, []);
 
-  const handleVerifyReceipt = async (paymentId: string, status: 'approved' | 'rejected') => {
-    const { data: authData } = await supabase.auth.getUser();
-    const verificationStatus = status === 'approved' ? 'verified' : 'rejected';
+  const handleVerifyReceipt = async (paymentId: string, targetState: 'approved' | 'rejected' | 'refunded') => {
+    if (reviewingPaymentId) return;
+    setReviewingPaymentId(paymentId);
 
-    const { error } = await supabase
-      .from('payments')
-      .update({
-        status: status === 'approved' ? 'approved' : 'rejected',
-        verification_status: verificationStatus,
-        verified_at: new Date().toISOString(),
-        admin_notes: status === 'rejected' ? 'Invalid or unverified receipt. Please check details and try again.' : 'Manually verified and approved by admin.',
-        reviewed_by: authData.user?.id || null,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq('id', paymentId);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (sessionData.session?.access_token) {
+        headers['Authorization'] = `Bearer ${sessionData.session.access_token}`;
+      }
 
-    if (!error) {
-      setPayments(prev => prev.map(p => p.id === paymentId ? {
-        ...p,
-        status: status === 'approved' ? 'approved' : 'rejected',
-        verification_status: verificationStatus
-      } : p));
+      const rpcAction =
+        targetState === 'approved' ? 'approve' : targetState === 'refunded' ? 'refund' : 'reject';
+
+      const res = await fetch('/api/admin/payments/review', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ paymentId, action: rpcAction }),
+      });
+      const json = await res.json();
+
+      if (!res.ok) {
+        if (res.status === 409 && json?.alreadyActive) {
+          showNotification('info', json.error || 'This tutor or request is already activated by another payment.');
+          await fetchData();
+          return;
+        }
+        throw new Error(json?.error || 'Failed to update payment status.');
+      }
+
+      const nextVerificationStatus =
+        targetState === 'approved' ? 'verified' : targetState === 'refunded' ? 'refunded' : 'rejected';
+
+      setPayments((prev) =>
+        prev.map((p) =>
+          p.id === paymentId
+            ? { ...p, status: targetState, verification_status: nextVerificationStatus }
+            : p
+        )
+      );
 
       if (selectedReceiptModal?.id === paymentId) {
         setSelectedReceiptModal(null);
       }
 
-      // Notify the user (tutor_listing / job_post_fee verification notifications are emitted atomically by SQL trigger when approved)
-      const payment = payments.find(p => p.id === paymentId);
-      if (payment?.user_id) {
-        const isTutorListing = payment.payment_type === 'tutor_listing';
-        const isJobPostFee = payment.payment_type === 'job_post_fee';
-        if ((!isTutorListing && !isJobPostFee) || status === 'rejected') {
-          await supabase.from('notifications').insert({
-            user_id: payment.user_id,
-            type: 'application_update',
-            title: status === 'approved' ? 'Payment Verified 100% ✅' : 'Payment Verification Issue ⚠️',
-            body: status === 'approved'
-              ? 'Your bank payment receipt has been verified by the admin team. Your package is now 100% active!'
-              : isTutorListing
-              ? `Your ${TUTOR_LISTING_FEE_ETB} ETB tutor listing receipt could not be verified. Please check your transaction details and retry on Tutor Activation.`
-              : isJobPostFee
-              ? `Your ${TUTOR_LISTING_FEE_ETB} ETB job request receipt could not be verified. Please check your transaction details or send your screenshot on Telegram (@eagle_tutorials_services).`
-              : 'Your payment receipt could not be verified with the bank. Please check your transaction details and re-submit.',
-          });
-        }
-      }
-      showNotification('success', `Payment receipt marked as ${verificationStatus}.`);
-      fetchData();
-      return;
+      showNotification(
+        'success',
+        json?.outcome === 'already_approved' || json?.outcome === 'already_refunded'
+          ? 'Payment was already processed.'
+          : `Payment marked as ${targetState}.`
+      );
+      await fetchData();
+    } catch (err: any) {
+      showNotification('error', err?.message || 'Failed to update payment status.');
+    } finally {
+      setReviewingPaymentId(null);
     }
-
-    showNotification('error', error.message || 'Failed to verify receipt.');
   };
 
   const handleCompletePayoutRequest = async (requestId: string) => {
@@ -529,19 +534,25 @@ export default function FinancePage() {
                                                                                             onClick={() => setReceiptFilter('manual_review')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'manual_review' ? 'bg-amber-600 text-white shadow-xs' : 'bg-amber-50 text-amber-700 border border-amber-200/60 hover:bg-amber-100'}`}
                                                                                           >
-                                                                                            Pending ⏳ ({payments.filter(p => p.verification_status === 'manual_review' || p.status === 'pending').length})
+                                                                                            Pending ⏳ ({payments.filter(p => p.status === 'pending').length})
                                                                                           </button>
                                                                                           <button
                                                                                             onClick={() => setReceiptFilter('verified')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'verified' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/60 hover:bg-emerald-100'}`}
                                                                                           >
-                                                                                            Verified ✅ ({payments.filter(p => p.verification_status === 'verified' || p.status === 'completed' || p.status === 'approved').length})
+                                                                                            Verified ✅ ({payments.filter(p => p.status === 'approved' || p.status === 'completed' || (p.verification_status === 'verified' && p.status !== 'refunded')).length})
                                                                                           </button>
                                                                                           <button
                                                                                             onClick={() => setReceiptFilter('rejected')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'rejected' ? 'bg-rose-600 text-white shadow-xs' : 'bg-rose-50 text-rose-700 border border-rose-200/60 hover:bg-rose-100'}`}
                                                                                           >
-                                                                                            Rejected ❌ ({payments.filter(p => p.verification_status === 'rejected' || p.status === 'failed').length})
+                                                                                            Rejected ❌ ({payments.filter(p => p.status === 'rejected' || p.status === 'failed' || p.verification_status === 'rejected').length})
+                                                                                          </button>
+                                                                                          <button
+                                                                                            onClick={() => setReceiptFilter('refunded')}
+                                                                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'refunded' ? 'bg-slate-800 text-white shadow-xs' : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'}`}
+                                                                                          >
+                                                                                            Refunded ↩ ({payments.filter(p => p.status === 'refunded' || p.verification_status === 'refunded').length})
                                                                                           </button>
                                                                                         </div>
                                                                                       </div>
@@ -566,11 +577,15 @@ export default function FinancePage() {
                 <tr><td colSpan={7} className="px-6 py-12 text-center text-xs text-slate-500">No payment receipts found.</td></tr>
                                                                                             ) : payments
                                                                                               .filter(p => {
+                                                                                                const pRefunded = p.status === 'refunded' || p.verification_status === 'refunded';
+                                                                                                const pVerified = !pRefunded && (p.verification_status === 'verified' || p.status === 'completed' || p.status === 'approved');
+                                                                                                const pRejected = !pRefunded && (p.verification_status === 'rejected' || p.status === 'failed' || p.status === 'rejected');
                                                                                                 const matchesStatus =
                                                                                                   receiptFilter === 'all' ? true :
-                                                                                                    receiptFilter === 'manual_review' ? (p.verification_status === 'manual_review' || p.status === 'pending') :
-                                                                                                      receiptFilter === 'verified' ? (p.verification_status === 'verified' || p.status === 'completed' || p.status === 'approved') :
-                                                                                                        (p.verification_status === 'rejected' || p.status === 'failed');
+                                                                                                    receiptFilter === 'refunded' ? pRefunded :
+                                                                                                    receiptFilter === 'manual_review' ? (!pRefunded && !pVerified && !pRejected) :
+                                                                                                      receiptFilter === 'verified' ? pVerified :
+                                                                                                        pRejected;
 
                                                                                                 const matchesProvider =
                                                                                                   providerFilter === 'all' ? true :
@@ -580,9 +595,10 @@ export default function FinancePage() {
                                                                                                 return matchesStatus && matchesProvider;
                                                                                               })
                                                                                               .map((p) => {
-                                                                                                const isVerified = p.verification_status === 'verified' || p.status === 'completed' || p.status === 'approved';
-                                                                                                const isRejected = p.verification_status === 'rejected' || p.status === 'failed';
-                                                                                                const isPending = !isVerified && !isRejected;
+                                                                                                const isRefunded = p.status === 'refunded' || p.verification_status === 'refunded';
+                                                                                                const isVerified = !isRefunded && (p.verification_status === 'verified' || p.status === 'completed' || p.status === 'approved');
+                                                                                                const isRejected = !isRefunded && (p.verification_status === 'rejected' || p.status === 'failed' || p.status === 'rejected');
+                                                                                                const isPending = !isRefunded && !isVerified && !isRejected;
 
                                                                                                 return (
                                                                                                     <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
@@ -617,7 +633,11 @@ export default function FinancePage() {
                                                                                                         </td>
 
                                                                                                         <td className="px-4 py-3">
-                                                                                                          {isVerified ? (
+                                                                                                          {isRefunded ? (
+                                                                                                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                                                                                                                Refunded ↩
+                                                                                                              </span>
+                                                                                                          ) : isVerified ? (
                                                                                                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                                                                                                                 <ShieldCheck className="w-3.5 h-3.5" /> Verified 100%
                                                                                                               </span>
@@ -647,20 +667,38 @@ export default function FinancePage() {
 
                                                                                                                 <td className="px-4 py-3 text-right">
                                                                                                                   <div className="flex gap-1.5 justify-end">
-                                                                                                                    <button
-                                                                                                                      onClick={() => handleVerifyReceipt(p.id, 'approved')}
-                                                                                                                      disabled={isVerified}
-                                                                                                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg disabled:opacity-40 transition-colors shadow-xs"
-                                                                                                                    >
-                                                                                                                      Approve
-                                                                                                                    </button>
-                                                                                                                    <button
-                                                                                                                      onClick={() => handleVerifyReceipt(p.id, 'rejected')}
-                                                                                                                      disabled={isRejected}
-                                                                                                                      className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 text-xs font-semibold rounded-lg disabled:opacity-40 transition-colors"
-                                                                                                                    >
-                                                                                                                      Reject
-                                                                                                                    </button>
+                                                                                                                    {isPending && (
+                                                                                                                      <>
+                                                                                                                        <button
+                                                                                                                          onClick={() => handleVerifyReceipt(p.id, 'approved')}
+                                                                                                                          disabled={reviewingPaymentId === p.id}
+                                                                                                                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg disabled:opacity-40 transition-colors shadow-xs"
+                                                                                                                        >
+                                                                                                                          Approve
+                                                                                                                        </button>
+                                                                                                                        <button
+                                                                                                                          onClick={() => handleVerifyReceipt(p.id, 'rejected')}
+                                                                                                                          disabled={reviewingPaymentId === p.id}
+                                                                                                                          className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 text-xs font-semibold rounded-lg disabled:opacity-40 transition-colors"
+                                                                                                                        >
+                                                                                                                          Reject
+                                                                                                                        </button>
+                                                                                                                      </>
+                                                                                                                    )}
+                                                                                                                    {isVerified && (
+                                                                                                                      <button
+                                                                                                                        onClick={() => handleVerifyReceipt(p.id, 'refunded')}
+                                                                                                                        disabled={reviewingPaymentId === p.id}
+                                                                                                                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg disabled:opacity-40 transition-colors"
+                                                                                                                      >
+                                                                                                                        Refund
+                                                                                                                      </button>
+                                                                                                                    )}
+                                                                                                                    {(isRejected || isRefunded) && (
+                                                                                                                      <span className="text-[11px] text-slate-400 italic px-2">
+                                                                                                                        {isRefunded ? 'Refunded' : 'Rejected'}
+                                                                                                                      </span>
+                                                                                                                    )}
                                                                                                                   </div>
                                                                                                                 </td>
                                                                                                               </tr>
@@ -725,16 +763,27 @@ export default function FinancePage() {
                                                                                                                           </button>
                                                                                                                           <button
                                                                                                                             onClick={() => handleVerifyReceipt(selectedReceiptModal.id, 'rejected')}
-                                                                                                                            className="flex-1 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 text-xs font-semibold rounded-lg transition-colors"
+                                                                                                                            disabled={reviewingPaymentId === selectedReceiptModal.id || selectedReceiptModal.status !== 'pending'}
+                                                                                                                            className="flex-1 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
                                                                                                                           >
                                                                                                                             Reject Receipt ❌
                                                                                                                           </button>
                                                                                                                           <button
                                                                                                                             onClick={() => handleVerifyReceipt(selectedReceiptModal.id, 'approved')}
-                                                                                                                            className="flex-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors"
+                                                                                                                            disabled={reviewingPaymentId === selectedReceiptModal.id || selectedReceiptModal.status !== 'pending'}
+                                                                                                                            className="flex-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-40"
                                                                                                                           >
                                                                                                                             Approve & Verify ✅
                                                                                                                           </button>
+                                                                                                                          {selectedReceiptModal.status === 'approved' && (
+                                                                                                                            <button
+                                                                                                                              onClick={() => handleVerifyReceipt(selectedReceiptModal.id, 'refunded')}
+                                                                                                                              disabled={reviewingPaymentId === selectedReceiptModal.id}
+                                                                                                                              className="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
+                                                                                                                            >
+                                                                                                                              Mark as Refunded ↩
+                                                                                                                            </button>
+                                                                                                                          )}
                                                                                                                         </div>
                                                                                                                       </div>
                                                                                                                     </div>

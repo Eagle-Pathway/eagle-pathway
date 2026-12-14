@@ -718,12 +718,14 @@ export default function TutorsPage() {
                               <Wallet className="w-3.5 h-3.5" /> Activate ({TUTOR_LISTING_FEE_ETB})
                             </button>
                           )}
-                          <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
-                            disabled={actionLoading === tutor.user_id}
-                            className={`inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
-                              }`}>
-                            {actionLoading === tutor.user_id ? 'Saving...' : tutor.is_verified ? 'Revoke' : 'Approve'}
-                          </button>
+                          {(tutor.listing_payment_status === 'paid' || tutor.is_verified) && (
+                            <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
+                              disabled={actionLoading === tutor.user_id}
+                              className={`inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
+                                }`}>
+                              {actionLoading === tutor.user_id ? 'Saving...' : tutor.is_verified ? 'Revoke' : 'Approve'}
+                            </button>
+                          )}
                           {(isDupe || !tutor.is_verified) && (
                             <button
                               type="button"

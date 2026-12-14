@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminRequest, getStrictAdminClient } from '@/lib/adminAuthGuard';
 import { sendTutorApprovalEmail } from '@/lib/resend';
-import { TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAdminRequest(req);
@@ -31,38 +30,33 @@ export async function POST(req: NextRequest) {
 
     const cleanMethod = method === 'cbe' ? 'cbe' : 'telebirr';
     const adminSupabase = getStrictAdminClient();
-    const nowIso = new Date().toISOString();
 
-    if (action === 'refund') {
-      const { error: refundErr } = await adminSupabase
-        .from('payments')
-        .update({
-          status: 'rejected',
-          verification_status: 'rejected',
-          admin_notes: `[REFUNDED] ${notes?.trim() || 'Tutor listing fee refunded by administrator.'}`,
-          reviewed_by: auth.userId,
-          reviewed_at: nowIso,
-          updated_at: nowIso,
-        })
-        .eq('user_id', tutorUserId)
-        .eq('payment_type', 'tutor_listing')
-        .eq('status', 'approved');
+    const { data: rpcResult, error: rpcErr } = await adminSupabase.rpc('admin_process_fee_payment', {
+      p_action: action === 'refund' ? 'refund' : 'approve',
+      p_payment_type: 'tutor_listing',
+      p_target_id: tutorUserId,
+      p_method: cleanMethod,
+      p_transaction_id: transactionId?.trim() || null,
+      p_notes: notes?.trim() || null,
+      p_admin_id: auth.userId,
+    });
 
-      if (refundErr) {
-        return NextResponse.json({ error: refundErr.message }, { status: 500 });
-      }
-
-      return NextResponse.json({ success: true, status: 'refunded' });
+    if (rpcErr) {
+      const statusCode = rpcErr.code === 'P0002' ? 404 : rpcErr.code === '22023' ? 400 : 500;
+      return NextResponse.json({ error: rpcErr.message }, { status: statusCode });
     }
 
-    // Check if tutor is already paid
-    const { data: tutorRow } = await adminSupabase
-      .from('tutors')
-      .select('id, listing_payment_status, is_verified')
-      .eq('user_id', tutorUserId)
-      .maybeSingle();
+    const outcome = rpcResult?.outcome as string;
 
-    if (tutorRow?.listing_payment_status === 'paid' && tutorRow?.is_verified) {
+    if (action === 'refund') {
+      return NextResponse.json({
+        success: true,
+        status: 'refunded',
+        alreadyRefunded: outcome === 'already_refunded',
+      });
+    }
+
+    if (outcome === 'already_active' || outcome === 'already_approved') {
       return NextResponse.json({
         success: true,
         alreadyPaid: true,
@@ -70,79 +64,23 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Reuse pending tutor_listing payment if one exists; otherwise insert an auditable verified record
-    const { data: pendingPay } = await adminSupabase
-      .from('payments')
-      .select('id')
-      .eq('user_id', tutorUserId)
-      .eq('payment_type', 'tutor_listing')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const adminNote =
-      notes?.trim() ||
-      'Verified via Telegram (@eagle_tutorials_services) / Admin fast-activation.';
-
-    if (pendingPay?.id) {
-      const { error: updErr } = await adminSupabase
-        .from('payments')
-        .update({
-          status: 'approved',
-          verification_status: 'verified',
-          method: cleanMethod,
-          ...(transactionId?.trim() ? { transaction_id: transactionId.trim() } : {}),
-          admin_notes: adminNote,
-          reviewed_by: auth.userId,
-          reviewed_at: nowIso,
-          verified_at: nowIso,
-          updated_at: nowIso,
-        })
-        .eq('id', pendingPay.id);
-
-      if (updErr) {
-        return NextResponse.json({ error: updErr.message }, { status: 500 });
+    // Best-effort approval email via Resend (only emitted once on transition to active)
+    if (outcome === 'activated') {
+      try {
+        const { data: userProfile } = await adminSupabase
+          .from('users')
+          .select('email, full_name')
+          .eq('id', tutorUserId)
+          .single();
+        if (userProfile?.email) {
+          await sendTutorApprovalEmail({
+            to: userProfile.email,
+            fullName: userProfile.full_name || 'Tutor',
+          });
+        }
+      } catch (emailErr) {
+        console.error('[TutorListingFastActivate] Email dispatch error:', emailErr);
       }
-    } else {
-      const txnRef =
-        transactionId?.trim() ||
-        `TG_FAST_${cleanMethod.toUpperCase()}_${Date.now()}_${tutorUserId.slice(0, 6)}`;
-
-      const { error: insErr } = await adminSupabase.from('payments').insert({
-        user_id: tutorUserId,
-        payment_type: 'tutor_listing',
-        method: cleanMethod,
-        amount: TUTOR_LISTING_FEE_ETB,
-        transaction_id: txnRef,
-        status: 'approved',
-        verification_status: 'verified',
-        admin_notes: adminNote,
-        reviewed_by: auth.userId,
-        reviewed_at: nowIso,
-        verified_at: nowIso,
-      });
-
-      if (insErr) {
-        return NextResponse.json({ error: insErr.message }, { status: 500 });
-      }
-    }
-
-    // Best-effort approval email via Resend
-    try {
-      const { data: userProfile } = await adminSupabase
-        .from('users')
-        .select('email, full_name')
-        .eq('id', tutorUserId)
-        .single();
-      if (userProfile?.email) {
-        await sendTutorApprovalEmail({
-          to: userProfile.email,
-          fullName: userProfile.full_name || 'Tutor',
-        });
-      }
-    } catch (emailErr) {
-      console.error('[TutorListingFastActivate] Email dispatch error:', emailErr);
     }
 
     return NextResponse.json({ success: true, status: 'paid' });

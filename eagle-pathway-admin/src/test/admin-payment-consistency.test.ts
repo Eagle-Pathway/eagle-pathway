@@ -1,0 +1,159 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const { mockVerifyAdmin, mockRpc, mockFrom, mockSendApproval, mockSendRejection } = vi.hoisted(() => ({
+  mockVerifyAdmin: vi.fn(),
+  mockRpc: vi.fn(),
+  mockFrom: vi.fn(),
+  mockSendApproval: vi.fn().mockResolvedValue(undefined),
+  mockSendRejection: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('@/lib/adminAuthGuard', () => ({
+  verifyAdminRequest: mockVerifyAdmin,
+  getStrictAdminClient: () => ({
+    rpc: mockRpc,
+    from: mockFrom,
+  }),
+}));
+
+vi.mock('@/lib/resend', () => ({
+  sendTutorApprovalEmail: mockSendApproval,
+  sendTutorRejectionEmail: mockSendRejection,
+}));
+
+import { POST as tutorApprovalPost } from '../app/api/tutor-approval/route';
+import { POST as tutorListingPaymentsPost } from '../app/api/admin/tutor-listing-payments/route';
+import { POST as paymentsReviewPost } from '../app/api/admin/payments/review/route';
+import { POST as jobPostPaymentsPost } from '../app/api/admin/job-post-payments/route';
+
+function makeJsonReq(body: unknown): NextRequest {
+  return new NextRequest('http://localhost/api/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('Admin payment consistency, idempotency, and refund handling', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockVerifyAdmin.mockResolvedValue({ authorized: true, userId: 'admin-1' });
+  });
+
+  it('blocks /api/tutor-approval from verifying an unpaid tutor', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'tutors') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: 't-1', hourly_rate: 500, is_verified: false, listing_payment_status: 'unpaid' },
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const res = await tutorApprovalPost(makeJsonReq({ userId: 'tutor-user-1', isVerified: true }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toMatch(/999 ETB listing fee/i);
+    expect(mockSendApproval).not.toHaveBeenCalled();
+  });
+
+  it('does not send duplicate approval email when /tutors detects tutor already paid', async () => {
+    mockRpc.mockResolvedValue({
+      data: { outcome: 'already_active', paymentId: 'pay-1', paymentType: 'tutor_listing', userId: 'tutor-user-1' },
+      error: null,
+    });
+
+    const res = await tutorListingPaymentsPost(
+      makeJsonReq({ tutorUserId: 'tutor-user-1', action: 'activate', method: 'telebirr' })
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.alreadyPaid).toBe(true);
+    expect(mockRpc).toHaveBeenCalledWith(
+      'admin_process_fee_payment',
+      expect.objectContaining({ p_action: 'approve', p_payment_type: 'tutor_listing', p_target_id: 'tutor-user-1' })
+    );
+    expect(mockSendApproval).not.toHaveBeenCalled();
+  });
+
+  it('returns 409 from /api/admin/payments/review when another path already activated the tutor/job', async () => {
+    mockRpc.mockResolvedValue({
+      data: { outcome: 'already_active', paymentId: 'pay-existing', paymentType: 'tutor_listing', userId: 'tutor-user-1' },
+      error: null,
+    });
+
+    const res = await paymentsReviewPost(
+      makeJsonReq({ paymentId: 'pay-second', action: 'approve' })
+    );
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.alreadyActive).toBe(true);
+    expect(mockSendApproval).not.toHaveBeenCalled();
+  });
+
+  it('routes /finance refunds through admin_process_fee_payment with first-class refund action', async () => {
+    mockRpc.mockResolvedValue({
+      data: { outcome: 'refunded', paymentId: 'pay-1', paymentType: 'tutor_listing', userId: 'tutor-user-1' },
+      error: null,
+    });
+
+    const res = await paymentsReviewPost(makeJsonReq({ paymentId: 'pay-1', action: 'refund' }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.outcome).toBe('refunded');
+    expect(mockRpc).toHaveBeenCalledWith(
+      'admin_process_fee_payment',
+      expect.objectContaining({ p_action: 'refund', p_payment_id: 'pay-1' })
+    );
+  });
+
+  it('routes /tutor-jobs Confirm 999 & Approve through admin_process_fee_payment', async () => {
+    const updEq = vi.fn().mockResolvedValue({ error: null });
+    const notifInsert = vi.fn().mockResolvedValue({ error: null });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'tutor_job_posts') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: 'job-1', posted_by: 'parent-1', grade: '10', place: 'Bole', status: 'submitted', payment_status: 'unpaid' },
+                error: null,
+              }),
+            }),
+          }),
+          update: vi.fn().mockReturnValue({ eq: updEq }),
+        };
+      }
+      if (table === 'notifications') {
+        return { insert: notifInsert };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    mockRpc.mockResolvedValue({
+      data: { outcome: 'activated', paymentId: 'pay-job-1', paymentType: 'job_post_fee', userId: 'parent-1', referenceId: 'job-1' },
+      error: null,
+    });
+
+    const res = await jobPostPaymentsPost(
+      makeJsonReq({ jobPostId: 'job-1', method: 'cbe', approveAndPublish: true })
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe('open');
+    expect(mockRpc).toHaveBeenCalledWith(
+      'admin_process_fee_payment',
+      expect.objectContaining({ p_action: 'approve', p_payment_type: 'job_post_fee', p_target_id: 'job-1', p_method: 'cbe' })
+    );
+    expect(updEq).toHaveBeenCalledWith('id', 'job-1');
+    expect(notifInsert).toHaveBeenCalledTimes(1);
+  });
+});

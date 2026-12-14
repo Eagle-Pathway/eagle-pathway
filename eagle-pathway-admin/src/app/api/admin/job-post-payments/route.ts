@@ -12,12 +12,14 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       jobPostId,
+      action = 'activate',
       method = 'telebirr',
       transactionId,
       notes,
       approveAndPublish = true,
     } = body as {
       jobPostId?: string;
+      action?: 'activate' | 'refund';
       method?: 'telebirr' | 'cbe';
       transactionId?: string;
       notes?: string;
@@ -42,108 +44,57 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tutor job request not found.' }, { status: 404 });
     }
 
-    const adminNote =
-      notes?.trim() ||
-      'Verified via Telegram (@eagle_tutorials_services) / Admin fast-approval.';
+    const { data: rpcResult, error: rpcErr } = await adminSupabase.rpc('admin_process_fee_payment', {
+      p_action: action === 'refund' ? 'refund' : 'approve',
+      p_payment_type: 'job_post_fee',
+      p_target_id: jobPostId,
+      p_method: cleanMethod,
+      p_transaction_id: transactionId?.trim() || null,
+      p_notes: notes?.trim() || null,
+      p_admin_id: auth.userId,
+    });
 
-    let resolvedPaymentId: string | null = null;
-
-    if (jobRow.payment_status !== 'paid') {
-      const { data: pendingPay } = await adminSupabase
-        .from('payments')
-        .select('id')
-        .eq('reference_id', jobPostId)
-        .eq('payment_type', 'job_post_fee')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (pendingPay?.id) {
-        const { error: updErr } = await adminSupabase
-          .from('payments')
-          .update({
-            status: 'approved',
-            verification_status: 'verified',
-            method: cleanMethod,
-            ...(transactionId?.trim() ? { transaction_id: transactionId.trim() } : {}),
-            admin_notes: adminNote,
-            reviewed_by: auth.userId,
-            reviewed_at: nowIso,
-            verified_at: nowIso,
-            updated_at: nowIso,
-          })
-          .eq('id', pendingPay.id);
-
-        if (updErr) {
-          return NextResponse.json({ error: updErr.message }, { status: 500 });
-        }
-        resolvedPaymentId = pendingPay.id;
-      } else {
-        const payerUserId = jobRow.posted_by || auth.userId;
-        const txnRef =
-          transactionId?.trim() ||
-          `TG_JOB_${cleanMethod.toUpperCase()}_${Date.now()}_${jobPostId.slice(0, 6)}`;
-
-        const { data: insertedPay, error: insErr } = await adminSupabase
-          .from('payments')
-          .insert({
-            user_id: payerUserId,
-            reference_id: jobPostId,
-            payment_type: 'job_post_fee',
-            method: cleanMethod,
-            amount: JOB_POST_APPROVAL_FEE_ETB,
-            transaction_id: txnRef,
-            status: 'approved',
-            verification_status: 'verified',
-            admin_notes: adminNote,
-            reviewed_by: auth.userId,
-            reviewed_at: nowIso,
-            verified_at: nowIso,
-            updated_at: nowIso,
-          })
-          .select('id')
-          .single();
-
-        if (insErr) {
-          return NextResponse.json({ error: insErr.message }, { status: 500 });
-        }
-        resolvedPaymentId = insertedPay?.id || null;
-      }
+    if (rpcErr) {
+      const statusCode = rpcErr.code === 'P0002' ? 404 : rpcErr.code === '22023' ? 400 : 500;
+      return NextResponse.json({ error: rpcErr.message }, { status: statusCode });
     }
 
-    const jobUpdates: Record<string, any> = {
-      payment_status: 'paid',
-      paid_at: nowIso,
-      ...(resolvedPaymentId ? { payment_id: resolvedPaymentId } : {}),
-    };
-
-    if (approveAndPublish) {
-      jobUpdates.status = 'open';
-      jobUpdates.verified_at = nowIso;
-    }
-
-    const { error: updJobErr } = await adminSupabase
-      .from('tutor_job_posts')
-      .update(jobUpdates)
-      .eq('id', jobPostId);
-
-    if (updJobErr) {
-      return NextResponse.json({ error: updJobErr.message }, { status: 500 });
-    }
-
-    if (approveAndPublish && jobRow.posted_by) {
-      await adminSupabase.from('notifications').insert({
-        user_id: jobRow.posted_by,
-        type: 'application_update',
-        title: 'Tutor Request Approved & Published! 🎉',
-        body: `Your ${JOB_POST_APPROVAL_FEE_ETB} ETB job request for Grade ${jobRow.grade} (${jobRow.place}) is now live for verified tutors.`,
-        is_read: false,
+    if (action === 'refund') {
+      return NextResponse.json({
+        success: true,
+        status: 'refunded',
+        alreadyRefunded: rpcResult?.outcome === 'already_refunded',
       });
+    }
+
+    const wasAlreadyOpen = jobRow.status === 'open';
+    if (approveAndPublish && !wasAlreadyOpen) {
+      const { error: updJobErr } = await adminSupabase
+        .from('tutor_job_posts')
+        .update({
+          status: 'open',
+          verified_at: nowIso,
+        })
+        .eq('id', jobPostId);
+
+      if (updJobErr) {
+        return NextResponse.json({ error: updJobErr.message }, { status: 500 });
+      }
+
+      if (jobRow.posted_by) {
+        await adminSupabase.from('notifications').insert({
+          user_id: jobRow.posted_by,
+          type: 'application_update',
+          title: 'Tutor Request Approved & Published! 🎉',
+          body: `Your ${JOB_POST_APPROVAL_FEE_ETB} ETB job request for Grade ${jobRow.grade} (${jobRow.place}) is now live for verified tutors.`,
+          is_read: false,
+        });
+      }
     }
 
     return NextResponse.json({
       success: true,
+      alreadyPaid: rpcResult?.outcome === 'already_active' || rpcResult?.outcome === 'already_approved',
       status: approveAndPublish ? 'open' : 'paid',
     });
   } catch (err: any) {
