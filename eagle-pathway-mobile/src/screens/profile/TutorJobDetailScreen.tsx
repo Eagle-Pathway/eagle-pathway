@@ -11,6 +11,7 @@ import { useTutorJobStore } from '@/store/tutorJobStore';
 import { tutorJobsService } from '@/services/tutorJobs';
 import { supabase } from '@/services/supabase';
 import { useAuthStore } from '@/store/authStore';
+import { TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 
 function toEATDisplay(utcTime: string): string {
   if (!utcTime) return '';
@@ -173,9 +174,9 @@ export function TutorJobDetailScreen() {
                 {approval.status === 'missing_fields'
                   ? 'Complete Your Profile to Apply'
                   : approval.status === 'payment_required'
-                  ? 'Activate Listing (799 ETB) to Apply'
+                  ? `Activate Listing (${TUTOR_LISTING_FEE_ETB} ETB) to Apply`
                   : approval.status === 'payment_pending'
-                  ? '799 ETB Payment Pending Verification'
+                  ? `${TUTOR_LISTING_FEE_ETB} ETB Payment Pending Verification`
                   : approval.status === 'payment_failed'
                   ? 'Payment Failed — Retry Required'
                   : approval.status === 'pending_approval'
@@ -238,7 +239,7 @@ export function TutorJobDetailScreen() {
             />
           ) : approval.status === 'payment_required' || approval.status === 'payment_failed' ? (
             <Button
-              title="Pay 799 ETB & Activate Listing"
+              title={`Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate Listing`}
               onPress={() => router.push('/tutor-activation')}
               variant="primary"
               size="lg"
@@ -246,7 +247,7 @@ export function TutorJobDetailScreen() {
             />
           ) : approval.status === 'payment_pending' ? (
             <Button
-              title="Check 799 ETB Payment Status"
+              title={`Check ${TUTOR_LISTING_FEE_ETB} ETB Payment Status`}
               onPress={() => router.push('/tutor-activation')}
               variant="outline"
               size="lg"

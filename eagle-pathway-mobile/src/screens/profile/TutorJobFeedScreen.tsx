@@ -197,7 +197,7 @@ export function TutorJobFeedScreen() {
             </View>
             <Text style={[s.incompleteGateSub, { color: '#1E40AF' }]}>
               {tutorProfile?.listing_payment_status === 'pending'
-                ? 'Your 799 ETB payment is under review. Tap to check status or send receipt on Telegram (@eagle_tutorials_services).'
+                ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment is under review. Tap to check status or send receipt on Telegram (@eagle_tutorials_services).`
                 : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee to unlock job proposals. Tap here to activate.`}
             </Text>
           </TouchableOpacity>

@@ -302,7 +302,7 @@ export default function LandingPage() {
     {
       question: 'What payment methods are supported for tutor sessions?',
       answer:
-        'We support Commercial Bank of Ethiopia (CBE), CBE Birr, Telebirr, and direct bank transfers. Simply upload your screenshot receipt in the app or web portal, and our automated verification confirms your session instantly.',
+        'We support Commercial Bank of Ethiopia (CBE) and Telebirr transfers. After transferring, send your screenshot on Telegram to @eagle_tutorials_services (or attach it in your portal) and our team will verify and confirm it manually.',
     },
     {
       question: 'How do parents link to their child’s account?',

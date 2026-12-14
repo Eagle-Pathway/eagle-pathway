@@ -26,8 +26,10 @@ import {
   Calendar,
   Layers,
   GraduationCap,
-  X
+  X,
+  Wallet,
 } from 'lucide-react';
+import { JOB_POST_APPROVAL_FEE_ETB } from '@eagle-pathway/shared';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast } from '@/components/ui/Feedback';
 
@@ -44,6 +46,7 @@ interface JobPost {
   hourly_rate: number;
   gender_preference?: string;
   status: 'submitted' | 'verified' | 'open' | 'hired' | 'closed';
+  payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
   posted_by?: string;
   requester_name?: string;
   requester_phone?: string;
@@ -123,6 +126,10 @@ export default function TutorJobsPage() {
   const [loadingApplicants, setLoadingApplicants] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [fastApproveJob, setFastApproveJob] = useState<JobPost | null>(null);
+  const [fastApproveMethod, setFastApproveMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [fastApproveRef, setFastApproveRef] = useState('');
+  const [fastApproving, setFastApproving] = useState(false);
 
   // New / Edit Job Form State
   const [formData, setFormData] = useState({
@@ -231,8 +238,15 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
     }
   }
 
-  // Approve & Publish to Open Jobs
+  // Approve & Publish Paid Job to Open Jobs
   async function handleApproveAndPublish(job: JobPost) {
+    if (job.posted_by && job.payment_status !== 'paid') {
+      setFastApproveJob(job);
+      setFastApproveMethod('telebirr');
+      setFastApproveRef('');
+      return;
+    }
+
     setActionLoading(true);
     try {
       const { error } = await supabase
@@ -262,6 +276,48 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       showToast('error', err.message || 'Failed to publish job.');
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function handleConfirmPaymentAndApprove() {
+    if (!fastApproveJob || fastApproving) return;
+    setFastApproving(true);
+    try {
+      const session = await supabase.auth.getSession();
+      const token = session.data.session?.access_token;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/admin/job-post-payments', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          jobPostId: fastApproveJob.id,
+          method: fastApproveMethod,
+          transactionId: fastApproveRef.trim() || undefined,
+          approveAndPublish: true,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to verify payment & publish job.');
+
+      showToast('success', `${JOB_POST_APPROVAL_FEE_ETB} ETB verified & job request published! 🚀`);
+      const publishedId = fastApproveJob.id;
+      setFastApproveJob(null);
+      setFastApproveRef('');
+      fetchJobs();
+
+      if (token) {
+        fetch('/api/notify-new-job', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ job_post_id: publishedId }),
+        }).catch(console.error);
+      }
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to verify job approval fee.');
+    } finally {
+      setFastApproving(false);
     }
   }
 
@@ -637,16 +693,40 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                   className="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all p-5 flex flex-col justify-between"
                 >
                   <div>
-                    {/* Status & Date Header */}
+                    {/* Status & Payment Header */}
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${isPendingVerification
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200 animate-pulse'
-                        : isOpen
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-gray-100 text-gray-600 border border-gray-200'
-                        }`}>
-                        {job.status === 'submitted' ? 'Needs Phone Call' : job.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${isPendingVerification
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200 animate-pulse'
+                          : isOpen
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-gray-100 text-gray-600 border border-gray-200'
+                          }`}>
+                          {job.status === 'submitted' ? 'Needs Approval' : job.status}
+                        </span>
+
+                        {job.posted_by && (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            job.payment_status === 'paid'
+                              ? 'bg-blue-50 text-brand-blue border-blue-200'
+                              : job.payment_status === 'pending'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : job.payment_status === 'failed' || job.payment_status === 'refunded'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}>
+                            {job.payment_status === 'paid'
+                              ? `${JOB_POST_APPROVAL_FEE_ETB} ETB Paid`
+                              : job.payment_status === 'pending'
+                              ? 'Fee Pending'
+                              : job.payment_status === 'failed'
+                              ? 'Fee Failed'
+                              : job.payment_status === 'refunded'
+                              ? 'Refunded'
+                              : 'Unpaid'}
+                          </span>
+                        )}
+                      </div>
 
                       <span className="text-[11px] text-gray-400">
                         {new Date(job.created_at).toLocaleDateString()}
@@ -777,8 +857,17 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                           disabled={actionLoading}
                           className="flex-1 flex items-center justify-center px-3 py-2 text-xs font-bold text-white bg-brand-blue hover:bg-blue-800 rounded-xl transition-colors shadow-sm disabled:opacity-50"
                         >
-                          <Sparkles className="w-3.5 h-3.5 mr-1.5" />
-                          Approve & Publish
+                          {job.posted_by && job.payment_status !== 'paid' ? (
+                            <>
+                              <Wallet className="w-3.5 h-3.5 mr-1.5" />
+                              Confirm {JOB_POST_APPROVAL_FEE_ETB} &amp; Approve
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+                              Approve &amp; Publish
+                            </>
+                          )}
                         </button>
                       </div>
                     )}
@@ -1150,6 +1239,86 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Confirm 999 ETB Job Approval Fee & Publish Modal */}
+        {fastApproveJob && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-brand-blue">
+                  Telegram / Bank Verification
+                </p>
+                <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                  Confirm {JOB_POST_APPROVAL_FEE_ETB} ETB &amp; Approve Job
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Requester: <strong className="text-slate-800">{fastApproveJob.requester_name || 'Parent'}</strong> ({fastApproveJob.requester_phone || fastApproveJob.place}) · Grade {fastApproveJob.grade}
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Channel</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFastApproveMethod('telebirr')}
+                      className={`py-2 rounded-xl border text-xs font-semibold ${
+                        fastApproveMethod === 'telebirr'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      Telebirr (0932508910)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFastApproveMethod('cbe')}
+                      className={`py-2 rounded-xl border text-xs font-semibold ${
+                        fastApproveMethod === 'cbe'
+                          ? 'border-purple-600 bg-purple-50 text-purple-800'
+                          : 'border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      CBE (1000272681353)
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Transaction Reference ID (Optional if verified on Telegram @eagle_tutorials_services)
+                  </label>
+                  <input
+                    type="text"
+                    value={fastApproveRef}
+                    onChange={(e) => setFastApproveRef(e.target.value)}
+                    placeholder="e.g. DHB2P3E7LW or FT26222VM9M4"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-brand-blue/20 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setFastApproveJob(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPaymentAndApprove}
+                  disabled={fastApproving}
+                  className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {fastApproving ? 'Publishing…' : `Verify ${JOB_POST_APPROVAL_FEE_ETB} ETB & Approve`}
+                </button>
+              </div>
             </div>
           </div>
         )}

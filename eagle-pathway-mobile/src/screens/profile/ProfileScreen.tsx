@@ -11,6 +11,7 @@ import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme
 import { Avatar, CustomModal } from '@/components/common';
 import { scholarshipsService } from '@/services/scholarships';
 import { getUserRole } from '@/utils/role';
+import { TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import { useAuthStore } from '@/store/authStore';
 import { useScholarshipStore } from '@/store/scholarshipStore';
 import { useDocumentStore } from '@/store/documentStore';
@@ -116,7 +117,7 @@ export function ProfileScreen() {
   }> = [
       ...(role === 'tutor'
         ? [
-          { iconName: 'shield-checkmark-outline' as const, label: 'Listing Activation', badge: '799 ETB', bgColor: '#EFF6FF', iconColor: Colors.blue, route: '/tutor-activation' },
+          { iconName: 'shield-checkmark-outline' as const, label: 'Listing Activation', badge: `${TUTOR_LISTING_FEE_ETB} ETB`, bgColor: '#EFF6FF', iconColor: Colors.blue, route: '/tutor-activation' },
           { iconName: 'briefcase-outline' as const, label: 'Tutor Jobs', badge: openJobsCount > 0 ? `${openJobsCount} open` : null, bgColor: '#FFF7ED', iconColor: Colors.orange, route: '/tutor-jobs' },
           { iconName: 'document-text-outline' as const, label: 'My Applications', badge: null, bgColor: '#F0FDF4', iconColor: Colors.green, route: '/my-applications' },
         ]

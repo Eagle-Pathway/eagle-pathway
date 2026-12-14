@@ -225,7 +225,7 @@ export default function TutorJobsPage() {
               </h3>
               <p className="text-xs text-slate-700">
                 {listingStatus === 'pending'
-                  ? 'Your 799 ETB payment is being verified. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.'
+                  ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment is being verified. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`
                   : `Complete your one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee to submit tutoring proposals and appear in the Tutor Directory.`}
               </p>
             </div>
@@ -442,7 +442,7 @@ export default function TutorJobsPage() {
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                   {listingStatus === 'pending'
-                    ? 'Your 799 ETB listing payment is currently under review. Once verified, you can apply to all open student requests.'
+                    ? `Your ${TUTOR_LISTING_FEE_ETB} ETB listing payment is currently under review. Once verified, you can apply to all open student requests.`
                     : `A one-time registration fee of ${TUTOR_LISTING_FEE_ETB} ETB is required to activate your tutor listing and apply to student tutoring requests.`}
                 </p>
               </div>

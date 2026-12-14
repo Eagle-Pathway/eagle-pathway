@@ -214,7 +214,7 @@ export function JobApplicationScreen() {
           </Text>
           <Text style={profStyles.gateText}>
             {tutorProfile?.listing_payment_status === 'pending'
-              ? 'Your 799 ETB payment is currently under review. Once verified, you can apply to all student tutoring requests.'
+              ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment is currently under review. Once verified, you can apply to all student tutoring requests.`
               : `A one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee is required to activate your tutor listing and submit job proposals.`}
           </Text>
           <Button

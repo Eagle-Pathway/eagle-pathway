@@ -301,7 +301,8 @@ export const getTutorMissingFields = (
 };
 
 // ─── TUTOR LISTING FEE & OFFICIAL PAYMENT ACCOUNTS ───────────────────────────
-export const TUTOR_LISTING_FEE_ETB = 799;
+export const TUTOR_LISTING_FEE_ETB = 999;
+export const JOB_POST_APPROVAL_FEE_ETB = 999;
 
 export const EAGLE_OFFICIAL_PAYMENT_CHANNELS = {
   telebirr: {

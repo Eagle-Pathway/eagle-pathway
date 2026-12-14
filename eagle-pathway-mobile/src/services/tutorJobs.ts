@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
-import { getTutorMissingFields, isTutorListingActive, type TutorProfileCheckRecord } from '@eagle-pathway/shared';
+import { getTutorMissingFields, isTutorListingActive, TUTOR_LISTING_FEE_ETB, type TutorProfileCheckRecord } from '@eagle-pathway/shared';
 import type { TutorJobPost, TutorJobApplication, TutorApplication } from '../types';
 
 const SIGNED_URL_TTL = 60 * 60;
@@ -280,7 +280,7 @@ export const tutorJobsService = {
         canApply: false,
         missingFields: [],
         status: 'payment_pending',
-        reason: 'Your 799 ETB listing fee is awaiting verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.',
+        reason: `Your ${TUTOR_LISTING_FEE_ETB} ETB listing fee is awaiting verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`,
       };
     }
 
@@ -289,7 +289,7 @@ export const tutorJobsService = {
         canApply: false,
         missingFields: [],
         status: 'payment_failed',
-        reason: 'Your previous 799 ETB listing payment could not be verified. Please retry payment on the activation screen.',
+        reason: `Your previous ${TUTOR_LISTING_FEE_ETB} ETB listing payment could not be verified. Please retry payment on the activation screen.`,
       };
     }
 
@@ -298,7 +298,7 @@ export const tutorJobsService = {
         canApply: false,
         missingFields: [],
         status: 'payment_required',
-        reason: 'Please pay the one-time 799 ETB tutor registration fee to activate your listing and apply to jobs.',
+        reason: `Please pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB tutor registration fee to activate your listing and apply to jobs.`,
       };
     }
 

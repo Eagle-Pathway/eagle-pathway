@@ -208,10 +208,11 @@ serve(async (req) => {
       if (pRow?.payment_type) resolvedPaymentType = pRow.payment_type;
     }
 
-    // Never trust discounted client-submitted amounts for fixed-price tutor listing fee
-    const expectedAmount = resolvedPaymentType === 'tutor_listing'
-      ? Math.max(799, Number(clientAmount) || 799)
-      : Number(clientAmount) || 0;
+    // Never trust discounted client-submitted amounts for fixed-price listing / job-post fees
+    const expectedAmount =
+      resolvedPaymentType === 'tutor_listing' || resolvedPaymentType === 'job_post_fee'
+        ? Math.max(999, Number(clientAmount) || 999)
+        : Number(clientAmount) || 0;
 
     // Caller must match user_id or be an admin
     if (user_id && user_id !== callerId) {
@@ -259,7 +260,7 @@ serve(async (req) => {
             
             if (!isRecipientValid) {
               if (payment_id) {
-                await supabase.from('payments').update({ status: 'failed', verification_status: 'rejected' }).eq('id', payment_id);
+                await supabase.from('payments').update({ status: 'rejected', verification_status: 'rejected' }).eq('id', payment_id);
               }
               return new Response(
                 JSON.stringify({
@@ -277,7 +278,7 @@ serve(async (req) => {
             const parsedAmt = parseFloat(amtMatch[1].replace(/,/g, ''));
             if (parsedAmt > 0 && parsedAmt < expectedAmount) {
               if (payment_id) {
-                await supabase.from('payments').update({ status: 'failed', verification_status: 'rejected' }).eq('id', payment_id);
+                await supabase.from('payments').update({ status: 'rejected', verification_status: 'rejected' }).eq('id', payment_id);
               }
               return new Response(
                 JSON.stringify({
@@ -344,7 +345,7 @@ serve(async (req) => {
 
     if (!isValidFormat) {
       if (payment_id) {
-        await supabase.from('payments').update({ status: 'failed', verification_status: 'rejected' }).eq('id', payment_id);
+        await supabase.from('payments').update({ status: 'rejected', verification_status: 'rejected' }).eq('id', payment_id);
       }
       return new Response(
         JSON.stringify({
@@ -365,7 +366,7 @@ serve(async (req) => {
 
     if (existingPayment && existingPayment.id !== payment_id) {
       if (payment_id) {
-        await supabase.from('payments').update({ status: 'failed', verification_status: 'rejected' }).eq('id', payment_id);
+        await supabase.from('payments').update({ status: 'rejected', verification_status: 'rejected' }).eq('id', payment_id);
       }
       return new Response(
         JSON.stringify({
@@ -417,7 +418,7 @@ serve(async (req) => {
       await supabase
         .from('payments')
         .update({
-          status: finalDecisionStatus === 'verified' ? 'approved' : finalDecisionStatus === 'rejected' ? 'failed' : 'pending',
+          status: finalDecisionStatus === 'verified' ? 'approved' : finalDecisionStatus === 'rejected' ? 'rejected' : 'pending',
           verification_status: finalDecisionStatus,
           bank_verification_data: bankRecord,
           verified_at: finalDecisionStatus === 'verified' ? new Date().toISOString() : null,

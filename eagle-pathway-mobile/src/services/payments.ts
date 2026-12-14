@@ -33,7 +33,7 @@ export const paymentsService = {
   async submitPaymentReceipt(params: {
     userId: string;
     referenceId?: string; // booking_id or application_id
-    paymentType: 'scholarship_package' | 'tutor_booking' | 'tutor_listing';
+    paymentType: 'scholarship_package' | 'tutor_booking' | 'tutor_listing' | 'job_post_fee';
     method: 'telebirr' | 'cbe';
     amount: number;
     transactionId: string;
@@ -83,7 +83,7 @@ export const paymentsService = {
         receipt_url: signedUrl,
         receipt_hash: receiptHash,
         status: 'pending',
-        verification_status: 'pending_verification'
+        verification_status: 'pending_verification',
       })
       .select()
       .single();
@@ -95,47 +95,22 @@ export const paymentsService = {
       if (error.message.includes('idx_payments_one_active_tutor_listing')) {
         throw new Error('A tutor listing payment is already pending or completed for your account.');
       }
+      if (error.message.includes('idx_payments_one_active_job_post')) {
+        throw new Error('A job approval payment is already pending or completed for this request.');
+      }
       if (error.message.includes('unique_provider_reference') || error.code === '23505') {
         throw new Error('This transaction reference ID has already been redeemed on Eagle Pathway.');
       }
       throw new Error(`Failed to submit payment record. ${error.message}`);
     }
 
-    // 3. Invoke Server-Side Supabase Edge Function to Verify against Bank Source of Truth
-    try {
-      const { data: verificationResult, error: funcError } = await supabase.functions.invoke('verify-payment', {
-        body: {
-          payment_id: paymentRecord.id,
-          user_id: params.userId,
-          payment_type: params.paymentType,
-          method: params.method,
-          transaction_id: params.transactionId,
-          amount: params.amount,
-          receipt_url: signedUrl,
-          receipt_hash: receiptHash,
-        }
-      });
-
-      if (!funcError && verificationResult) {
-        return {
-          payment: paymentRecord,
-          verification: verificationResult as {
-            status: 'verified' | 'manual_review' | 'rejected';
-            reason: string;
-            bankRecord?: any;
-          }
-        };
-      }
-    } catch (e) {
-      console.warn('Edge function verification call fallback:', e);
-    }
-    
+    // All payments are manually verified by our team via Telegram (@eagle_tutorials_services) and Admin review.
     return {
       payment: paymentRecord,
       verification: {
         status: 'manual_review' as const,
-        reason: 'Receipt submitted successfully. Queued for fast admin verification.'
-      }
+        reason: 'Receipt saved! Please send your screenshot on Telegram (@eagle_tutorials_services) for manual verification and activation.',
+      },
     };
   }
 };

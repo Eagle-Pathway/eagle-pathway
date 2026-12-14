@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   TUTOR_LISTING_FEE_ETB,
+  JOB_POST_APPROVAL_FEE_ETB,
   EAGLE_OFFICIAL_PAYMENT_CHANNELS,
   isTutorListingActive,
   getTutorMissingFields,
 } from '../src/index';
 
 describe('Tutor listing fee constants and activation helpers', () => {
-  it('enforces 799 ETB fee and exact official Telebirr, CBE, and Telegram details', () => {
-    expect(TUTOR_LISTING_FEE_ETB).toBe(799);
+  it('enforces 999 ETB fee and exact official Telebirr, CBE, and Telegram details', () => {
+    expect(TUTOR_LISTING_FEE_ETB).toBe(999);
+    expect(JOB_POST_APPROVAL_FEE_ETB).toBe(999);
     expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber).toBe('0932508910');
     expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber).toBe('1000272681353');
     expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle).toBe('@eagle_tutorials_services');

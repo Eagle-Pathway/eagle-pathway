@@ -438,6 +438,10 @@ export interface TutorJobPost {
   gender_preference: GenderPreference;
   mode?: string;
   status: TutorJobStatus;
+  payment_status?: TutorListingPaymentStatus;
+  posting_fee_amount?: number;
+  paid_at?: string | null;
+  payment_id?: string | null;
   notification_sent?: boolean;
   posted_by_user?: User;
 }

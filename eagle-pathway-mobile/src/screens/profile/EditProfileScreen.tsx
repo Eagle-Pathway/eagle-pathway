@@ -14,7 +14,7 @@ import { useAuthStore } from '@/store/authStore';
 import { showError } from '@/utils/errorHandler';
 import { withTimeout } from '@/utils/asyncUtils';
 import { getUserRole } from '@/utils/role';
-import { DEPARTMENTS, FIELDS_OF_STUDY, COUNTRIES, validatePhone } from '@eagle-pathway/shared';
+import { DEPARTMENTS, FIELDS_OF_STUDY, COUNTRIES, validatePhone, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import { supabase } from '@/services/supabase';
 
 const CURRENT_LEVEL_OPTIONS: DropdownOption[] = [
@@ -341,7 +341,7 @@ export function EditProfileScreen() {
 
       setLoading(false);
       if (isTutor && tutorListingStatus !== 'paid') {
-        toast.success('Profile Saved!', 'Next step: pay the 799 ETB listing fee to activate your profile.');
+        toast.success('Profile Saved!', `Next step: pay the ${TUTOR_LISTING_FEE_ETB} ETB listing fee to activate your profile.`);
         router.replace('/tutor-activation');
         return;
       }

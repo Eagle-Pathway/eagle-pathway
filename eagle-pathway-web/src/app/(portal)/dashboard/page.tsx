@@ -276,7 +276,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Step 2: 799 ETB Tutor Listing Activation Banner */}
+        {/* Step 2: Tutor Listing Activation Banner */}
         {missingTutorFields.length === 0 && !isTutorListingActive(tutorProfileData) && (
           <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
             <div className="flex items-start gap-3">
@@ -291,7 +291,7 @@ export default function DashboardPage() {
                 </h3>
                 <p className="text-xs text-slate-700 leading-relaxed">
                   {tutorProfileData?.listing_payment_status === 'pending'
-                    ? 'Your 799 ETB payment receipt is queued for verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.'
+                    ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment receipt is queued for verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`
                     : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (0932508910) or CBE (1000272681353) to activate your profile and apply to tutoring jobs.`}
                 </p>
               </div>

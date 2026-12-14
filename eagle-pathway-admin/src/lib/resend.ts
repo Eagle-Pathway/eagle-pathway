@@ -189,7 +189,7 @@ export async function sendTutorRejectionEmail(params: { to: string; fullName: st
 }
 
 /**
- * Send 799 ETB Tutor Listing Activation Reminder Email to existing unpaid tutors
+ * Send Tutor Listing Activation Reminder Email to existing unpaid tutors
  */
 export async function sendTutorActivationFeeEmail(params: { to: string; fullName: string }) {
   const name = params.fullName || 'Tutor';

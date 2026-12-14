@@ -1,9 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
+import {
+  JOB_POST_APPROVAL_FEE_ETB,
+  EAGLE_OFFICIAL_PAYMENT_CHANNELS,
+} from '@eagle-pathway/shared';
 import {
   Sparkles,
   MapPin,
@@ -17,9 +21,45 @@ import {
   ArrowRight,
   ShieldCheck,
   ChevronLeft,
+  Wallet,
+  Copy,
+  Check,
+  Send,
+  Upload,
+  Loader2,
+  RefreshCw,
+  FileCheck2,
+  XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getErrorMessage } from '@/utils/errorHandler';
+
+async function computeFileSha256(file: File): Promise<string | null> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {}
+  return null;
+}
+
+interface ActiveJobRequest {
+  id: string;
+  requester_name?: string | null;
+  requester_phone?: string | null;
+  grade: string;
+  mode?: string | null;
+  place: string;
+  subjects: string[];
+  hourly_rate?: number | null;
+  status: string;
+  payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
+  created_at: string;
+}
 
 const POPULAR_SUBJECTS = [
   'Math (Algebra/Calculus)',
@@ -67,8 +107,88 @@ export default function RequestTutorPage() {
   const [notes, setNotes] = useState('');
 
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Step 2: 999 ETB Job Approval Payment State
+  const [activeJob, setActiveJob] = useState<ActiveJobRequest | null>(null);
+  const [creatingNewRequest, setCreatingNewRequest] = useState(false);
+  const [payMethod, setPayMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [transactionRef, setTransactionRef] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [submittingPayment, setSubmittingPayment] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [refreshingJob, setRefreshingJob] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadLatestJobRequest = useCallback(
+    async (targetJobId?: string) => {
+      if (!user?.id) return;
+      setRefreshingJob(true);
+      try {
+        let query = supabase
+          .from('tutor_job_posts')
+          .select('id, requester_name, requester_phone, grade, mode, place, subjects, hourly_rate, status, payment_status, created_at')
+          .eq('posted_by', user.id);
+
+        if (targetJobId) {
+          query = query.eq('id', targetJobId);
+        } else {
+          query = query
+            .in('status', ['submitted', 'verified'])
+            .order('created_at', { ascending: false })
+            .limit(1);
+        }
+
+        const { data } = await query.maybeSingle();
+        if (data && (!creatingNewRequest || targetJobId)) {
+          setActiveJob(data as ActiveJobRequest);
+        }
+      } finally {
+        setRefreshingJob(false);
+      }
+    },
+    [user?.id, creatingNewRequest]
+  );
+
+  useEffect(() => {
+    if (user?.id && !activeJob && !creatingNewRequest) {
+      loadLatestJobRequest();
+    }
+  }, [user?.id, activeJob, creatingNewRequest, loadLatestJobRequest]);
+
+  useEffect(() => {
+    if (!user?.id || !activeJob?.id) return;
+    const channel = supabase
+      .channel(`job-post-payment-${activeJob.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tutor_job_posts', filter: `id=eq.${activeJob.id}` },
+        () => {
+          loadLatestJobRequest(activeJob.id);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'payments', filter: `reference_id=eq.${activeJob.id}` },
+        () => {
+          loadLatestJobRequest(activeJob.id);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, activeJob?.id, loadLatestJobRequest]);
+
+  const handleCopy = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {}
+  };
 
   const toggleSubject = (subj: string) => {
     setSelectedSubjects((prev) =>
@@ -133,33 +253,52 @@ export default function RequestTutorPage() {
         hourly_rate: Number(hourlyBudget) || 500,
         gender_preference: genderPreference,
         notes: combinedNotes || null,
-        status: 'open',
+        status: 'submitted',
+        payment_status: 'unpaid',
+        posting_fee_amount: JOB_POST_APPROVAL_FEE_ETB,
       };
 
-      const { error } = await supabase
+      let createdJob: ActiveJobRequest | null = null;
+      const { data: insertedRow, error } = await supabase
         .from('tutor_job_posts')
-        .insert(payload);
+        .insert(payload)
+        .select('id, requester_name, requester_phone, grade, mode, place, subjects, hourly_rate, status, payment_status, created_at')
+        .single();
 
       if (error) {
         // Fallback retry for minimal database instances
         if (error.code === 'PGRST204' || error.message?.includes('column')) {
           const fallbackPayload = {
+            posted_by: user?.id || null,
             place: deliveryMode === 'Online' ? 'Online' : area.trim() || 'Addis Ababa',
             grade: grade.trim(),
             subjects: selectedSubjects,
             notes: `${requesterName.trim()} (${phone.trim()}) - Rate: ${hourlyBudget} ETB/hr - ${combinedNotes}`,
-            status: 'open',
+            status: 'submitted',
           };
-          const { error: fallbackErr } = await supabase
+          const { data: fallbackRow, error: fallbackErr } = await supabase
             .from('tutor_job_posts')
-            .insert(fallbackPayload);
+            .insert(fallbackPayload)
+            .select('id, place, grade, subjects, status, created_at')
+            .single();
           if (fallbackErr) throw fallbackErr;
+          createdJob = {
+            ...(fallbackRow as any),
+            requester_name: requesterName.trim(),
+            requester_phone: phone.trim(),
+            hourly_rate: Number(hourlyBudget) || 500,
+            payment_status: 'unpaid',
+          };
         } else {
           throw error;
         }
+      } else {
+        createdJob = insertedRow as ActiveJobRequest;
       }
 
-      setSuccess(true);
+      setCreatingNewRequest(false);
+      setActiveJob(createdJob);
+      setPaymentMessage(null);
     } catch (err: any) {
       console.error('Submit tutor request error:', err);
       setErrorMsg(getErrorMessage(err, 'Failed to post request. Please check your inputs and try again.'));
@@ -168,57 +307,397 @@ export default function RequestTutorPage() {
     }
   };
 
-  if (success) {
+  const handleSubmitJobFeePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.id || !activeJob || submittingPayment) return;
+
+    setErrorMsg('');
+    setPaymentMessage(null);
+
+    const jobPayStatus = activeJob.payment_status || 'unpaid';
+    if (jobPayStatus === 'paid') {
+      setPaymentMessage('Your 999 ETB job posting payment is already verified.');
+      return;
+    }
+    if (jobPayStatus === 'pending') {
+      setErrorMsg('Your payment receipt is already awaiting verification. You can also message @eagle_tutorials_services on Telegram for fast approval.');
+      return;
+    }
+
+    const cleanRef = transactionRef.trim();
+    if (!cleanRef && !receiptFile) {
+      setErrorMsg('Please enter your Telebirr/CBE Transaction ID or upload your receipt screenshot.');
+      return;
+    }
+
+    setSubmittingPayment(true);
+    try {
+      let filePath: string | null = null;
+      let signedUrl: string | null = null;
+      let receiptHash: string | null = null;
+
+      if (receiptFile) {
+        receiptHash = await computeFileSha256(receiptFile);
+        const ext = receiptFile.name.split('.').pop()?.toLowerCase() || 'png';
+        filePath = `${user.id}/job_post_${activeJob.id}_${Date.now()}.${ext}`;
+
+        const { error: uploadErr } = await supabase.storage
+          .from('receipts')
+          .upload(filePath, receiptFile, {
+            contentType: receiptFile.type || 'image/jpeg',
+            upsert: true,
+          });
+        if (uploadErr) {
+          throw new Error('Could not upload your receipt image. Please try again.');
+        }
+
+        const { data: signedData } = await supabase.storage
+          .from('receipts')
+          .createSignedUrl(filePath, 60 * 60 * 24 * 7);
+        signedUrl = signedData?.signedUrl || null;
+      }
+
+      const finalTxnId = cleanRef || `SCREENSHOT_${Date.now()}_${activeJob.id.slice(0, 6)}`;
+
+      const { error: insertErr } = await supabase
+        .from('payments')
+        .insert({
+          user_id: user.id,
+          reference_id: activeJob.id,
+          payment_type: 'job_post_fee',
+          method: payMethod,
+          amount: JOB_POST_APPROVAL_FEE_ETB,
+          transaction_id: finalTxnId,
+          receipt_path: filePath,
+          receipt_url: signedUrl,
+          receipt_hash: receiptHash,
+          status: 'pending',
+          verification_status: 'pending_verification',
+        })
+        .select()
+        .single();
+
+      if (insertErr) {
+        const msg = (insertErr.message || '').toLowerCase();
+        if (msg.includes('idx_payments_receipt_hash')) {
+          throw new Error('This exact receipt screenshot has already been submitted. Please upload a valid new receipt.');
+        }
+        if (msg.includes('idx_payments_one_active_job_post')) {
+          throw new Error('A job approval payment is already pending or completed for this request.');
+        }
+        if (insertErr.code === '23505' || msg.includes('unique')) {
+          throw new Error('This transaction reference ID has already been redeemed.');
+        }
+        throw insertErr;
+      }
+
+      setPaymentMessage('Receipt saved for manual verification! Please send your screenshot on Telegram to @eagle_tutorials_services for approval.');
+
+      setTransactionRef('');
+      setReceiptFile(null);
+      await loadLatestJobRequest(activeJob.id);
+    } catch (err: any) {
+      setErrorMsg(getErrorMessage(err, 'Could not submit payment verification. Please try again.'));
+    } finally {
+      setSubmittingPayment(false);
+    }
+  };
+
+  if (activeJob) {
+    const payStatus = activeJob.payment_status || 'unpaid';
+    const isApprovedLive = activeJob.status === 'open';
+
     return (
-      <div className="max-w-xl mx-auto py-12 px-4 text-center">
-        <div className="w-12 h-12 bg-emerald-50 text-emerald-600 border border-emerald-200/60 rounded-full flex items-center justify-center mx-auto mb-4 shadow-xs">
-          <CheckCircle2 size={28} />
-        </div>
-        <h1 className="text-xl font-bold text-slate-900 mb-1.5">
-          Tutor Request Broadcasted Successfully!
-        </h1>
-        <p className="text-xs text-slate-600 mb-6 max-w-md mx-auto leading-relaxed">
-          Your request is now live to verified Eagle Pathway educators. Our academic team will also review your request and connect you via phone/WhatsApp within a few hours.
-        </p>
-
-        <div className="bg-white border border-slate-200/80 rounded-xl p-4 text-left mb-6 max-w-md mx-auto space-y-2 text-xs shadow-xs">
-          <div className="flex justify-between">
-            <span className="text-slate-500">Student:</span>
-            <span className="font-semibold text-slate-800">{requesterName}</span>
+      <div className="max-w-4xl mx-auto py-6 space-y-6 pb-16 animate-in fade-in duration-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-blue mb-1">
+              <ShieldCheck size={14} />
+              <span>Step 2 · Parent / Job Approval Payment</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Complete {JOB_POST_APPROVAL_FEE_ETB} ETB Job Approval Fee
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Request ID: <span className="font-mono font-semibold text-slate-700">{activeJob.id.slice(0, 8)}</span> · Grade {activeJob.grade} · {activeJob.place}
+            </p>
           </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Subjects:</span>
-            <span className="font-semibold text-slate-800">{selectedSubjects.join(', ')}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Mode &amp; Location:</span>
-            <span className="font-semibold text-slate-800">
-              {deliveryMode} {deliveryMode !== 'Online' ? `(${area})` : ''}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Budget:</span>
-            <span className="font-semibold text-emerald-700">{hourlyBudget} ETB / hour</span>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
           <button
-            onClick={() => {
-              setSuccess(false);
-              setSelectedSubjects([]);
-              setArea('');
-              setNotes('');
-            }}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 shadow-xs"
+            type="button"
+            onClick={() => loadLatestJobRequest(activeJob.id)}
+            disabled={refreshingJob}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs self-start"
           >
-            Post Another Request
+            <RefreshCw size={13} className={refreshingJob ? 'animate-spin' : ''} />
+            <span>Refresh Status</span>
+          </button>
+        </div>
+
+        {/* Live Status Banner */}
+        {isApprovedLive && payStatus === 'paid' ? (
+          <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={24} className="text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-sm font-bold text-emerald-950">
+                  Payment Verified &amp; Tutor Request Published! 🎉
+                </h2>
+                <p className="text-xs text-emerald-900 mt-1 leading-relaxed">
+                  Your {JOB_POST_APPROVAL_FEE_ETB} ETB payment is verified and your job request is now live for verified Eagle Pathway educators.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/dashboard"
+              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 text-center"
+            >
+              Go to Dashboard
+            </Link>
+          </div>
+        ) : payStatus === 'paid' ? (
+          <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-5 flex items-start gap-3">
+            <CheckCircle2 size={22} className="text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-bold text-emerald-950">
+                {JOB_POST_APPROVAL_FEE_ETB} ETB Payment Verified — Pending Publication
+              </h2>
+              <p className="text-xs text-emerald-900 mt-1">
+                Thank you! Your fee is confirmed and our academic coordinators are publishing your tutoring request shortly.
+              </p>
+            </div>
+          </div>
+        ) : payStatus === 'pending' ? (
+          <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 p-5 flex items-start gap-3">
+            <Clock size={22} className="text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-bold text-amber-950">
+                Payment Receipt Submitted — Verification Pending
+              </h2>
+              <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                For fastest approval, send your screenshot on Telegram to{' '}
+                <a
+                  href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold underline text-brand-blue"
+                >
+                  {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}
+                </a>{' '}
+                with your name/phone ({activeJob.requester_phone || phone}).
+              </p>
+            </div>
+          </div>
+        ) : payStatus === 'failed' ? (
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 p-5 flex items-start gap-3">
+            <XCircle size={20} className="text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-bold text-rose-900">Previous Payment Verification Failed</h2>
+              <p className="text-xs text-rose-800 mt-1">
+                Please double-check your Telebirr/CBE receipt details or send your screenshot on Telegram to {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {errorMsg && (
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+        {paymentMessage && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+            <CheckCircle2 size={15} className="shrink-0 text-emerald-600" />
+            <span>{paymentMessage}</span>
+          </div>
+        )}
+
+        {payStatus !== 'paid' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Official Accounts + Telegram */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Approval Fee</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-brand-blue text-[11px] font-bold">
+                    Per Job Post
+                  </span>
+                </div>
+                <p className="text-3xl font-black text-[#0B2A5B]">{JOB_POST_APPROVAL_FEE_ETB} ETB</p>
+                <p className="text-xs text-slate-600">
+                  Required before admin verification &amp; broadcasting your tutor job request to verified educators.
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                  <Wallet size={14} className="text-brand-blue" />
+                  <span>Pay via Telebirr or CBE</span>
+                </h3>
+
+                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-emerald-800">Telebirr</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('telebirr', EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:underline"
+                    >
+                      {copiedKey === 'telebirr' ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedKey === 'telebirr' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-sm font-black text-slate-900">{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}</p>
+                  <p className="text-[11px] text-slate-600">Name: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name}</strong></p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-purple-50/70 border border-purple-200/80 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-purple-900">CBE Bank</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('cbe', EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-900 hover:underline"
+                    >
+                      {copiedKey === 'cbe' ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedKey === 'cbe' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-sm font-black text-slate-900">{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}</p>
+                  <p className="text-[11px] text-slate-600">Name: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name}</strong></p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+                  <p className="text-xs font-bold text-sky-950">Send Screenshot for Approval</p>
+                  <p className="text-[11px] text-sky-900 leading-relaxed">
+                    Send your {JOB_POST_APPROVAL_FEE_ETB} ETB transfer screenshot to <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</strong> on Telegram (mention Request ID <span className="font-mono">{activeJob.id.slice(0, 8)}</span> &amp; phone).
+                  </p>
+                  <a
+                    href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
+                  >
+                    <Send size={13} />
+                    <span>Open Telegram {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Receipt / Ref Submission */}
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Submit Payment Receipt</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Attach your Telebirr/CBE receipt screenshot or transaction ID here, or message {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for instant approval.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmitJobFeePayment} className="space-y-4">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod('telebirr')}
+                    className={`p-3 rounded-xl border text-xs font-bold ${
+                      payMethod === 'telebirr'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod('cbe')}
+                    className={`p-3 rounded-xl border text-xs font-bold ${
+                      payMethod === 'cbe'
+                        ? 'border-purple-600 bg-purple-50 text-purple-900'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    CBE ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber})
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                    Transaction Reference ID
+                  </label>
+                  <input
+                    type="text"
+                    value={transactionRef}
+                    onChange={(e) => setTransactionRef(e.target.value)}
+                    disabled={payStatus === 'pending'}
+                    placeholder={payMethod === 'telebirr' ? 'e.g. DHB2P3E7LW' : 'e.g. FT26222VM9M4'}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none disabled:opacity-60"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                    Receipt Screenshot
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={payStatus === 'pending'}
+                    className="w-full p-4 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50/70 hover:border-brand-blue text-xs text-slate-600 flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    <Upload size={16} className="text-brand-blue" />
+                    <span>{receiptFile ? `Selected: ${receiptFile.name}` : 'Upload Receipt Screenshot (PNG/JPG)'}</span>
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submittingPayment || payStatus === 'pending'}
+                  className="w-full py-3 px-4 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {submittingPayment ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin text-[#C9A84C]" />
+                      <span>Submitting Receipt…</span>
+                    </>
+                  ) : payStatus === 'pending' ? (
+                    <span>Verification Pending…</span>
+                  ) : (
+                    <>
+                      <FileCheck2 size={15} className="text-[#C9A84C]" />
+                      <span>Submit {JOB_POST_APPROVAL_FEE_ETB} ETB Payment for Approval</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+          <button
+            type="button"
+            onClick={() => {
+              setCreatingNewRequest(true);
+              setActiveJob(null);
+              setPaymentMessage(null);
+              setErrorMsg('');
+            }}
+            className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            + Post Another Job Request
           </button>
           <Link
             href="/dashboard"
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 shadow-xs"
+            className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
           >
-            Go to Dashboard
+            Back to Dashboard
           </Link>
         </div>
       </div>
@@ -244,6 +723,19 @@ export default function RequestTutorPage() {
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Tell us your student's subject needs, grade level, and schedule. We match your student with top-rated STEM, English, and National Exam educators.
+          </p>
+        </div>
+      </div>
+
+      {/* 999 ETB Job Request Approval Fee Disclosure */}
+      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-slate-800 flex items-start gap-2.5 shadow-xs">
+        <ShieldCheck size={17} className="text-brand-blue flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="font-bold text-[#0B2A5B]">
+            Job Posting &amp; Verification Fee: {JOB_POST_APPROVAL_FEE_ETB} ETB
+          </p>
+          <p className="text-slate-600 mt-0.5">
+            After submitting your request details below, complete the one-time {JOB_POST_APPROVAL_FEE_ETB} ETB payment via Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}) or CBE ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}) and send your screenshot on Telegram ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) so our team can approve and broadcast your request.
           </p>
         </div>
       </div>
@@ -556,10 +1048,10 @@ export default function RequestTutorPage() {
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
           >
             {loading ? (
-              <span>Broadcasting Request...</span>
+              <span>Submitting Request...</span>
             ) : (
               <>
-                <span>Post Tutor Request</span>
+                <span>Continue to {JOB_POST_APPROVAL_FEE_ETB} ETB Payment</span>
                 <ArrowRight size={13} />
               </>
             )}

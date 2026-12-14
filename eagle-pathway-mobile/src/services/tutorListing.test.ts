@@ -33,7 +33,7 @@ const COMPLETE_TUTOR_PROFILE = {
   subjects: ['Mathematics', 'Physics'],
 };
 
-describe('Tutor Listing 799 ETB Access Control & Payment Verification', () => {
+describe('Tutor Listing 999 ETB Access Control & Payment Verification', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockReadAsString.mockResolvedValue('RECEIPT_IMAGE_BYTES');
@@ -75,7 +75,7 @@ describe('Tutor Listing 799 ETB Access Control & Payment Verification', () => {
     expect(active.status).toBe('can_apply');
   });
 
-  it('submits 799 ETB tutor_listing receipt and forwards payment_type to verify-payment', async () => {
+  it('submits 999 ETB tutor_listing receipt for manual Telegram / admin verification without calling verify-payment', async () => {
     const upload = vi.fn().mockResolvedValue({ error: null });
     const createSignedUrl = vi.fn().mockResolvedValue({
       data: { signedUrl: 'https://signed/tutor-receipt.png' },
@@ -98,7 +98,7 @@ describe('Tutor Listing 799 ETB Access Control & Payment Verification', () => {
       userId: 'tutor-user-1',
       paymentType: 'tutor_listing',
       method: 'cbe',
-      amount: 799,
+      amount: 999,
       transactionId: 'FT26222VM9M4',
       fileUri: 'file:///tmp/cbe.png',
       fileName: 'cbe.png',
@@ -108,21 +108,12 @@ describe('Tutor Listing 799 ETB Access Control & Payment Verification', () => {
       expect.objectContaining({
         payment_type: 'tutor_listing',
         method: 'cbe',
-        amount: 799,
+        amount: 999,
         status: 'pending',
       }),
     );
-    expect(mockSupabase.functions.invoke).toHaveBeenCalledWith(
-      'verify-payment',
-      expect.objectContaining({
-        body: expect.objectContaining({
-          payment_id: 'pay-799',
-          payment_type: 'tutor_listing',
-          amount: 799,
-        }),
-      }),
-    );
-    expect(res.verification.status).toBe('verified');
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+    expect(res.verification.status).toBe('manual_review');
   });
 
   it('maps duplicate active/pending tutor_listing constraint violation cleanly', async () => {
@@ -148,11 +139,54 @@ describe('Tutor Listing 799 ETB Access Control & Payment Verification', () => {
         userId: 'tutor-user-1',
         paymentType: 'tutor_listing',
         method: 'telebirr',
-        amount: 799,
+        amount: 999,
         transactionId: 'DHB2P3E7LW',
         fileUri: 'file:///tmp/tele.png',
         fileName: 'tele.png',
       }),
     ).rejects.toThrow('already pending or completed');
+  });
+
+  it('submits 999 ETB job_post_fee receipt with referenceId for manual verification without calling verify-payment', async () => {
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const createSignedUrl = vi.fn().mockResolvedValue({
+      data: { signedUrl: 'https://signed/job-receipt.png' },
+      error: null,
+    });
+    (mockSupabase.storage.from as ReturnType<typeof vi.fn>).mockReturnValue({ upload, createSignedUrl });
+
+    const insert = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        single: vi.fn().mockResolvedValue({ data: { id: 'pay-job-999' }, error: null }),
+      }),
+    });
+    (mockSupabase.from as ReturnType<typeof vi.fn>).mockReturnValue({ insert });
+    (mockSupabase.functions.invoke as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { status: 'manual_review', reason: 'Queued for review' },
+      error: null,
+    });
+
+    const res = await paymentsService.submitPaymentReceipt({
+      userId: 'parent-user-1',
+      referenceId: 'job-post-1',
+      paymentType: 'job_post_fee',
+      method: 'telebirr',
+      amount: 999,
+      transactionId: 'DHB2P3E7LW',
+      fileUri: 'file:///tmp/parent-tele.png',
+      fileName: 'parent-tele.png',
+    });
+
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reference_id: 'job-post-1',
+        payment_type: 'job_post_fee',
+        method: 'telebirr',
+        amount: 999,
+        status: 'pending',
+      }),
+    );
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+    expect(res.verification.status).toBe('manual_review');
   });
 });

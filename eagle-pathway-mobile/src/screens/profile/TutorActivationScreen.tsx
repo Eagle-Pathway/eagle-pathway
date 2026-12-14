@@ -183,7 +183,7 @@ export default function TutorActivationScreen() {
     setSubmitting(true);
     try {
       const finalTxnId = cleanRef || `SCREENSHOT_${Date.now()}_${user.id.slice(0, 6)}`;
-      const res = await paymentsService.submitPaymentReceipt({
+      await paymentsService.submitPaymentReceipt({
         userId: user.id,
         paymentType: 'tutor_listing',
         method,
@@ -193,13 +193,10 @@ export default function TutorActivationScreen() {
         fileName: receiptFile?.name,
       });
 
-      if (res.verification.status === 'verified') {
-        toast.success('Listing Activated! 🎉', 'Your 799 ETB payment is verified and your tutor profile is now live.');
-      } else if (res.verification.status === 'rejected') {
-        toast.error('Verification Failed', res.verification.reason || 'Please check your receipt and retry.');
-      } else {
-        toast.info('Submitted for Fast Review', 'Send your screenshot to @eagle_tutorials_services on Telegram for instant activation.');
-      }
+      toast.info(
+        'Submitted for Manual Verification',
+        'Please send your payment screenshot to @eagle_tutorials_services on Telegram for activation.'
+      );
 
       setTransactionRef('');
       setReceiptFile(null);
@@ -354,7 +351,7 @@ export default function TutorActivationScreen() {
                 </Text>
               </TouchableOpacity>
               <Text style={s.helperText}>
-                After transferring {TUTOR_LISTING_FEE_ETB} ETB, send your screenshot to {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} for fast activation or submit your receipt below.
+                After transferring {TUTOR_LISTING_FEE_ETB} ETB, send your screenshot to {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for manual verification and activation, or attach your receipt below.
               </Text>
             </Card>
 

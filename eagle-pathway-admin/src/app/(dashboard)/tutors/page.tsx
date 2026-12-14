@@ -5,7 +5,7 @@ import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, 
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast, useConfirm } from '@/components/ui/Feedback';
-import { detectEmailTypo } from '@eagle-pathway/shared';
+import { detectEmailTypo, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 
 interface TutorWithUser {
   id?: string;
@@ -136,7 +136,7 @@ export default function TutorsPage() {
   const handleNotifyUnpaidTutors = async () => {
     const ok = await confirm({
       title: `Notify ${unpaidCount} Unpaid Tutors?`,
-      message: `Send an in-app notification, mobile push notification, and email reminding all ${unpaidCount} unpaid tutors to complete their 799 ETB activation via Telebirr (0932508910), CBE (1000272681353), and Telegram (@eagle_tutorials_services).`,
+      message: `Send an in-app notification, mobile push notification, and email reminding all ${unpaidCount} unpaid tutors to complete their ${TUTOR_LISTING_FEE_ETB} ETB activation via Telebirr (0932508910), CBE (1000272681353), and Telegram (@eagle_tutorials_services).`,
       confirmLabel: 'Send Reminder Now',
     });
     if (!ok) return;
@@ -187,7 +187,7 @@ export default function TutorsPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to activate tutor listing.');
 
-      showToast('success', '799 ETB payment verified & tutor listing activated! 🎉');
+      showToast('success', `${TUTOR_LISTING_FEE_ETB} ETB payment verified & tutor listing activated! 🎉`);
       setFastActivateTutor(null);
       setFastActivateRef('');
       window.dispatchEvent(new Event('tutor_count_updated'));
@@ -652,7 +652,7 @@ export default function TutorsPage() {
                               : 'bg-slate-100 text-slate-600 border-slate-200'
                           }`}>
                             {tutor.listing_payment_status === 'paid'
-                              ? '799 ETB Paid'
+                              ? `${TUTOR_LISTING_FEE_ETB} ETB Paid`
                               : tutor.listing_payment_status === 'pending'
                               ? 'Fee Pending'
                               : tutor.listing_payment_status === 'failed'
@@ -712,10 +712,10 @@ export default function TutorsPage() {
                                 setFastActivateRef('');
                               }}
                               disabled={actionLoading === tutor.user_id}
-                              title="Confirm 799 ETB payment (Telebirr/CBE/Telegram) & activate tutor"
+                              title={`Confirm ${TUTOR_LISTING_FEE_ETB} ETB payment (Telebirr/CBE/Telegram) & activate tutor`}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 transition-all shadow-xs disabled:opacity-50"
                             >
-                              <Wallet className="w-3.5 h-3.5" /> Activate (799)
+                              <Wallet className="w-3.5 h-3.5" /> Activate ({TUTOR_LISTING_FEE_ETB})
                             </button>
                           )}
                           <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
@@ -1054,7 +1054,7 @@ export default function TutorsPage() {
           </div>
         </div>
       )}
-      {/* Fast-Activate 799 ETB Payment Modal */}
+      {/* Fast-Activate Listing Fee Modal */}
       {fastActivateTutor && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
@@ -1063,7 +1063,7 @@ export default function TutorsPage() {
                 Telegram / Bank Verification
               </p>
               <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                Confirm 799 ETB Payment &amp; Activate Tutor
+                Confirm {TUTOR_LISTING_FEE_ETB} ETB Payment &amp; Activate Tutor
               </h3>
               <p className="text-xs text-slate-500 mt-1">
                 Tutor: <strong className="text-slate-800">{fastActivateTutor.users?.full_name}</strong> ({fastActivateTutor.users?.phone || fastActivateTutor.users?.email})
@@ -1127,7 +1127,7 @@ export default function TutorsPage() {
                 disabled={fastActivating}
                 className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold disabled:opacity-50"
               >
-                {fastActivating ? 'Activating…' : 'Verify 799 ETB & Activate'}
+                {fastActivating ? 'Activating…' : `Verify ${TUTOR_LISTING_FEE_ETB} ETB & Activate`}
               </button>
             </div>
           </div>

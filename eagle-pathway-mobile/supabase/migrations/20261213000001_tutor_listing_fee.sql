@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration: Tutor Registration / Listing Fee (799 ETB)
+-- Migration: Tutor Registration / Listing Fee (999 ETB)
 -- Adds listing_payment_status tracking on public.tutors, grandfathers existing
 -- tutors for zero disruption, hardens payments anti-replay & client guards,
 -- adds atomic backend activation trigger, and enforces paid-listing job gate.
@@ -10,7 +10,7 @@ BEGIN;
 -- 1. Extend public.tutors with listing payment tracking
 ALTER TABLE public.tutors
   ADD COLUMN IF NOT EXISTS listing_payment_status TEXT NOT NULL DEFAULT 'unpaid',
-  ADD COLUMN IF NOT EXISTS listing_fee_amount NUMERIC NOT NULL DEFAULT 799,
+  ADD COLUMN IF NOT EXISTS listing_fee_amount NUMERIC NOT NULL DEFAULT 999,
   ADD COLUMN IF NOT EXISTS listing_paid_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS listing_payment_id UUID REFERENCES public.payments(id) ON DELETE SET NULL;
 
@@ -62,12 +62,12 @@ $$;
 -- Existing tutors rollout:
 -- 1) Ensure every existing user with role='tutor' has a trackable row in public.tutors.
 INSERT INTO public.tutors (user_id, listing_payment_status, listing_fee_amount, is_verified)
-SELECT u.id, 'unpaid', 799, FALSE
+SELECT u.id, 'unpaid', 999, FALSE
 FROM public.users u
 WHERE (u.role = 'tutor' OR u.active_role = 'tutor')
   AND NOT EXISTS (SELECT 1 FROM public.tutors t WHERE t.user_id = u.id);
 
--- 2) Require the 799 ETB listing fee for all existing tutors who have not yet paid
+-- 2) Require the 999 ETB listing fee for all existing tutors who have not yet paid
 --    a verified tutor_listing fee (existing student bookings remain protected by RLS).
 UPDATE public.tutors t
 SET
@@ -78,7 +78,7 @@ SET
         AND p.payment_type = 'tutor_listing'
         AND p.verification_status = 'verified'
         AND p.status = 'approved'
-        AND COALESCE(p.amount, 0) >= 799
+        AND COALESCE(p.amount, 0) >= 999
     ) THEN 'paid'
     ELSE 'unpaid'
   END,
@@ -89,7 +89,7 @@ SET
         AND p.payment_type = 'tutor_listing'
         AND p.verification_status = 'verified'
         AND p.status = 'approved'
-        AND COALESCE(p.amount, 0) >= 799
+        AND COALESCE(p.amount, 0) >= 999
     ) THEN TRUE
     ELSE FALSE
   END;
@@ -107,7 +107,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_receipt_hash
   ON public.payments (receipt_hash)
   WHERE receipt_hash IS NOT NULL;
 
--- Prevent duplicate active or pending 799 ETB listing charges per tutor
+-- Prevent duplicate active or pending 999 ETB listing charges per tutor
 CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_active_tutor_listing
   ON public.payments (user_id)
   WHERE payment_type = 'tutor_listing' AND status IN ('pending', 'approved');
@@ -130,7 +130,7 @@ BEGIN
     NEW.admin_notes := NULL;
 
     IF NEW.payment_type = 'tutor_listing' THEN
-      NEW.amount := 799;
+      NEW.amount := 999;
     END IF;
   END IF;
 
@@ -202,7 +202,7 @@ BEGIN
 
   -- Ensure a tutor row exists for this user
   INSERT INTO public.tutors (user_id, listing_payment_status, listing_fee_amount)
-  VALUES (NEW.user_id, 'unpaid', 799)
+  VALUES (NEW.user_id, 'unpaid', 999)
   ON CONFLICT (user_id) DO NOTHING;
 
   SELECT (listing_payment_status = 'paid')
@@ -212,7 +212,7 @@ BEGIN
 
   IF NEW.verification_status = 'verified'
      AND NEW.status = 'approved'
-     AND COALESCE(NEW.amount, 0) >= 799 THEN
+     AND COALESCE(NEW.amount, 0) >= 999 THEN
 
     UPDATE public.tutors
     SET
@@ -246,7 +246,7 @@ BEGIN
     SET is_verified = FALSE
     WHERE id = NEW.user_id;
 
-  ELSIF NEW.status = 'failed' OR NEW.verification_status = 'rejected' THEN
+  ELSIF NEW.status::text IN ('failed', 'rejected') OR NEW.verification_status = 'rejected' THEN
     UPDATE public.tutors
     SET
       listing_payment_status = 'failed',
@@ -254,7 +254,7 @@ BEGIN
     WHERE user_id = NEW.user_id
       AND listing_payment_status <> 'paid';
 
-  ELSIF NEW.status = 'pending' THEN
+  ELSIF NEW.status::text = 'pending' THEN
     UPDATE public.tutors
     SET
       listing_payment_status = 'pending',
@@ -271,7 +271,7 @@ BEGIN
       NEW.user_id,
       'application_update',
       'Tutor Listing Activated! 🎉',
-      'Your 799 ETB registration fee is verified. Your tutor profile is now active and you can apply to open tutoring jobs!',
+      'Your 999 ETB registration fee is verified. Your tutor profile is now active and you can apply to open tutoring jobs!',
       FALSE
     );
   END IF;
@@ -287,6 +287,20 @@ CREATE TRIGGER trg_sync_tutor_listing_from_payment
   EXECUTE FUNCTION public.sync_tutor_listing_from_payment();
 
 -- 6. Enforce paid listing visibility in tutors RLS (own profile, admin, existing bookings, or paid & verified)
+-- Uses a SECURITY DEFINER helper so tutors_select_policy -> bookings -> bookings_select_policy -> tutors never triggers 42P17 recursion.
+CREATE OR REPLACE FUNCTION public.student_has_booking_with_tutor(p_tutor_id UUID, p_student_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.bookings b
+    WHERE b.tutor_id = p_tutor_id AND b.student_id = p_student_id
+  );
+$$;
+
 DROP POLICY IF EXISTS "tutors_select_policy" ON public.tutors;
 CREATE POLICY "tutors_select_policy"
   ON public.tutors
@@ -295,10 +309,7 @@ CREATE POLICY "tutors_select_policy"
     auth.uid() = user_id
     OR public.is_admin()
     OR (is_verified = TRUE AND listing_payment_status = 'paid')
-    OR EXISTS (
-      SELECT 1 FROM public.bookings b
-      WHERE b.tutor_id = tutors.id AND b.student_id = auth.uid()
-    )
+    OR public.student_has_booking_with_tutor(id, auth.uid())
   );
 
 -- Ensure tutors can insert/update their own tutor profile row (guarded by trg_enforce_tutor_listing_guard)
@@ -333,7 +344,7 @@ BEGIN
         AND t.listing_payment_status = 'paid'
         AND t.is_verified = TRUE
     ) THEN
-      RAISE EXCEPTION 'Tutor listing activation (799 ETB) is required before applying to tutoring jobs.'
+      RAISE EXCEPTION 'Tutor listing activation (999 ETB) is required before applying to tutoring jobs.'
         USING ERRCODE = '42501';
     END IF;
   END IF;

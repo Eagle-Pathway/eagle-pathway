@@ -75,7 +75,8 @@ describe('paymentsService.submitPaymentReceipt', () => {
     const result = await paymentsService.submitPaymentReceipt(BASE_PARAMS);
 
     expect(result.payment).toEqual({ id: 'pay-1' });
-    expect(result.verification.status).toBe('verified');
+    expect(result.verification.status).toBe('manual_review');
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
     expect(upload).toHaveBeenCalledWith(
       expect.stringContaining('user-1/'),
       'decoded:BASE64DATA',

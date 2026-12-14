@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       const { error: refundErr } = await adminSupabase
         .from('payments')
         .update({
-          status: 'failed',
+          status: 'rejected',
           verification_status: 'rejected',
           admin_notes: `[REFUNDED] ${notes?.trim() || 'Tutor listing fee refunded by administrator.'}`,
           reviewed_by: auth.userId,

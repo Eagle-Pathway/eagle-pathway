@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
+import { TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -74,7 +75,7 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
 
   const tutorItems: NavItem[] = [
     { name: 'Tutor Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Listing Activation', href: '/tutor-activation', icon: ShieldCheck, badge: '799 ETB', badgeColor: 'bg-brand-gold' },
+    { name: 'Listing Activation', href: '/tutor-activation', icon: ShieldCheck, badge: `${TUTOR_LISTING_FEE_ETB} ETB`, badgeColor: 'bg-brand-gold' },
     { name: 'Tutoring Jobs', href: '/tutor-jobs', icon: ClipboardList, badge: 'Live', badgeColor: 'bg-emerald-600' },
     { name: 'My Sessions', href: '/bookings', icon: Calendar },
     { name: 'Earnings & Payouts', href: '/earnings', icon: Wallet, highlight: true },

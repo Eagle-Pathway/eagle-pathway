@@ -319,7 +319,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
           </TouchableOpacity>
         )}
 
-        {/* Step 2: 799 ETB Listing Activation Banner */}
+        {/* Step 2: Tutor Listing Activation Banner */}
         {missingProfileFields.length === 0 && !isTutorListingActive(tutorProfile) && (
           <TouchableOpacity
             style={[styles.incompleteBanner, { backgroundColor: '#EFF6FF', borderColor: '#93C5FD' }]}

@@ -240,7 +240,7 @@ export default function TutorActivationPage() {
 
       const finalTxnId = trimmedRef || `SCREENSHOT_${Date.now()}_${user.id.slice(0, 6)}`;
 
-      const { data: insertedPayment, error: insertErr } = await supabase
+      const { error: insertErr } = await supabase
         .from('payments')
         .insert({
           user_id: user.id,
@@ -271,31 +271,7 @@ export default function TutorActivationPage() {
         throw insertErr;
       }
 
-      // Invoke backend verification Edge Function
-      try {
-        const { data: verifyRes, error: verifyErr } = await supabase.functions.invoke('verify-payment', {
-          body: {
-            payment_id: insertedPayment.id,
-            user_id: user.id,
-            payment_type: 'tutor_listing',
-            method,
-            transaction_id: finalTxnId,
-            amount: TUTOR_LISTING_FEE_ETB,
-            receipt_url: signedUrl,
-            receipt_hash: receiptHash,
-          },
-        });
-
-        if (!verifyErr && verifyRes?.status === 'verified') {
-          setStatusMessage('Payment verified! Your tutor listing is now active and you can apply to tutoring jobs.');
-        } else if (!verifyErr && verifyRes?.status === 'rejected') {
-          setErrorMsg(verifyRes.reason || 'Receipt verification failed. Please double-check your payment details and retry.');
-        } else {
-          setStatusMessage('Payment submitted! Queued for fast verification — you can also message @eagle_tutorials_services on Telegram for instant activation.');
-        }
-      } catch {
-        setStatusMessage('Receipt saved for fast verification. Message @eagle_tutorials_services on Telegram for instant activation.');
-      }
+      setStatusMessage('Receipt submitted for manual verification! Please send your screenshot on Telegram to @eagle_tutorials_services for fastest activation.');
 
       setTransactionRef('');
       setReceiptFile(null);
@@ -578,7 +554,7 @@ export default function TutorActivationPage() {
                     </p>
                     <p className="text-[11px] text-sky-900 leading-relaxed">
                       After paying {TUTOR_LISTING_FEE_ETB} ETB via Telebirr or CBE, send your screenshot to{' '}
-                      <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</strong> on Telegram (with your account phone/email) for auto/fast activation.
+                      <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</strong> on Telegram (with your account phone/email) for manual verification &amp; activation.
                     </p>
                     <a
                       href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
@@ -600,7 +576,7 @@ export default function TutorActivationPage() {
                     Submit Payment Verification
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Submit your Telebirr/CBE transaction reference or receipt screenshot here for automated verification and fast activation.
+                    Send your payment screenshot on Telegram to {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} for manual verification, and optionally attach your receipt or reference ID below.
                   </p>
                 </div>
 
