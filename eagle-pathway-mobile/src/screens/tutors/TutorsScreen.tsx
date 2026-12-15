@@ -299,7 +299,13 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
       onPress={() => router.push({ pathname: '/tutor-profile', params: { tutorId: tutor.id } })}
     >
       <View style={styles.tutorTop}>
-        <Avatar initials={initials} size={52} borderRadius={15} color={colors[colorIndex]} />
+        <Avatar
+          initials={initials}
+          imageUri={tutor.user?.avatar_url}
+          size={52}
+          borderRadius={15}
+          color={colors[colorIndex]}
+        />
         <View style={styles.tutorInfo}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={styles.tutorName} numberOfLines={1}>{tutorName}</Text>
@@ -318,9 +324,9 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
             {tutor.hourly_rate ? `ETB ${tutor.hourly_rate}` : 'Negotiable'}
           </Text>
           {!!tutor.hourly_rate && <Text style={styles.priceLabel}>per hour</Text>}
-          <View style={{ marginTop: 4 }}>
+          <View style={{ marginTop: 4, flexDirection: 'row', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {tutor.is_online && <Pill label="Online" variant="green" />}
-            {tutor.is_in_person && !tutor.is_online && <Pill label="In-Person" variant="blue" />}
+            {tutor.is_in_person && <Pill label="In-Person" variant="blue" />}
           </View>
         </View>
       </View>

@@ -1,22 +1,28 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
-import { getTutorMissingFields, isTutorListingActive, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
+import {
+  getTutorMissingFields,
+  getTutorActivationDisplayState,
+  isTutorListingActive,
+  TUTOR_LISTING_FEE_ETB,
+} from '@eagle-pathway/shared';
 import {
   ClipboardList,
   MapPin,
   Clock,
-  DollarSign,
   Send,
   CheckCircle2,
-  Calendar,
   AlertCircle,
   Loader2,
   ArrowRight,
+  Briefcase,
+  XCircle,
+  MessageSquare,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { TutorJobSkeleton } from '@/components/ui/Skeletons';
@@ -24,7 +30,7 @@ import { getErrorMessage } from '@/utils/errorHandler';
 
 interface TutorJob {
   id: string;
-  student_id: string;
+  student_id?: string;
   subject?: string;
   subjects?: string[];
   grade?: string;
@@ -40,8 +46,27 @@ interface TutorJob {
   created_at: string;
 }
 
-export default function TutorJobsPage() {
+interface MyJobApplication {
+  id: string;
+  job_post_id: string;
+  applicant_id: string;
+  status: string;
+  cover_letter?: string | null;
+  proposed_hourly_rate?: number | null;
+  created_at: string;
+  job_post?: TutorJob | null;
+}
+
+const APP_STATUS_STYLES: Record<string, { label: string; badgeClass: string }> = {
+  pending: { label: 'Pending Review', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' },
+  contacted: { label: 'Shortlisted / Contacted', badgeClass: 'bg-blue-50 text-brand-blue border-blue-200' },
+  hired: { label: 'Hired', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  rejected: { label: 'Not Selected', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' },
+};
+
+function TutorJobsContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuthStore();
   const role = (user?.role || '').toLowerCase();
   const activeRole = ((user as any)?.active_role || '').toLowerCase();
@@ -53,10 +78,14 @@ export default function TutorJobsPage() {
     }
   }, [user, isTutor, router]);
 
+  const initialTab = searchParams.get('tab') === 'applications' ? 'applications' : 'jobs';
+  const [activeTab, setActiveTab] = useState<'jobs' | 'applications'>(initialTab);
   const [jobs, setJobs] = useState<TutorJob[]>([]);
+  const [myApplications, setMyApplications] = useState<MyJobApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [proposalNotes, setProposalNotes] = useState('');
+  const [proposedRate, setProposedRate] = useState('');
   const [applySuccess, setApplySuccess] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applyLoading, setApplyLoading] = useState(false);
@@ -70,49 +99,76 @@ export default function TutorJobsPage() {
   const [showProfileGateModal, setShowProfileGateModal] = useState(false);
   const [showPaymentGateModal, setShowPaymentGateModal] = useState(false);
 
-  useEffect(() => {
-    async function fetchJobsAndProfile() {
-      try {
-        const jobsPromise = supabase
-          .from('tutor_job_posts')
-          .select('*')
-          .eq('status', 'open')
-          .order('created_at', { ascending: false });
+  const loadJobsAndApplications = useCallback(async () => {
+    try {
+      const jobsPromise = supabase
+        .from('tutor_job_posts')
+        .select('id, grade, place, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at')
+        .eq('status', 'open')
+        .order('created_at', { ascending: false });
 
-        const profilePromise = user?.id && isTutor
+      const profilePromise =
+        user?.id && isTutor
           ? Promise.all([
-              supabase.from('tutors').select('hourly_rate, subjects, is_verified, listing_payment_status').eq('user_id', user.id).maybeSingle(),
+              supabase
+                .from('tutors')
+                .select('hourly_rate, subjects, is_verified, listing_payment_status')
+                .eq('user_id', user.id)
+                .maybeSingle(),
               supabase.from('tutor_applications').select('*').eq('tutor_id', user.id).maybeSingle(),
+              supabase
+                .from('tutor_job_applications')
+                .select('id, job_post_id, applicant_id, status, cover_letter, proposed_hourly_rate, created_at, job_post:tutor_job_posts(id, grade, place, subjects, hourly_rate, status, created_at)')
+                .eq('applicant_id', user.id)
+                .order('created_at', { ascending: false }),
             ])
-          : Promise.resolve([null, null] as const);
+          : Promise.resolve([null, null, null] as const);
 
-        const [jobsRes, profileRes] = await Promise.all([jobsPromise, profilePromise]);
+      const [jobsRes, profileRes] = await Promise.all([jobsPromise, profilePromise]);
 
-        if (jobsRes.error) throw jobsRes.error;
-        setJobs((jobsRes.data as any) || []);
-        if (profileRes[0]?.data) setTutorProfile(profileRes[0].data);
-        if (profileRes[1]?.data) setTutorApp(profileRes[1].data);
-      } catch (err) {
-        console.warn('Fetch tutor jobs error:', err);
-      } finally {
-        setLoading(false);
-      }
+      if (jobsRes.error) throw jobsRes.error;
+      setJobs((jobsRes.data as any) || []);
+      if (profileRes[0]?.data) setTutorProfile(profileRes[0].data);
+      if (profileRes[1]?.data) setTutorApp(profileRes[1].data);
+      if (profileRes[2]?.data) setMyApplications((profileRes[2].data as any) || []);
+    } catch (err) {
+      console.warn('Fetch tutor jobs error:', err);
+    } finally {
+      setLoading(false);
     }
-
-    fetchJobsAndProfile();
   }, [user?.id, isTutor]);
+
+  useEffect(() => {
+    loadJobsAndApplications();
+  }, [loadJobsAndApplications]);
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'applications') setActiveTab('applications');
+  }, [searchParams]);
 
   const missingProfileFields = isTutor
     ? getTutorMissingFields(user as any, tutorApp, tutorProfile)
     : [];
   const listingActive = isTutor ? isTutorListingActive(tutorProfile) : true;
-  const listingStatus = tutorProfile?.listing_payment_status || 'unpaid';
+  const activationState = getTutorActivationDisplayState(tutorProfile);
 
   if (user && !isTutor) {
     return null;
   }
 
-  const handleOpenApply = (jobId: string) => {
+  const applicationsByJobId = new Map<string, MyJobApplication>();
+  for (const app of myApplications) {
+    if (app.job_post_id && !applicationsByJobId.has(app.job_post_id)) {
+      applicationsByJobId.set(app.job_post_id, app);
+    }
+  }
+
+  const handleOpenApply = (job: TutorJob) => {
+    if (applicationsByJobId.has(job.id)) {
+      setActiveTab('applications');
+      return;
+    }
     if (missingProfileFields.length > 0) {
       setShowProfileGateModal(true);
       return;
@@ -121,45 +177,76 @@ export default function TutorJobsPage() {
       setShowPaymentGateModal(true);
       return;
     }
-    setApplyingJobId(jobId);
+    const defaultRate = tutorProfile?.hourly_rate || job.hourly_rate || '';
+    setProposedRate(defaultRate ? String(defaultRate) : '');
+    setApplyError(null);
+    setApplyingJobId(job.id);
   };
 
   const handleApplyProposal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!applyingJobId || !user) return;
 
+    if (applicationsByJobId.has(applyingJobId)) {
+      setApplyError('You have already applied to this tutoring request.');
+      return;
+    }
+
     setApplyLoading(true);
     setApplyError(null);
     setApplySuccess(null);
 
     try {
-      const payload = {
+      const parsedProposedRate = proposedRate.trim() ? Math.round(Number(proposedRate)) : tutorProfile?.hourly_rate || null;
+      const phone = ((user as any)?.phone_number || user.phone || tutorApp?.phone_number || '').trim();
+      const address = ((user as any)?.living_address || tutorApp?.living_address || '').trim();
+      const uni = ((user as any)?.university_name || tutorApp?.university_name || '').trim();
+      const cgpaRaw = (user as any)?.cgpa ?? tutorApp?.cgpa;
+      const cgpa = cgpaRaw !== undefined && cgpaRaw !== null ? String(cgpaRaw).trim() : '';
+      const tg = ((user as any)?.telegram_username || tutorApp?.telegram_username || '').replace('@', '').trim();
+      const educationStatus = (user.academic_summary || tutorApp?.education_status || '').trim();
+
+      const payload: Record<string, any> = {
         job_post_id: applyingJobId,
         applicant_id: user.id,
-        notes: proposalNotes.trim() || 'I am interested in taking on this tutoring request.',
         status: 'pending',
+        cover_letter: proposalNotes.trim() || 'I am interested in taking on this tutoring request.',
+        proposed_hourly_rate: parsedProposedRate && parsedProposedRate > 0 ? parsedProposedRate : null,
+        education_status: educationStatus || null,
+        living_address: address || null,
+        university_name: uni || null,
+        phone_number: phone || null,
+        telegram_username: tg || null,
+        cgpa: cgpa || null,
+        grade10_result_url: tutorApp?.grade10_result_url || null,
+        grade12_result_url: tutorApp?.grade12_result_url || null,
+        transcript_url: tutorApp?.transcript_url || null,
+        policy_agreed: true,
+        policy_agreed_at: new Date().toISOString(),
       };
 
-      const { error } = await supabase.from('tutor_job_applications').insert(payload);
-      if (error) {
-        // Fallback retry for legacy database instances
-        if (error.code === 'PGRST204' || error.message?.includes('column')) {
-          const { error: fallbackErr } = await supabase.from('tutor_job_applications').insert({
-            job_id: applyingJobId,
-            tutor_user_id: user.id,
-            notes: proposalNotes.trim() || 'I am interested in taking on this tutoring request.',
-            status: 'pending',
-          });
-          if (fallbackErr) throw fallbackErr;
-        } else {
-          throw error;
-        }
+      let { error } = await supabase.from('tutor_job_applications').insert(payload);
+      if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
+        // Fallback if optional newly added columns are awaiting migration
+        const { cover_letter: _c, proposed_hourly_rate: _r, ...basePayload } = payload;
+        const retry = await supabase.from('tutor_job_applications').insert(basePayload);
+        error = retry.error;
       }
 
-      setApplySuccess('Your tutoring proposal has been submitted to the student!');
+      if (error) {
+        if (error.code === '23505') {
+          setApplyError('You have already submitted an application for this request.');
+          await loadJobsAndApplications();
+          return;
+        }
+        throw error;
+      }
+
+      setApplySuccess('Your tutoring proposal has been submitted for review! You can track its status in My Applications.');
       setApplyingJobId(null);
       setProposalNotes('');
-      setTimeout(() => setApplySuccess(null), 4000);
+      await loadJobsAndApplications();
+      setTimeout(() => setApplySuccess(null), 5000);
     } catch (err: any) {
       console.warn('Apply proposal error:', err);
       setApplyError(getErrorMessage(err, 'Failed to submit proposal. Please try again.'));
@@ -180,13 +267,31 @@ export default function TutorJobsPage() {
             Tutor Job Opportunities
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Browse open 1-on-1 student tutoring requests and submit teaching proposals.
+            Browse verified student tutoring requests through Eagle Tutorials Services and track your submitted proposals.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-blue-50 text-brand-blue text-[11px] font-semibold border border-blue-200/60 self-start sm:self-auto">
-          <ClipboardList size={14} />
-          <span>{jobs.length} Open Requests</span>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/70">
+            <button
+              type="button"
+              onClick={() => setActiveTab('jobs')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'jobs' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Open Requests ({jobs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('applications')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'applications' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              My Applications ({myApplications.length})
+            </button>
+          </div>
         </div>
       </div>
 
@@ -219,12 +324,16 @@ export default function TutorJobsPage() {
             <AlertCircle size={18} className="text-brand-blue shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                {listingStatus === 'pending'
+                {activationState === 'revoked'
+                  ? 'Tutor Verification Paused / Under Review'
+                  : activationState === 'pending'
                   ? `Tutor Listing Activation Pending Verification (${TUTOR_LISTING_FEE_ETB} ETB)`
                   : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB One-Time Fee)`}
               </h3>
               <p className="text-xs text-slate-700">
-                {listingStatus === 'pending'
+                {activationState === 'revoked'
+                  ? 'Your 999 ETB registration fee is already paid. Contact @eagle_tutorials_services on Telegram to resolve verification status—you do not need to pay again.'
+                  : activationState === 'pending'
                   ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment is being verified. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`
                   : `Complete your one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee to submit tutoring proposals and appear in the Tutor Directory.`}
               </p>
@@ -234,7 +343,13 @@ export default function TutorJobsPage() {
             href="/tutor-activation"
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
           >
-            <span>{listingStatus === 'pending' ? 'View Activation Status' : `Activate Now (${TUTOR_LISTING_FEE_ETB} ETB)`}</span>
+            <span>
+              {activationState === 'revoked'
+                ? 'View Verification Notice'
+                : activationState === 'pending'
+                ? 'View Activation Status'
+                : `Activate Now (${TUTOR_LISTING_FEE_ETB} ETB)`}
+            </span>
             <ArrowRight size={14} />
           </Link>
         </div>
@@ -249,6 +364,75 @@ export default function TutorJobsPage() {
 
       {loading ? (
         <TutorJobSkeleton />
+      ) : activeTab === 'applications' ? (
+        myApplications.length === 0 ? (
+          <div className="py-16 text-center bg-white rounded-xl border border-slate-200/80 p-8 space-y-3 shadow-xs">
+            <Briefcase size={36} className="mx-auto text-slate-300" />
+            <h3 className="text-sm font-bold text-slate-800">No Applications Submitted Yet</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              Switch to Open Requests to apply for verified student tutoring jobs through Eagle Tutorials Services.
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveTab('jobs')}
+              className="mt-2 px-4 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90"
+            >
+              Browse Open Requests
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {myApplications.map((app) => {
+              const job = app.job_post;
+              const statusMeta = APP_STATUS_STYLES[app.status] || APP_STATUS_STYLES.pending;
+              const subjectLabel = job
+                ? job.subject || (Array.isArray(job.subjects) ? job.subjects.join(', ') : 'Tutoring Request')
+                : 'Tutoring Request';
+              return (
+                <div
+                  key={app.id}
+                  className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Applied {app.created_at ? formatDate(app.created_at, 'MMM d, yyyy') : 'Recently'}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900 mt-0.5">{subjectLabel}</h3>
+                      {job && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                          <MapPin size={12} /> {job.place || 'Addis Ababa'} • {job.grade || 'Grade Level'}
+                        </p>
+                      )}
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusMeta.badgeClass}`}>
+                      {statusMeta.label}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                    {job?.hourly_rate ? (
+                      <span>
+                        Client Rate: <strong className="text-slate-900">{job.hourly_rate} ETB/hr</strong>
+                      </span>
+                    ) : null}
+                    {app.proposed_hourly_rate ? (
+                      <span>
+                        Your Proposed Rate: <strong className="text-emerald-700">{app.proposed_hourly_rate} ETB/hr</strong>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {app.cover_letter && (
+                    <p className="text-xs text-slate-600 bg-blue-50/40 border border-blue-100 p-2.5 rounded-lg italic">
+                      &ldquo;{app.cover_letter}&rdquo;
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : jobs.length === 0 ? (
         <div className="py-16 text-center bg-white rounded-xl border border-slate-200/80 p-8 space-y-3 shadow-xs">
           <ClipboardList size={36} className="mx-auto text-slate-300" />
@@ -263,20 +447,29 @@ export default function TutorJobsPage() {
             const subjectLabel = job.subject || (Array.isArray(job.subjects) ? job.subjects.join(', ') : 'STEM Tutoring');
             const placeLabel = job.location || job.place || 'Addis Ababa';
             const rateLabel = job.hourly_rate || job.budget_range;
+            const existingApp = applicationsByJobId.get(job.id);
+            const appBadge = existingApp ? APP_STATUS_STYLES[existingApp.status] || APP_STATUS_STYLES.pending : null;
 
             return (
               <div
                 key={job.id}
-                className="bg-white rounded-xl border border-slate-200/80 p-4 md:p-5 shadow-xs hover:border-slate-300 hover:shadow-xs transition-all flex flex-col justify-between space-y-3.5"
+                className="bg-white rounded-xl border border-slate-200/80 p-4 md:p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3.5"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
                       {job.grade_level || job.grade || 'Grade 11/12'}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      {job.created_at ? formatDate(job.created_at, 'MMM d') : 'Recent'}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {appBadge && (
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${appBadge.badgeClass}`}>
+                          Applied · {appBadge.label}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        {job.created_at ? formatDate(job.created_at, 'MMM d') : 'Recent'}
+                      </span>
+                    </div>
                   </div>
 
                   <div>
@@ -306,7 +499,7 @@ export default function TutorJobsPage() {
                     )}
                     {rateLabel && (
                       <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                        <span>Rate: {rateLabel} ETB/hr</span>
+                        <span>Client Rate: {rateLabel} ETB/hr</span>
                       </div>
                     )}
                   </div>
@@ -314,11 +507,21 @@ export default function TutorJobsPage() {
 
                 <div className="pt-3 border-t border-slate-100">
                   <button
-                    onClick={() => handleOpenApply(job.id)}
-                    className="w-full py-2 px-3.5 rounded-lg bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5"
+                    onClick={() => handleOpenApply(job)}
+                    className={`w-full py-2 px-3.5 rounded-lg text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 ${
+                      existingApp
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                        : 'bg-brand-blue hover:bg-brand-blue/90 text-white'
+                    }`}
                   >
-                    <Send size={13} />
-                    <span>{missingProfileFields.length > 0 ? 'Complete Profile to Apply' : 'Submit Proposal'}</span>
+                    {existingApp ? <CheckCircle2 size={13} /> : <Send size={13} />}
+                    <span>
+                      {existingApp
+                        ? 'View Application Status'
+                        : missingProfileFields.length > 0
+                        ? 'Complete Profile to Apply'
+                        : 'Apply via Eagle Services'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -332,9 +535,9 @@ export default function TutorJobsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white rounded-xl p-6 max-w-md w-full shadow-xl border border-slate-200 space-y-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Submit Proposal to Student</h3>
+              <h3 className="text-base font-bold text-slate-900">Apply via Eagle Tutorials Services</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Introduce yourself, highlight your teaching experience, and proposed schedule.
+                Introduce yourself, propose your hourly rate, and highlight your teaching experience. Our coordinator connects shortlisted tutors with the family.
               </p>
             </div>
 
@@ -346,6 +549,20 @@ export default function TutorJobsPage() {
             )}
 
             <form onSubmit={handleApplyProposal} className="space-y-3.5 pt-1">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                  Proposed Hourly Rate (ETB / hr)
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  value={proposedRate}
+                  onChange={(e) => setProposedRate(e.target.value)}
+                  placeholder="e.g. 500"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none"
+                />
+              </div>
+
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Cover Note &amp; Experience
@@ -374,7 +591,7 @@ export default function TutorJobsPage() {
                   className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
                 >
                   {applyLoading ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
-                  <span>Send Proposal</span>
+                  <span>Submit Application</span>
                 </button>
               </div>
             </form>
@@ -428,7 +645,8 @@ export default function TutorJobsPage() {
           </div>
         </div>
       )}
-      {/* Payment Activation Gate Modal */}
+
+      {/* Payment / Revocation Gate Modal */}
       {showPaymentGateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white rounded-xl p-6 max-w-md w-full shadow-xl border border-blue-200 space-y-4">
@@ -438,10 +656,16 @@ export default function TutorJobsPage() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {listingStatus === 'pending' ? 'Activation Pending Verification' : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
+                  {activationState === 'revoked'
+                    ? 'Verification Paused / Under Review'
+                    : activationState === 'pending'
+                    ? 'Activation Pending Verification'
+                    : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  {listingStatus === 'pending'
+                  {activationState === 'revoked'
+                    ? 'Your 999 ETB listing fee is already paid, but your verification is currently paused by an administrator. Contact @eagle_tutorials_services on Telegram to restore access—no duplicate payment needed.'
+                    : activationState === 'pending'
                     ? `Your ${TUTOR_LISTING_FEE_ETB} ETB listing payment is currently under review. Once verified, you can apply to all open student requests.`
                     : `A one-time registration fee of ${TUTOR_LISTING_FEE_ETB} ETB is required to activate your tutor listing and apply to student tutoring requests.`}
                 </p>
@@ -460,7 +684,13 @@ export default function TutorJobsPage() {
                 href="/tutor-activation"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs transition-colors"
               >
-                <span>{listingStatus === 'pending' ? 'Check Status' : `Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate`}</span>
+                <span>
+                  {activationState === 'revoked'
+                    ? 'View Verification Notice'
+                    : activationState === 'pending'
+                    ? 'Check Status'
+                    : `Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate`}
+                </span>
                 <ArrowRight size={13} />
               </Link>
             </div>
@@ -468,5 +698,13 @@ export default function TutorJobsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TutorJobsPage() {
+  return (
+    <Suspense fallback={<TutorJobSkeleton />}>
+      <TutorJobsContent />
+    </Suspense>
   );
 }

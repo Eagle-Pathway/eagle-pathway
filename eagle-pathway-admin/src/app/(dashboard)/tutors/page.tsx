@@ -79,6 +79,7 @@ export default function TutorsPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [signedDocs, setSignedDocs] = useState<Record<string, string | null>>({});
   const [fastActivateTutor, setFastActivateTutor] = useState<TutorWithUser | null>(null);
+  const [fastActivateUserUpdates, setFastActivateUserUpdates] = useState<Record<string, any> | null>(null);
   const [fastActivateMethod, setFastActivateMethod] = useState<'telebirr' | 'cbe'>('telebirr');
   const [fastActivateRef, setFastActivateRef] = useState('');
   const [fastActivating, setFastActivating] = useState(false);
@@ -165,6 +166,38 @@ export default function TutorsPage() {
     }
   };
 
+  const extractUserUpdatesFromApp = (app: TutorApplication): Record<string, any> => {
+    const userUpdates: Record<string, any> = {};
+    if (app.living_address) userUpdates.living_address = app.living_address;
+    if (app.university_name) userUpdates.university_name = app.university_name;
+    if (app.phone_number) userUpdates.phone = app.phone_number;
+    if (app.telegram_username) userUpdates.telegram_username = app.telegram_username.replace('@', '');
+    if (app.cgpa) userUpdates.cgpa = app.cgpa;
+    return userUpdates;
+  };
+
+  const openFastActivateFromApp = (app: TutorApplication) => {
+    const existing = tutors.find((t) => t.user_id === app.tutor_id);
+    setFastActivateUserUpdates(extractUserUpdatesFromApp(app));
+    setFastActivateRef('');
+    setFastActivateTutor(
+      existing || {
+        user_id: app.tutor_id,
+        is_verified: false,
+        listing_payment_status: 'unpaid',
+        subjects: [],
+        education: app.university_name || '',
+        location: app.living_address || '',
+        hourly_rate: null,
+        users: {
+          full_name: app.tutor?.full_name || 'Applicant',
+          phone: app.phone_number || app.tutor?.phone || '',
+          email: app.tutor?.email || '',
+        },
+      }
+    );
+  };
+
   const handleFastActivateSubmit = async () => {
     if (!fastActivateTutor) return;
     setFastActivating(true);
@@ -182,6 +215,7 @@ export default function TutorsPage() {
           method: fastActivateMethod,
           transactionId: fastActivateRef.trim() || undefined,
           notes: 'Activated by admin after Telegram (@eagle_tutorials_services) / manual verification.',
+          userUpdates: fastActivateUserUpdates || undefined,
         }),
       });
       const json = await res.json();
@@ -189,7 +223,9 @@ export default function TutorsPage() {
 
       showToast('success', `${TUTOR_LISTING_FEE_ETB} ETB payment verified & tutor listing activated! 🎉`);
       setFastActivateTutor(null);
+      setFastActivateUserUpdates(null);
       setFastActivateRef('');
+      setSelectedApp(null);
       window.dispatchEvent(new Event('tutor_count_updated'));
       await Promise.all([fetchTutors(), fetchTutorApplications()]);
     } catch (err: any) {
@@ -260,16 +296,17 @@ export default function TutorsPage() {
   };
 
   async function handleApprove(app: TutorApplication) {
+    const existingTutor = tutors.find((t) => t.user_id === app.tutor_id);
+    if (existingTutor?.listing_payment_status !== 'paid') {
+      openFastActivateFromApp(app);
+      return;
+    }
+
     if (!await confirm({ title: 'Approve Tutor', message: `Approve ${app.tutor?.full_name} as a verified tutor?` })) return;
     setActionLoading(app.id);
 
     try {
-      const userUpdates: Record<string, any> = {};
-      if (app.living_address) userUpdates.living_address = app.living_address;
-      if (app.university_name) userUpdates.university_name = app.university_name;
-      if (app.phone_number) userUpdates.phone = app.phone_number;
-      if (app.telegram_username) userUpdates.telegram_username = app.telegram_username.replace('@', '');
-      if (app.cgpa) userUpdates.cgpa = app.cgpa;
+      const userUpdates = extractUserUpdatesFromApp(app);
 
       const session = (await supabase.auth.getSession()).data.session;
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -854,7 +891,38 @@ export default function TutorsPage() {
                 </div>
                 <div className="col-span-2">
                   <p className="text-xs text-gray-500 uppercase font-semibold">Status</p>
-                  <div className="mt-1">{statusBadge(selectedApp.status)}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {statusBadge(selectedApp.status)}
+                    {(() => {
+                      const applicantTutor = tutors.find((t) => t.user_id === selectedApp.tutor_id);
+                      const feePaid = applicantTutor?.listing_payment_status === 'paid';
+                      const feePending = applicantTutor?.listing_payment_status === 'pending';
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            feePaid
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : feePending
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          <Wallet className="w-3 h-3" />
+                          {feePaid
+                            ? `${TUTOR_LISTING_FEE_ETB} ETB Fee Paid`
+                            : feePending
+                            ? `${TUTOR_LISTING_FEE_ETB} ETB Pending Review`
+                            : `${TUTOR_LISTING_FEE_ETB} ETB Listing Fee Unpaid`}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  {selectedApp.status === 'pending' &&
+                    tutors.find((t) => t.user_id === selectedApp.tutor_id)?.listing_payment_status !== 'paid' && (
+                      <div className="mt-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
+                        This applicant has not been marked as paid yet. If you have verified their {TUTOR_LISTING_FEE_ETB} ETB transfer via Telegram (<strong>@eagle_tutorials_services</strong>), Telebirr, or CBE, click <strong>Confirm {TUTOR_LISTING_FEE_ETB} ETB &amp; Approve</strong> below to record payment, promote their account to Tutor, and approve this application in one step.
+                      </div>
+                    )}
                   {selectedApp.rejection_reason && (
                     <div className="mt-2 p-3 bg-red-50 rounded-lg">
                       <p className="text-xs text-red-600 font-semibold">Rejection reason:</p>
@@ -888,26 +956,35 @@ export default function TutorsPage() {
                 </div>
               </div>
 
-              {selectedApp.status === 'pending' && (
-                <div className="flex gap-3 pt-4 border-t border-gray-100">
-                  <button
-                    onClick={() => handleApprove(selectedApp)}
-                    disabled={actionLoading === selectedApp.id}
-                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 text-sm font-medium disabled:opacity-50"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    {actionLoading === selectedApp.id ? 'Processing...' : 'Approve'}
-                  </button>
-                  <button
-                    onClick={() => openRejectModal(selectedApp)}
-                    disabled={actionLoading === selectedApp.id}
-                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 text-sm font-medium disabled:opacity-50"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Reject
-                  </button>
-                </div>
-              )}
+              {selectedApp.status === 'pending' && (() => {
+                const isFeePaid = tutors.find((t) => t.user_id === selectedApp.tutor_id)?.listing_payment_status === 'paid';
+                return (
+                  <div className="flex gap-3 pt-4 border-t border-gray-100">
+                    <button
+                      onClick={() => handleApprove(selectedApp)}
+                      disabled={actionLoading === selectedApp.id}
+                      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl text-sm font-medium disabled:opacity-50 ${
+                        isFeePaid ? 'bg-green-600 hover:bg-green-700' : 'bg-brand-blue hover:bg-brand-blue/90'
+                      }`}
+                    >
+                      {isFeePaid ? <CheckCircle className="w-4 h-4" /> : <Wallet className="w-4 h-4" />}
+                      {actionLoading === selectedApp.id
+                        ? 'Processing...'
+                        : isFeePaid
+                        ? 'Approve'
+                        : `Confirm ${TUTOR_LISTING_FEE_ETB} ETB & Approve`}
+                    </button>
+                    <button
+                      onClick={() => openRejectModal(selectedApp)}
+                      disabled={actionLoading === selectedApp.id}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 text-sm font-medium disabled:opacity-50"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      Reject
+                    </button>
+                  </div>
+                );
+              })()}
               {selectedApp.status === 'approved' && (
                 <div className="pt-4 border-t border-gray-100">
                   <button
@@ -1116,13 +1193,16 @@ export default function TutorsPage() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setFastActivateTutor(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFastActivateTutor(null);
+                    setFastActivateUserUpdates(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
               <button
                 type="button"
                 onClick={handleFastActivateSubmit}

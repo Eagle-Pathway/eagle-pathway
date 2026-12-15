@@ -8,7 +8,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { isTutorListingActive, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
+import {
+  getTutorActivationDisplayState,
+  isTutorListingActive,
+  TUTOR_LISTING_FEE_ETB,
+} from '@eagle-pathway/shared';
 import { Button, ProgressBar, Card } from '@/components/common';
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { supabase } from '@/services/supabase';
@@ -203,23 +207,32 @@ export function JobApplicationScreen() {
   if (showProfileGate) return <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>{renderProfileGate()}</SafeAreaView>;
 
   if (showPaymentGate) {
+    const activationState = getTutorActivationDisplayState(tutorProfile);
+    const isRevoked = activationState === 'revoked';
+    const isPending = activationState === 'pending';
     return (
       <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
         <View style={profStyles.gateContainer}>
-          <Text style={profStyles.gateIcon}>🛡️</Text>
+          <Text style={profStyles.gateIcon}>{isRevoked ? '⏸️' : '🛡️'}</Text>
           <Text style={profStyles.gateTitle}>
-            {tutorProfile?.listing_payment_status === 'pending'
+            {isRevoked
+              ? 'Verification Paused / Under Review'
+              : isPending
               ? 'Activation Pending Verification'
               : `Activate Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
           </Text>
           <Text style={profStyles.gateText}>
-            {tutorProfile?.listing_payment_status === 'pending'
+            {isRevoked
+              ? 'Your 999 ETB listing fee is already paid, but your verification is currently paused. Contact @eagle_tutorials_services on Telegram to restore access—no second payment required.'
+              : isPending
               ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment is currently under review. Once verified, you can apply to all student tutoring requests.`
               : `A one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee is required to activate your tutor listing and submit job proposals.`}
           </Text>
           <Button
             title={
-              tutorProfile?.listing_payment_status === 'pending'
+              isRevoked
+                ? 'View Verification Notice'
+                : isPending
                 ? 'View Payment Status'
                 : `Pay ${TUTOR_LISTING_FEE_ETB} ETB & Activate`
             }

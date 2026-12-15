@@ -18,6 +18,7 @@ import {
   TUTOR_LISTING_FEE_ETB,
   EAGLE_OFFICIAL_PAYMENT_CHANNELS,
   getTutorMissingFields,
+  getTutorActivationDisplayState,
   isTutorListingActive,
   formatDate,
 } from '@eagle-pathway/shared';
@@ -123,18 +124,9 @@ export default function TutorActivationScreen() {
 
   const missingProfileFields = getTutorMissingFields(user as any, tutorApp, tutor);
   const latestPayment = payments[0] || null;
-  const effectiveStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' =
-    tutor?.listing_payment_status === 'paid' || isTutorListingActive(tutor)
-      ? 'paid'
-      : tutor?.listing_payment_status === 'refunded'
-      ? 'refunded'
-      : tutor?.listing_payment_status === 'pending' || latestPayment?.status === 'pending'
-      ? 'pending'
-      : tutor?.listing_payment_status === 'failed' ||
-        latestPayment?.status === 'failed' ||
-        latestPayment?.verification_status === 'rejected'
-      ? 'failed'
-      : 'unpaid';
+  const activationState = getTutorActivationDisplayState(tutor, latestPayment);
+  const effectiveStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' | 'revoked' =
+    activationState === 'active' ? 'paid' : activationState;
 
   const copyAccount = async (label: string, value: string) => {
     await Clipboard.setStringAsync(value);
@@ -161,6 +153,14 @@ export default function TutorActivationScreen() {
     if (missingProfileFields.length > 0) {
       toast.warning('Complete Profile First', 'Please finish your tutor profile and hourly rate before paying.');
       router.push('/profile/edit');
+      return;
+    }
+
+    if (effectiveStatus === 'revoked') {
+      toast.info(
+        'Verification Paused',
+        'Your 999 ETB fee is already paid. Contact @eagle_tutorials_services on Telegram to restore verification.'
+      );
       return;
     }
 
@@ -254,6 +254,26 @@ export default function TutorActivationScreen() {
               fullWidth
             />
           </Card>
+        ) : effectiveStatus === 'revoked' ? (
+          <Card style={s.pendingCard}>
+            <View style={s.statusRow}>
+              <Ionicons name="alert-circle" size={24} color="#D97706" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.pendingTitle}>Verification Paused / Under Review</Text>
+                <Text style={s.pendingSub}>
+                  Your {TUTOR_LISTING_FEE_ETB} ETB registration fee is already paid, so you do not need to pay again. Please message {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram to resolve your verification status.
+                </Text>
+              </View>
+            </View>
+            <Button
+              title="Refresh Status"
+              variant="outline"
+              onPress={() => loadState(true)}
+              loading={refreshing}
+              style={{ marginTop: Spacing.md }}
+              fullWidth
+            />
+          </Card>
         ) : effectiveStatus === 'pending' ? (
           <Card style={s.pendingCard}>
             <View style={s.statusRow}>
@@ -289,7 +309,7 @@ export default function TutorActivationScreen() {
         ) : null}
 
         {/* Profile Prerequisite Gate */}
-        {missingProfileFields.length > 0 && effectiveStatus !== 'paid' && (
+        {missingProfileFields.length > 0 && effectiveStatus !== 'paid' && effectiveStatus !== 'revoked' && (
           <Card style={s.pendingCard}>
             <Text style={s.pendingTitle}>Step 1: Complete Your Profile First</Text>
             <Text style={s.pendingSub}>
@@ -305,7 +325,7 @@ export default function TutorActivationScreen() {
         )}
 
         {/* Fee Disclosure & Accounts */}
-        {effectiveStatus !== 'paid' && (
+        {effectiveStatus !== 'paid' && effectiveStatus !== 'revoked' && (
           <>
             <Card>
               <Text style={s.sectionTag}>ONE-TIME REGISTRATION FEE</Text>

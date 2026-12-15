@@ -169,6 +169,8 @@ export const tutorJobsService = {
     phoneNumber: string;
     telegramUsername: string;
     cgpa: string;
+    coverLetter?: string;
+    proposedHourlyRate?: number;
     grade10Uri?: string;
     grade10Name?: string;
     grade12Uri?: string;
@@ -197,10 +199,9 @@ export const tutorJobsService = {
 
     const hasExisting = await this.hasApplied(params.jobPostId, params.applicantId);
 
-    const payload = {
+    const basePayload: Record<string, any> = {
       job_post_id: params.jobPostId,
       applicant_id: params.applicantId,
-      status: 'pending',
       education_status: params.educationStatus,
       living_address: params.livingAddress,
       university_name: params.universityName,
@@ -213,24 +214,54 @@ export const tutorJobsService = {
       policy_agreed: true,
       policy_agreed_at: new Date().toISOString(),
     };
+    if (params.coverLetter?.trim()) {
+      basePayload.cover_letter = params.coverLetter.trim();
+    }
+    if (params.proposedHourlyRate && params.proposedHourlyRate > 0) {
+      basePayload.proposed_hourly_rate = Math.round(params.proposedHourlyRate);
+    }
 
     if (hasExisting) {
-      const { data, error } = await supabase
+      // Preserve existing status ('pending' / 'contacted' / 'hired' / 'rejected') on profile refresh
+      let { data, error } = await supabase
         .from('tutor_job_applications')
-        .update(payload)
+        .update(basePayload)
         .eq('job_post_id', params.jobPostId)
         .eq('applicant_id', params.applicantId)
         .select()
         .single();
+      if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
+        const { cover_letter: _c, proposed_hourly_rate: _r, ...fallback } = basePayload;
+        const retry = await supabase
+          .from('tutor_job_applications')
+          .update(fallback)
+          .eq('job_post_id', params.jobPostId)
+          .eq('applicant_id', params.applicantId)
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) throw error;
       return data as TutorJobApplication;
     }
 
-    const { data, error } = await supabase
+    const insertPayload: Record<string, any> = { ...basePayload, status: 'pending' };
+    let { data, error } = await supabase
       .from('tutor_job_applications')
-      .insert(payload)
+      .insert(insertPayload)
       .select()
       .single();
+    if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
+      const { cover_letter: _c, proposed_hourly_rate: _r, ...fallback } = insertPayload;
+      const retry = await supabase
+        .from('tutor_job_applications')
+        .insert(fallback)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) throw error;
     return data as TutorJobApplication;
   },

@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { enforceRateLimit, rateLimitHeaders } from '../../../lib/rateLimit';
+import { getCorsHeaders } from '../../../lib/cors';
+import {
+  normalizeSopReview,
+  requireAuthenticatedUser,
+  type SopReview,
+} from '../../../lib/aiHelpers';
 
 type SopAction = 'review' | 'draft';
 
@@ -19,34 +24,11 @@ interface SopRequestBody {
   scholarship?: Record<string, unknown>;
 }
 
-interface SopReview {
-  score: number;
-  feedback: string;
-  suggestions: string[];
-  inline_comments?: SopInlineComment[];
-  institution_mismatch?: {
-    detected: boolean;
-    selected_target: string;
-    detected_in_text: string;
-    warning: string | null;
-  };
-}
-
-interface SopInlineComment {
-  paragraph_index: number;
-  quote: string;
-  severity: 'strength' | 'suggestion' | 'critical';
-  comment: string;
-  suggested_revision?: string;
-}
-
 const SYSTEM_PROMPT = `You are Eagle Pathway's scholarship writing reviewer.
 Evaluate statements of purpose for clarity, scholarship fit, evidence, specificity, and credibility.
 CRITICAL: Check if the SOP text mentions a DIFFERENT destination university, scholarship, or institution than the target program provided in scholarship context (e.g. text addresses "University of Verona" while scholarship is "Politecnico di Milano"). If mismatched, include "institution_mismatch": {"detected": true, "selected_target": string, "detected_in_text": string, "warning": string}, add a critical inline_comment, and cap score below 60.
 Return only valid JSON. For reviews use: {"score": number, "feedback": string, "suggestions": string[], "institution_mismatch": {"detected": boolean, "selected_target": string, "detected_in_text": string, "warning": string | null}, "inline_comments": [{"paragraph_index": number, "quote": string, "severity": "strength" | "suggestion" | "critical", "comment": string, "suggested_revision": string}]}.
 For drafts use: {"draft": string}. Keep advice practical and student-centered.`;
-
-import { getCorsHeaders } from '../../../lib/cors';
 
 function json(data: unknown, init?: ResponseInit, req?: Request) {
   const corsHeaders = getCorsHeaders(req);
@@ -57,24 +39,6 @@ function json(data: unknown, init?: ResponseInit, req?: Request) {
       ...(init?.headers || {}),
     },
   });
-}
-
-export async function requireAuthenticatedUser(req: Request) {
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) throw new Error('Authentication required.');
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Supabase API configuration is missing.');
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) throw new Error('Invalid or expired session.');
-  return data.user;
 }
 
 async function callModel(prompt: string) {
@@ -111,31 +75,6 @@ function parseJson<T>(content: string | undefined): T {
   const match = content.match(/\{[\s\S]*\}/);
   if (!match) throw new Error('AI provider returned invalid JSON.');
   return JSON.parse(match[0]) as T;
-}
-
-export function normalizeSopReview(review: SopReview) {
-  const severities = new Set(['strength', 'suggestion', 'critical']);
-  const inlineComments = Array.isArray(review.inline_comments)
-    ? review.inline_comments
-        .filter((comment) => comment && typeof comment === 'object')
-        .map((comment) => ({
-          paragraph_index: Math.max(0, Number(comment.paragraph_index) || 0),
-          quote: String(comment.quote || '').trim().slice(0, 240),
-          severity: severities.has(comment.severity) ? comment.severity : 'suggestion',
-          comment: String(comment.comment || '').trim().slice(0, 600),
-          suggested_revision: String(comment.suggested_revision || '').trim().slice(0, 800),
-        }))
-        .filter((comment) => comment.comment)
-        .slice(0, 8)
-    : [];
-
-  return {
-    score: Math.max(0, Math.min(100, Number(review.score) || 0)),
-    feedback: review.feedback || 'Review completed.',
-    suggestions: Array.isArray(review.suggestions) ? review.suggestions.slice(0, 6) : [],
-    inline_comments: inlineComments,
-    institution_mismatch: review.institution_mismatch,
-  };
 }
 
 export async function POST(req: Request) {

@@ -37,6 +37,13 @@ function getNotificationCategory(type: string): {
       return { label: 'Document Review', icon: 'document-text-outline', color: '#7C3AED', bg: '#F5F3FF' };
     case 'application_update':
       return { label: 'Application Status', icon: 'school-outline', color: '#2563EB', bg: '#EFF6FF' };
+    case 'tutor_job_posted':
+    case 'tutor_job_alert':
+    case 'tutor_listing_activated':
+    case 'tutor_application_update':
+      return { label: 'Tutor Marketplace', icon: 'briefcase-outline', color: '#2563EB', bg: '#EFF6FF' };
+    case 'tutor_hired':
+      return { label: 'Tutor Hiring Update', icon: 'checkmark-circle-outline', color: '#059669', bg: '#ECFDF5' };
     case 'new_resource':
       return { label: 'Academic Resource', icon: 'book-outline', color: '#0891B2', bg: '#ECFEFF' };
     case 'offer_received':
@@ -182,10 +189,12 @@ export function NotificationDetailScreen() {
   if (targetRoute?.pathname) {
     const p = targetRoute.pathname.toLowerCase();
     if (p.includes('scholarship')) actionTitle = 'View Scholarship Details';
+    else if (p.includes('my-applications') || p.includes('application-detail')) actionTitle = 'View Job Application';
     else if (p.includes('tracker') || p.includes('application')) actionTitle = 'Open In Application Tracker';
     else if (p.includes('session') || p.includes('booking')) actionTitle = 'View Tutoring Session';
     else if (p.includes('resource') || p.includes('document')) actionTitle = 'Browse Academic Resources';
     else if (p.includes('tutor-job')) actionTitle = 'View Tutoring Request';
+    else if (p.includes('tutor-activation')) actionTitle = 'View Activation Status';
     else if (p.includes('chat')) actionTitle = 'Open Chat Conversation';
   } else {
     // Smart heuristic fallback

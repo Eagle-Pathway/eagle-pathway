@@ -7,6 +7,10 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { Tutor, TutorReview } from '@eagle-pathway/shared';
 import {
+  calculateBookingBreakdown,
+  EAGLE_OFFICIAL_PAYMENT_CHANNELS,
+} from '@eagle-pathway/shared';
+import {
   ArrowLeft,
   Star,
   CheckCircle2,
@@ -63,6 +67,7 @@ export default function TutorProfilePage() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isExistingClient, setIsExistingClient] = useState(false);
 
   useEffect(() => {
     async function loadTutor() {
@@ -101,12 +106,37 @@ export default function TutorProfilePage() {
     loadTutor();
   }, [tutorId]);
 
+  useEffect(() => {
+    if (!user?.id || !tutorId) {
+      setIsExistingClient(false);
+      return;
+    }
+    let mounted = true;
+    supabase
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('student_id', user.id)
+      .eq('tutor_id', tutorId)
+      .neq('status', 'cancelled')
+      .then(({ count }) => {
+        if (mounted) setIsExistingClient((count || 0) > 0);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id, tutorId]);
+
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (!user) {
       router.push('/login');
+      return;
+    }
+
+    if (!tutor?.hourly_rate || Number(tutor.hourly_rate) <= 0) {
+      setErrorMsg('This tutor has not set an hourly rate yet. Please contact support or choose another tutor.');
       return;
     }
 
@@ -119,11 +149,9 @@ export default function TutorProfilePage() {
 
     setBookingLoading(true);
     try {
-      const scheduledDateTime = new Date(`${sessionDate}T${sessionTime}:00`).toISOString();
-      const hourlyRate = tutor?.hourly_rate || 400;
-      const subtotal = hourlyRate * durationHours;
-      const platformFee = Math.round(subtotal * 0.1);
-      const totalAmount = subtotal + platformFee;
+      const breakdown = calculateBookingBreakdown(tutor.hourly_rate, durationHours, {
+        isExistingClient,
+      });
 
       const bookingPayload: Record<string, any> = {
         student_id: user.id,
@@ -131,20 +159,25 @@ export default function TutorProfilePage() {
         subject: effectiveSubject,
         session_type: deliveryMode,
         session_date: sessionDate,
-        session_time: scheduledDateTime,
+        session_time: sessionTime,
         duration_hours: durationHours,
-        total_amount: totalAmount,
-        platform_fee: platformFee,
+        total_amount: breakdown.totalAmount,
+        platform_fee: breakdown.platformFee,
+        client_agreement_scope: breakdown.clientScope,
+        payment_method: paymentMethod,
         status: 'pending',
       };
 
+      if (transactionRef.trim()) {
+        bookingPayload.transaction_ref = transactionRef.trim();
+      }
       if (notes.trim()) {
         bookingPayload.notes = notes.trim();
       }
 
       let { error: insertError } = await supabase.from('bookings').insert(bookingPayload);
 
-      // Self-healing fallback if PostgREST cache has column differences
+      // Graceful column fallback if newer optional columns are not yet present in schema cache
       if (insertError && (insertError.code === 'PGRST204' || (insertError as any)?.details?.includes('column') || insertError.message?.includes('column'))) {
         const fallbackPayload: Record<string, any> = {
           student_id: user.id,
@@ -152,16 +185,15 @@ export default function TutorProfilePage() {
           subject: effectiveSubject,
           session_type: deliveryMode,
           session_date: sessionDate,
-          session_time: scheduledDateTime,
+          session_time: sessionTime,
           duration_hours: durationHours,
-          total_amount: totalAmount,
+          total_amount: breakdown.totalAmount,
+          platform_fee: breakdown.platformFee,
           status: 'pending',
+          notes: [notes.trim(), transactionRef.trim() ? `Ref (${paymentMethod}): ${transactionRef.trim()}` : '']
+            .filter(Boolean)
+            .join(' | ') || undefined,
         };
-
-        if (insertError.message?.includes('total_amount')) {
-          delete fallbackPayload.total_amount;
-          fallbackPayload.amount = totalAmount;
-        }
 
         const retryRes = await supabase.from('bookings').insert(fallbackPayload);
         insertError = retryRes.error;
@@ -200,10 +232,11 @@ export default function TutorProfilePage() {
     );
   }
 
-  const hourlyRate = tutor.hourly_rate || 400;
-  const subtotal = hourlyRate * durationHours;
-  const platformFee = Math.round(subtotal * 0.1);
-  const totalAmount = subtotal + platformFee;
+  const hasConfiguredRate = Boolean(tutor.hourly_rate && Number(tutor.hourly_rate) > 0);
+  const hourlyRate = hasConfiguredRate ? Number(tutor.hourly_rate) : 0;
+  const { subtotal, platformFee, totalAmount } = calculateBookingBreakdown(hourlyRate, durationHours, {
+    isExistingClient,
+  });
   const displaySubjects = getTutorSubjects(tutor);
 
   return (
@@ -241,7 +274,7 @@ export default function TutorProfilePage() {
                     <span>Verified Educator</span>
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold border border-emerald-200 shadow-xs">
-                    💰 {hourlyRate} ETB / hr
+                    {hasConfiguredRate ? `💰 ${hourlyRate} ETB / hr` : 'Rate Not Configured'}
                   </span>
                 </div>
 
@@ -255,9 +288,14 @@ export default function TutorProfilePage() {
                   <span>{tutor.total_sessions ? `${tutor.total_sessions} sessions conducted` : 'New Tutor'}</span>
                 </div>
 
-                {tutor.education && (
+                {(tutor.education || (tutor.user as any)?.university_name) && (
                   <p className="text-xs text-slate-500 font-medium">
-                    🎓 {tutor.education}
+                    🎓 {tutor.education || (tutor.user as any)?.university_name}
+                  </p>
+                )}
+                {(tutor.user as any)?.teaching_experience && (
+                  <p className="text-xs text-slate-500">
+                    Experience: {(tutor.user as any).teaching_experience}
                   </p>
                 )}
               </div>
@@ -475,9 +513,9 @@ export default function TutorProfilePage() {
                   <span>Instructor Fee ({durationHours} hr):</span>
                   <span className="font-medium">{subtotal} ETB</span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Platform Fee (10%):</span>
-                  <span className="font-medium">{platformFee} ETB</span>
+                <div className="flex justify-between text-emerald-700">
+                  <span>{isExistingClient ? 'Platform Commission (0% — Prior Agreement Preserved):' : 'Platform Commission (New Client — 0%):'}</span>
+                  <span className="font-semibold">{platformFee} ETB</span>
                 </div>
                 <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 text-xs">
                   <span>Total Amount:</span>
@@ -515,11 +553,32 @@ export default function TutorProfilePage() {
 
                 <div className="p-3 rounded-xl bg-slate-100/80 text-[11px] text-slate-700 space-y-1">
                   {paymentMethod === 'telebirr' ? (
-                    <p>Pay to Telebirr Merchant: <strong className="text-slate-900 font-bold">Eagle Pathway (0911234567)</strong></p>
+                    <p>
+                      Pay to Telebirr:{' '}
+                      <strong className="text-slate-900 font-bold">
+                        {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name} ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber})
+                      </strong>
+                    </p>
                   ) : (
-                    <p>Pay to CBE Account: <strong className="text-slate-900 font-bold">1000234567891 (Eagle Pathway)</strong></p>
+                    <p>
+                      Pay to CBE Account:{' '}
+                      <strong className="text-slate-900 font-bold">
+                        {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber} ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name})
+                      </strong>
+                    </p>
                   )}
-                  <p className="text-slate-500">Enter transaction reference number below after transfer.</p>
+                  <p className="text-slate-500">
+                    Enter your transaction reference below and send your receipt screenshot to{' '}
+                    <a
+                      href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-brand-blue underline"
+                    >
+                      {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}
+                    </a>{' '}
+                    after transfer.
+                  </p>
                 </div>
 
                 <input
@@ -533,7 +592,7 @@ export default function TutorProfilePage() {
 
               <button
                 type="submit"
-                disabled={bookingLoading}
+                disabled={bookingLoading || !hasConfiguredRate}
                 className="w-full py-2.5 px-4 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
               >
                 {bookingLoading ? (

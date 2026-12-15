@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeAssistantMessages } from '../app/api/assistant/route';
+import { sanitizeAssistantMessages } from '../lib/aiHelpers';
 
 describe('sanitizeAssistantMessages', () => {
   it('keeps only the latest bounded chat history', () => {

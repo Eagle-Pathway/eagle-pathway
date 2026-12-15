@@ -18,6 +18,8 @@ import { useBookingStore } from '@/store/bookingStore';
 import { Tutor } from '@/types';
 import { showError } from '@/utils/errorHandler';
 import { rateAppService } from '@/utils/rateApp';
+import { supabase } from '@/services/supabase';
+import { calculateBookingBreakdown } from '@eagle-pathway/shared';
 
 const MORNING_SLOTS = ['8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM'];
 const AFTERNOON_SLOTS = ['12:00 PM', '12:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM'];
@@ -29,7 +31,7 @@ const DURATIONS = [
   { hours: 2, label: '2 Hours' },
 ];
 
-const PLATFORM_FEE_RATE = 0.10;
+const PLATFORM_FEE_RATE = 0;
 
 export default function BookingScreen() {
   const { tutorId } = useLocalSearchParams<{ tutorId: string }>();
@@ -46,6 +48,7 @@ export default function BookingScreen() {
   const [loading, setLoading] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [rateModalVisible, setRateModalVisible] = useState(false);
+  const [isExistingClient, setIsExistingClient] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -57,15 +60,41 @@ export default function BookingScreen() {
     return () => { isMounted = false; };
   }, [tutorId]);
 
-  const sessionCost = tutor ? Math.round((tutor.hourly_rate || 0) * durationHours) : 0;
-  const platformFee = Math.round(sessionCost * PLATFORM_FEE_RATE);
-  const totalPerSession = sessionCost + platformFee;
+  useEffect(() => {
+    if (!user?.id || !tutorId) {
+      setIsExistingClient(false);
+      return;
+    }
+    let mounted = true;
+    supabase
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('student_id', user.id)
+      .eq('tutor_id', tutorId)
+      .neq('status', 'cancelled')
+      .then(({ count }) => {
+        if (mounted) setIsExistingClient((count || 0) > 0);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id, tutorId]);
+
+  const breakdown = calculateBookingBreakdown(tutor?.hourly_rate, durationHours, {
+    isExistingClient,
+  });
+  const sessionCost = breakdown.subtotal;
+  const platformFee = breakdown.platformFee;
+  const totalPerSession = breakdown.totalAmount;
   const finalTotal = isRecurring ? totalPerSession * 4 : totalPerSession;
 
   const handleConfirm = async () => {
     if (loading) return;
     if (!selectedTime) return toast.warning('Select Time', 'Please choose a time slot');
     if (!user || !tutor) return;
+    if (!tutor.hourly_rate || tutor.hourly_rate <= 0) {
+      return toast.warning('Rate Unavailable', 'This tutor has not configured an hourly rate yet.');
+    }
 
     setLoading(true);
     try {
@@ -84,8 +113,9 @@ export default function BookingScreen() {
           durationHours,
           sessionType,
           notes: notes.trim() || undefined,
-          totalAmount: Math.round((tutor.hourly_rate * durationHours) * (1 + PLATFORM_FEE_RATE)),
-          platformFee: Math.round(tutor.hourly_rate * durationHours * PLATFORM_FEE_RATE),
+          totalAmount: breakdown.totalAmount,
+          platformFee: breakdown.platformFee,
+          clientAgreementScope: breakdown.clientScope,
           studentName: user.full_name,
         });
         if (i === 0) firstBookingId = created.id;
@@ -364,8 +394,10 @@ export default function BookingScreen() {
               <Text style={styles.priceVal}>{sessionCost} ETB</Text>
             </View>
             <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Service & Platform Fee (10%)</Text>
-              <Text style={styles.priceVal}>{platformFee} ETB</Text>
+              <Text style={styles.priceLabel}>
+                {isExistingClient ? 'Platform Commission (0% — Prior Agreement Preserved)' : 'Platform Commission (New Client — 0%)'}
+              </Text>
+              <Text style={[styles.priceVal, { color: '#059669' }]}>{platformFee} ETB</Text>
             </View>
             <View style={[styles.priceRow, styles.totalDivider]}>
               <Text style={styles.totalLabel}>Total {isRecurring ? '(x4 Sessions)' : ''}</Text>

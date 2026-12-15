@@ -80,7 +80,7 @@ export default function TutorEarningsScreen() {
               <Text style={styles.withdrawBtnText}>Withdraw</Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.balanceHint}>From completed & paid sessions, after platform fee · ETB {totalWithdrawn.toLocaleString()} withdrawn to date</Text>
+          <Text style={styles.balanceHint}>100% tutor share on zero-commission sessions · ETB {totalWithdrawn.toLocaleString()} withdrawn to date</Text>
         </View>
       </View>
 

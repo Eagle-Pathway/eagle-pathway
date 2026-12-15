@@ -33,7 +33,8 @@ function getTutorSubjects(tData: any): string[] {
 
 function TutorsContent() {
   const searchParams = useSearchParams();
-  const queryParam = searchParams.get('q') || searchParams.get('query') || '';
+  const queryParam =
+    searchParams.get('search') || searchParams.get('q') || searchParams.get('query') || '';
 
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +61,10 @@ function TutorsContent() {
           .order('rating', { ascending: false });
 
         if (error) throw error;
-        setTutors((data as any) || []);
+        const activeOnly = ((data as any[]) || []).filter(
+          (row) => !row?.user?.is_suspended && !row?.user?.is_archived && row?.user?.role !== 'archived'
+        );
+        setTutors(activeOnly as any);
       } catch (err) {
         console.warn('Fetch tutors error:', err);
       } finally {
@@ -217,10 +221,15 @@ function TutorsContent() {
                   </div>
                 </div>
 
-                {/* Bio preview */}
-                {t.bio && (
+                {/* Bio & University preview */}
+                {(t.user?.university_name || t.education) && (
+                  <p className="text-[11px] font-medium text-brand-blue/90 truncate">
+                    🎓 {t.user?.university_name || t.education}
+                  </p>
+                )}
+                {(t.bio || (t.user as any)?.teaching_experience) && (
                   <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                    {t.bio}
+                    {t.bio || (t.user as any)?.teaching_experience}
                   </p>
                 )}
 

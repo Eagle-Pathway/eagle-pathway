@@ -9,6 +9,7 @@ import {
   EAGLE_OFFICIAL_PAYMENT_CHANNELS,
   getTutorMissingFields,
   isTutorListingActive,
+  getTutorActivationDisplayState,
 } from '@eagle-pathway/shared';
 import { getErrorMessage } from '@/utils/errorHandler';
 import { formatDate } from '@/lib/date';
@@ -162,18 +163,9 @@ export default function TutorActivationPage() {
     : [];
 
   const latestPayment = payments[0] || null;
-  const effectiveStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' =
-    tutor?.listing_payment_status === 'paid' || isTutorListingActive(tutor)
-      ? 'paid'
-      : tutor?.listing_payment_status === 'refunded'
-      ? 'refunded'
-      : tutor?.listing_payment_status === 'pending' || latestPayment?.status === 'pending'
-      ? 'pending'
-      : tutor?.listing_payment_status === 'failed' ||
-        latestPayment?.status === 'failed' ||
-        latestPayment?.verification_status === 'rejected'
-      ? 'failed'
-      : 'unpaid';
+  const activationState = getTutorActivationDisplayState(tutor, latestPayment);
+  const effectiveStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' | 'revoked' =
+    activationState === 'active' ? 'paid' : activationState;
 
   const handleCopy = async (key: string, value: string) => {
     try {
@@ -192,6 +184,11 @@ export default function TutorActivationPage() {
 
     if (missingProfileFields.length > 0) {
       setErrorMsg('Please complete your tutor profile and hourly rate before submitting your listing payment.');
+      return;
+    }
+
+    if (effectiveStatus === 'revoked') {
+      setErrorMsg('Your 999 ETB listing fee is already paid, but your verification is currently paused or under review. Please contact @eagle_tutorials_services on Telegram instead of paying again.');
       return;
     }
 
@@ -364,6 +361,33 @@ export default function TutorActivationPage() {
             </div>
           )}
 
+          {effectiveStatus === 'revoked' && (
+            <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 p-5 sm:p-6 space-y-2 shadow-xs">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-100 text-amber-800 shrink-0">
+                  <AlertCircle size={22} />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-sm font-bold text-amber-950">
+                    Verification Paused / Under Admin Review
+                  </h2>
+                  <p className="text-xs text-amber-900 leading-relaxed">
+                    Your {TUTOR_LISTING_FEE_ETB} ETB registration fee is already on file—you do not need to pay again. Your tutor verification is currently paused or revoked by an administrator. Contact{' '}
+                    <a
+                      href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold underline text-brand-blue"
+                    >
+                      {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}
+                    </a>{' '}
+                    on Telegram to restore your listing.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {effectiveStatus === 'pending' && (
             <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 p-5 sm:p-6 space-y-3 shadow-xs">
               <div className="flex items-start gap-3">
@@ -459,7 +483,7 @@ export default function TutorActivationPage() {
           )}
 
           {/* Fee Disclosure + Official Payment Instructions + Upload Form */}
-          {effectiveStatus !== 'paid' && (
+          {effectiveStatus !== 'paid' && effectiveStatus !== 'revoked' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left: Fee Summary & Official Accounts */}
               <div className="lg:col-span-5 space-y-4">

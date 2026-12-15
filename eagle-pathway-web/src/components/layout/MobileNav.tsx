@@ -77,6 +77,7 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
     { name: 'Tutor Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Listing Activation', href: '/tutor-activation', icon: ShieldCheck, badge: `${TUTOR_LISTING_FEE_ETB} ETB`, badgeColor: 'bg-brand-gold' },
     { name: 'Tutoring Jobs', href: '/tutor-jobs', icon: ClipboardList, badge: 'Live', badgeColor: 'bg-emerald-600' },
+    { name: 'My Job Applications', href: '/my-applications', icon: Briefcase },
     { name: 'My Sessions', href: '/bookings', icon: Calendar },
     { name: 'Earnings & Payouts', href: '/earnings', icon: Wallet, highlight: true },
     { name: 'Scholarships', href: '/scholarships', icon: GraduationCap },

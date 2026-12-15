@@ -41,9 +41,9 @@ if (!LIVE) {
 
 const RUN_ID = `money-test-${Date.now()}`;
 const HOURLY_RATE = 400;
-// Trigger formula: fee = round(rate * duration * 0.10); total = round(rate*duration) + fee.
-const EXPECTED_FEE = Math.round(HOURLY_RATE * 1 * 0.1); // 40
-const EXPECTED_TOTAL = Math.round(HOURLY_RATE * 1) + EXPECTED_FEE; // 440
+// Trigger formula (zero-commission new bookings): fee = 0; total = round(rate * duration).
+const EXPECTED_FEE = 0;
+const EXPECTED_TOTAL = Math.round(HOURLY_RATE * 1); // 400
 const TUTOR_SHARE = EXPECTED_TOTAL - EXPECTED_FEE; // 400
 
 describe.runIf(LIVE)('money integrity (server-authoritative)', () => {

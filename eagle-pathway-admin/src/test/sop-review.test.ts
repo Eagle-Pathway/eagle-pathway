@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseJson } from '@eagle-pathway/shared';
-import { normalizeSopReview } from '../app/api/sop-review/route';
+import { normalizeSopReview } from '../lib/aiHelpers';
 
 describe('SOP Review API', () => {
   describe('parseJson', () => {

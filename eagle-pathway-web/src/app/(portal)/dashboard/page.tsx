@@ -4,7 +4,17 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
-import { getTutorMissingFields, isTutorListingActive, TUTOR_LISTING_FEE_ETB, type Scholarship, type Tutor, type Application, type Booking } from '@eagle-pathway/shared';
+import {
+  calculateTutorLedgerSummary,
+  getTutorActivationDisplayState,
+  getTutorMissingFields,
+  isTutorListingActive,
+  TUTOR_LISTING_FEE_ETB,
+  type Scholarship,
+  type Tutor,
+  type Application,
+  type Booking,
+} from '@eagle-pathway/shared';
 import {
   GraduationCap,
   Users,
@@ -80,8 +90,7 @@ export default function DashboardPage() {
               .from('bookings')
               .select('*, student:users(*)')
               .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`)
-              .order('session_date', { ascending: true })
-              .limit(5),
+              .order('session_date', { ascending: false }),
             supabase
               .from('scholarships')
               .select('*')
@@ -90,14 +99,13 @@ export default function DashboardPage() {
           ]);
 
           setTutorJobs(jobsRes.data || []);
-          setBookings((bookingsRes.data as any) || []);
+          const allBookings = (bookingsRes.data as any[]) || [];
+          setBookings(allBookings.slice(0, 5) as any);
           setScholarships((schedRes.data as any) || []);
 
-          if (bookingsRes.data) {
-            const completed = bookingsRes.data.filter((b: any) => b.status === 'completed');
-            const total = completed.reduce((sum: number, b: any) => sum + (Number(b.total_amount || b.amount) || 0), 0);
-            const hours = completed.reduce((sum: number, b: any) => sum + (Number(b.duration_hours) || 1), 0);
-            setTutorEarnings({ total, hours });
+          if (allBookings.length > 0) {
+            const ledger = calculateTutorLedgerSummary(allBookings);
+            setTutorEarnings({ total: ledger.netEarned, hours: ledger.completedHours });
           }
         } else if (isParent) {
           // Load Parent Data
@@ -277,38 +285,49 @@ export default function DashboardPage() {
         )}
 
         {/* Step 2: Tutor Listing Activation Banner */}
-        {missingTutorFields.length === 0 && !isTutorListingActive(tutorProfileData) && (
-          <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-blue-100 text-brand-blue shrink-0 mt-0.5">
-                <ShieldCheck size={18} />
+        {missingTutorFields.length === 0 && !isTutorListingActive(tutorProfileData) && (() => {
+          const activationState = getTutorActivationDisplayState(tutorProfileData);
+          const isRevoked = activationState === 'revoked';
+          const isPending = activationState === 'pending';
+          return (
+            <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-lg bg-blue-100 text-brand-blue shrink-0 mt-0.5">
+                  <ShieldCheck size={18} />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    {isRevoked
+                      ? 'Tutor Verification Paused / Under Review'
+                      : isPending
+                      ? `Tutor Listing Activation Pending (${TUTOR_LISTING_FEE_ETB} ETB)`
+                      : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB One-Time Fee)`}
+                  </h3>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    {isRevoked
+                      ? 'Your 999 ETB listing fee is already paid. Contact @eagle_tutorials_services on Telegram to restore verification.'
+                      : isPending
+                      ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment receipt is queued for verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`
+                      : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (0932508910) or CBE (1000272681353) to activate your profile and apply to tutoring jobs.`}
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  {tutorProfileData?.listing_payment_status === 'pending'
-                    ? `Tutor Listing Activation Pending (${TUTOR_LISTING_FEE_ETB} ETB)`
-                    : `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB One-Time Fee)`}
-                </h3>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  {tutorProfileData?.listing_payment_status === 'pending'
-                    ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment receipt is queued for verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`
-                    : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (0932508910) or CBE (1000272681353) to activate your profile and apply to tutoring jobs.`}
-                </p>
-              </div>
+              <Link
+                href="/tutor-activation"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
+              >
+                <span>
+                  {isRevoked
+                    ? 'Check Verification Status'
+                    : isPending
+                    ? 'View Activation Status'
+                    : `Activate Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
+                </span>
+                <ArrowRight size={14} />
+              </Link>
             </div>
-            <Link
-              href="/tutor-activation"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs shrink-0 transition-colors"
-            >
-              <span>
-                {tutorProfileData?.listing_payment_status === 'pending'
-                  ? 'View Activation Status'
-                  : `Activate Listing (${TUTOR_LISTING_FEE_ETB} ETB)`}
-              </span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Tutor KPI Cards (Admin Overview Sparkline Standard) */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">

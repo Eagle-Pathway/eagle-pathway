@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
+import { calculateTutorLedgerSummary } from '@eagle-pathway/shared';
 import {
   Wallet,
   ArrowUpRight,
@@ -79,16 +80,8 @@ export default function TutorEarningsPage() {
         // Fetch completed bookings for this tutor
         const { data: bookingsData } = await supabase
           .from('bookings')
-          .select('duration_hours, total_amount, amount, status')
+          .select('duration_hours, total_amount, platform_fee, status')
           .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`);
-
-        if (bookingsData) {
-          const completed = bookingsData.filter((b) => b.status === 'completed');
-          const hours = completed.reduce((sum, b) => sum + (Number(b.duration_hours) || 1), 0);
-          const earned = completed.reduce((sum, b) => sum + (Number(b.total_amount || b.amount) || 0), 0);
-          setCompletedHours(hours);
-          setTotalEarned(earned);
-        }
 
         // Fetch payout history from tutor_payouts
         const { data: payoutsData, error: payoutsErr } = await supabase
@@ -97,12 +90,12 @@ export default function TutorEarningsPage() {
           .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`)
           .order('created_at', { ascending: false });
 
+        const ledger = calculateTutorLedgerSummary(bookingsData || [], payoutsData || []);
+        setCompletedHours(ledger.completedHours);
+        setTotalEarned(ledger.netEarned);
         if (!payoutsErr && payoutsData) {
           setPayouts(payoutsData as PayoutRecord[]);
-          const pending = payoutsData
-            .filter((p) => p.status === 'pending' || p.status === 'processing')
-            .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-          setPendingPayout(pending);
+          setPendingPayout(ledger.pledgedOrPaidPayouts);
         }
       } catch (err) {
         console.warn('Failed to load earnings:', err);

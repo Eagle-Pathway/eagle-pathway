@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { DollarSign, TrendingUp, Wallet, Loader2, Banknote, Eye, CheckCircle, XCircle, ExternalLink, ShieldCheck, Filter } from 'lucide-react';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
-import { TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
+import { calculateTutorLedgerSummary, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 
 interface TutorFinancials {
   id: string;
@@ -61,8 +61,7 @@ export default function FinancePage() {
         .from('bookings')
         .select('*, student:users!bookings_student_id_fkey(full_name), tutor:tutors(id, users(full_name))')
         .neq('status', 'cancelled')
-        .order('created_at', { ascending: false })
-        .limit(20);
+        .order('created_at', { ascending: false });
 
       const { data: paymentsData } = await supabase
         .from('payments')
@@ -204,9 +203,10 @@ export default function FinancePage() {
     if (tutorUserId) {
       const { error: notifError } = await supabase.from('notifications').insert({
         user_id: tutorUserId,
-        type: 'application_update',
+        type: 'tutor_application_update',
         title: 'Payout completed 💸',
         body: 'Your payout request has been processed and marked as completed.',
+        data: { url: '/earnings' },
       });
       if (notifError) console.error('Failed to send notification:', notifError);
     }
@@ -215,9 +215,32 @@ export default function FinancePage() {
     await fetchData();
   };
 
-  const totalPlatformVolume = tutors.reduce((acc, t) => acc + ((t.hourly_rate || 0) * (t.total_sessions || 0)), 0);
-  const totalPlatformProfit = transactions.reduce((acc, b) => acc + (b.platform_fee || 0), 0);
-  const totalPayoutsDue = totalPlatformVolume * 0.85;
+  // Zero-commission ledger: calculate payable balances directly from completed bookings
+  // minus recorded historical fees (if any) and already pledged/completed payouts — no 15% cut.
+  const tutorLedgersById = new Map<string, ReturnType<typeof calculateTutorLedgerSummary>>();
+  for (const t of tutors) {
+    const tutorBookings = transactions.filter(
+      (b) => b.tutor_id === t.id || b.tutor_id === t.user_id
+    );
+    const tutorPayouts = payoutRequests.filter(
+      (p) => p.tutor_id === t.id || p.tutor_id === t.user_id
+    );
+    tutorLedgersById.set(t.id, calculateTutorLedgerSummary(tutorBookings, tutorPayouts));
+  }
+
+  const completedBookings = transactions.filter((b) => b.status === 'completed');
+  const totalPlatformVolume = completedBookings.reduce(
+    (acc, b) => acc + Math.max(0, Number(b.total_amount ?? 0)),
+    0
+  );
+  const totalPlatformProfit = completedBookings.reduce(
+    (acc, b) => acc + Math.max(0, Number(b.platform_fee ?? 0)),
+    0
+  );
+  const totalPayoutsDue = Array.from(tutorLedgersById.values()).reduce(
+    (acc, l) => acc + l.availableBalance,
+    0
+  );
 
   const filteredTutors = tutors.filter(t =>
     t.users?.full_name?.toLowerCase().includes(search.toLowerCase())
@@ -262,7 +285,7 @@ export default function FinancePage() {
                           </div>
                             <div className="mt-1 flex items-baseline gap-2">
                               <span className="text-2xl font-bold text-emerald-600 tracking-tight">{totalPlatformProfit.toLocaleString()} ETB</span>
-                              <span className="text-xs text-slate-400 font-medium truncate">commission revenue</span>
+                              <span className="text-xs text-slate-400 font-medium truncate">historical recorded fees</span>
                             </div>
                           </div>
 
@@ -327,8 +350,8 @@ export default function FinancePage() {
                                                 <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 overflow-hidden">
                                                   <div className="p-4 border-b border-slate-200/80 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                                                     <div>
-                                                      <h2 className="text-sm font-bold text-slate-900 tracking-tight">Net Instructor Balances</h2>
-                                                      <p className="text-[11px] text-slate-500">Breakdown of gross tutoring completed and net payable balances (85%).</p>
+                                                      <h2 className="text-sm font-bold text-slate-900 tracking-tight">Instructor Payout Balances (0% New-Client Commission)</h2>
+                                                      <p className="text-[11px] text-slate-500">Completed session earnings net of historical recorded fees and processed payouts (no 15% deduction).</p>
                                                     </div>
                                                     <input
                                                       type="text"
@@ -343,8 +366,8 @@ export default function FinancePage() {
                                                         <tr>
                                                           <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tutor</th>
                                                           <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sessions</th>
-                                                          <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Gross Value</th>
-                                                          <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Net (85%)</th>
+                                                          <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Completed Gross</th>
+                                                          <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Available Balance</th>
                                                           <th className="px-4 py-3"></th>
                                                         </tr>
                                                       </thead>
@@ -354,8 +377,9 @@ export default function FinancePage() {
                                                           ) : filteredTutors.length === 0 ? (
                 <tr><td colSpan={5} className="px-6 py-10 text-center text-xs text-slate-500">No records found.</td></tr>
                                                           ) : filteredTutors.map((t) => {
-                                                            const gross = (t.hourly_rate || 0) * (t.total_sessions || 0);
-                                                            const net = gross * 0.85;
+                                                            const ledger = tutorLedgersById.get(t.id) || calculateTutorLedgerSummary();
+                                                            const gross = ledger.completedGross;
+                                                            const net = ledger.availableBalance;
                                                             return (
                                                                 <tr key={t.user_id} className="hover:bg-slate-50/50 transition-colors">
                                                                   <td className="px-4 py-3">
@@ -366,8 +390,20 @@ export default function FinancePage() {
                                                                     <div className="text-xs font-semibold text-slate-900">{t.total_sessions || 0}</div>
                                                                     <div className="text-[11px] text-slate-500">{t.hourly_rate || 0} ETB/hr</div>
                                                                   </td>
-                                                                  <td className="px-4 py-3 text-xs font-semibold text-slate-900">{gross.toLocaleString()} ETB</td>
-                                                                  <td className="px-4 py-3 text-xs font-bold text-amber-700">{net.toLocaleString()} ETB</td>
+                                                                  <td className="px-4 py-3 text-xs font-semibold text-slate-900">
+                                                                    {gross.toLocaleString()} ETB
+                                                                    {ledger.historicalRecordedFees > 0 ? (
+                                                                      <span className="block text-[10px] text-slate-400">
+                                                                        -{ledger.historicalRecordedFees.toLocaleString()} ETB historical fee
+                                                                      </span>
+                                                                    ) : null}
+                                                                    {ledger.pledgedOrPaidPayouts > 0 ? (
+                                                                      <span className="block text-[10px] text-slate-400">
+                                                                        -{ledger.pledgedOrPaidPayouts.toLocaleString()} ETB paid/pending
+                                                                      </span>
+                                                                    ) : null}
+                                                                  </td>
+                                                                  <td className="px-4 py-3 text-xs font-bold text-emerald-700">{net.toLocaleString()} ETB</td>
                                                                   <td className="px-4 py-3 text-right">
                                                                     <button
                                                                       onClick={() => {

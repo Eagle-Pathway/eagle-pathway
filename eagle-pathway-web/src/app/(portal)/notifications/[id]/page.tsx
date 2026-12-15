@@ -160,20 +160,46 @@ export default function NotificationDetailPage() {
       const match = rawUrl.match(/[?&](?:id|scholarshipId)=([^&]+)/);
       rawUrl = match ? `/scholarships/${match[1]}` : '/scholarships';
     } else if (rawUrl.includes('/application-detail')) {
-      rawUrl = '/tracker';
+      rawUrl = isTutor ? '/my-applications' : '/tracker';
     } else if (rawUrl.includes('/tutor-job-detail')) {
       rawUrl = isTutor ? '/tutor-jobs' : '/tutors';
     } else if (rawUrl.startsWith('/(tabs)/')) {
       rawUrl = rawUrl.replace('/(tabs)/', '/');
     }
-    if (!isTutor && rawUrl === '/tutor-jobs') {
+    if (!isTutor && (rawUrl === '/tutor-jobs' || rawUrl === '/my-applications')) {
       rawUrl = '/tutors';
     }
     actionUrl = rawUrl;
     actionLabel = 'Open Destination';
   }
 
-  if (typeStr.includes('scholarship') || titleLower.includes('scholarship') || bodyLower.includes('scholarship') || titleLower.includes('academic year') || titleLower.includes('master')) {
+  if (
+    typeStr === 'tutor_hired' ||
+    typeStr === 'tutor_job_posted' ||
+    typeStr === 'tutor_listing_activated' ||
+    typeStr === 'tutor_job_alert' ||
+    typeStr === 'tutor_application_update' ||
+    typeStr.includes('tutor_job') ||
+    (typeStr === 'application_update' && (titleLower.includes('tutor') || bodyLower.includes('tutor')))
+  ) {
+    categoryLabel = typeStr === 'tutor_hired' ? 'Tutor Hiring Update' : 'Tutor Marketplace';
+    categoryColor = 'bg-indigo-50 text-indigo-800 border-indigo-200/70';
+    CategoryIcon = Briefcase;
+    if (!actionUrl) {
+      actionUrl = isTutor
+        ? typeStr === 'tutor_hired'
+          ? '/my-applications'
+          : '/tutor-jobs'
+        : typeStr === 'tutor_hired'
+        ? '/request-tutor'
+        : '/tutors';
+      actionLabel = isTutor
+        ? typeStr === 'tutor_hired'
+          ? 'View My Applications'
+          : 'View Tutor Opportunities'
+        : 'Browse Verified Tutors';
+    }
+  } else if (typeStr.includes('scholarship') || titleLower.includes('scholarship') || bodyLower.includes('scholarship') || titleLower.includes('academic year') || titleLower.includes('master')) {
     categoryLabel = 'Scholarship Opportunity';
     categoryColor = 'bg-amber-50 text-amber-800 border-amber-200/70';
     CategoryIcon = GraduationCap;

@@ -153,7 +153,14 @@ export default function TutorProfileScreen() {
           </View>
         </View>
 
-        <Avatar initials={initials} size={80} borderRadius={24} color={Colors.gold} style={styles.heroAvatar} />
+        <Avatar
+          initials={initials}
+          imageUri={tutor.user?.avatar_url}
+          size={80}
+          borderRadius={24}
+          color={Colors.gold}
+          style={styles.heroAvatar}
+        />
         
         <View style={styles.nameRow}>
           <Text style={styles.heroName}>{tutorName}</Text>

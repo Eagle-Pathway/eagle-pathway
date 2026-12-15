@@ -78,7 +78,7 @@ interface JobApplication {
   id: string;
   job_post_id: string;
   applicant_id: string;
-  status: 'applied' | 'shortlisted' | 'rejected' | 'hired';
+  status: 'pending' | 'contacted' | 'hired' | 'rejected' | 'applied' | 'shortlisted';
   education_status?: string;
   living_address?: string;
   university_name?: string;
@@ -86,6 +86,7 @@ interface JobApplication {
   telegram_username?: string;
   cgpa?: string;
   cover_letter?: string;
+  proposed_hourly_rate?: number | null;
   created_at: string;
   applicant?: {
     full_name: string;
@@ -440,6 +441,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
           title: 'Tutor Assigned! 🎓',
           body: `We have hired ${application.applicant?.full_name || 'a verified tutor'} for your ${job.grade} request. Tutor Contact: ${tutorPhone} (Telegram: ${tutorTg}).`,
           type: 'tutor_hired',
+          data: { url: '/request-tutor', job_post_id: job.id },
           is_read: false,
         });
       }
@@ -449,6 +451,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
         title: 'You are Hired! 🎉',
         body: `Congratulations! You have been selected for the ${job.grade} tutoring job in ${job.place}. Parent Phone: ${parentPhone}.`,
         type: 'tutor_hired',
+        data: { url: '/my-applications', job_post_id: job.id, application_id: application.id },
         is_read: false,
       });
 
@@ -951,14 +954,19 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                             Hired 🎓
                           </span>
                         ) : (
-                          <button
-                            onClick={() => handleHireTutor(selectedJob, app)}
-                            disabled={actionLoading}
-                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center"
-                          >
-                            <UserCheck className="w-3.5 h-3.5 mr-1.5" />
-                            Hire This Tutor
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-200 capitalize">
+                              {app.status}
+                            </span>
+                            <button
+                              onClick={() => handleHireTutor(selectedJob, app)}
+                              disabled={actionLoading}
+                              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center"
+                            >
+                              <UserCheck className="w-3.5 h-3.5 mr-1.5" />
+                              Hire This Tutor
+                            </button>
+                          </div>
                         )}
                       </div>
 
@@ -977,8 +985,10 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                           <span className="font-bold text-gray-800">{app.university_name || 'Grad'} ({app.cgpa || '3.5+'})</span>
                         </div>
                         <div>
-                          <span className="text-gray-400 block font-semibold">Location</span>
-                          <span className="font-bold text-gray-800">{app.living_address || 'Addis Ababa'}</span>
+                          <span className="text-gray-400 block font-semibold">{app.proposed_hourly_rate ? 'Proposed Rate' : 'Location'}</span>
+                          <span className="font-bold text-gray-800">
+                            {app.proposed_hourly_rate ? `${app.proposed_hourly_rate} ETB/hr` : app.living_address || 'Addis Ababa'}
+                          </span>
                         </div>
                       </div>
 

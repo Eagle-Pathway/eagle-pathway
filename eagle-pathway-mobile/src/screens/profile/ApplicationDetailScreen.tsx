@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator,
+  ActivityIndicator, Linking,
 } from 'react-native';
 import { toast } from '@/utils/toast';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -153,16 +153,24 @@ function Row({ iconName, label, value }: { iconName: keyof typeof Ionicons.glyph
 }
 
 function DocRow({ label, path }: { label: string; path: string }) {
-  const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleView = async () => {
     setLoading(true);
     try {
       const signedUrl = await tutorJobsService.getDocumentSignedUrl(path);
-      setUrl(signedUrl);
+      if (!signedUrl) {
+        toast.error('Unavailable', 'Could not generate a secure link for this document.');
+        return;
+      }
+      const supported = await Linking.canOpenURL(signedUrl);
+      if (!supported) {
+        toast.error('Cannot Open Document', 'No compatible viewer is installed to open this file.');
+        return;
+      }
+      await Linking.openURL(signedUrl);
     } catch (e) {
-      toast.error('Load Failed', 'Failed to load document');
+      toast.error('Load Failed', 'Failed to open document');
     } finally {
       setLoading(false);
     }

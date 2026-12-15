@@ -333,9 +333,16 @@ export function EditProfileScreen() {
           bio: formData.academic_summary || null,
         };
         if (tutorRecordId) {
-          await supabase.from('tutors').update(tutorPayload).eq('id', tutorRecordId);
+          const { error: tutorError } = await supabase
+            .from('tutors')
+            .update(tutorPayload)
+            .eq('id', tutorRecordId);
+          if (tutorError) throw tutorError;
         } else {
-          await supabase.from('tutors').upsert(tutorPayload, { onConflict: 'user_id' });
+          const { error: tutorError } = await supabase
+            .from('tutors')
+            .upsert(tutorPayload, { onConflict: 'user_id' });
+          if (tutorError) throw tutorError;
         }
       }
 

@@ -67,9 +67,24 @@ export function resolveNotificationRoute(
     return { pathname: '/(tabs)/scholarships' };
   }
 
-  // 4. Tutor Jobs & Applications
-  const jobId = payload.job_id || payload.jobId || payload.application_id;
-  if (notifType.includes('tutor_job') || notifType.includes('job_application') || notifType.includes('tutor_job_feed')) {
+  // 4. Tutor Jobs, Listing Activation & Applications (must run BEFORE generic application_update -> /tracker)
+  if (notifType === 'tutor_listing_activated' || notifType.includes('listing_activated')) {
+    return { pathname: '/tutor-jobs' };
+  }
+  if (notifType === 'tutor_hired') {
+    if (payload.application_id) {
+      return { pathname: '/application-detail', params: { applicationId: String(payload.application_id) } };
+    }
+    return { pathname: payload.job_post_id ? '/my-applications' : '/(tabs)/bookings' };
+  }
+  const jobId = payload.job_id || payload.jobId || payload.job_post_id;
+  if (
+    notifType === 'tutor_job_posted' ||
+    notifType.includes('tutor_job') ||
+    notifType.includes('job_application') ||
+    notifType.includes('tutor_job_feed') ||
+    notifType === 'tutor_application_update'
+  ) {
     if (jobId) {
       return {
         pathname: '/tutor-job-detail',

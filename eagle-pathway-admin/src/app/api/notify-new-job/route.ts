@@ -28,29 +28,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Job post not found' }, { status: 404 });
     }
 
-    // 2. Get all approved tutor IDs from tutors table and users table
-    const [tutorsRes, appsRes, usersRes] = await Promise.all([
-      supabase.from('tutors').select('user_id').eq('is_verified', true),
-      supabase.from('tutor_applications').select('tutor_id').eq('status', 'approved'),
-      supabase.from('users').select('id').eq('is_verified', true).eq('role', 'tutor'),
-    ]);
+    // 2. Get all currently active (verified AND 999 ETB-paid AND non-suspended) tutor user IDs
+    const { data: paidTutors, error: tutorsErr } = await supabase
+      .from('tutors')
+      .select('user_id, user:users!inner(is_suspended, is_archived)')
+      .eq('is_verified', true)
+      .eq('listing_payment_status', 'paid');
+
+    if (tutorsErr) {
+      console.error('Failed to query verified paid tutors:', tutorsErr);
+    }
 
     const approvedUserIds = Array.from(
-      new Set([
-        ...(tutorsRes.data || []).map(t => t.user_id),
-        ...(appsRes.data || []).map(a => a.tutor_id),
-        ...(usersRes.data || []).map(u => u.id),
-      ].filter(Boolean))
+      new Set(
+        (paidTutors || [])
+          .filter((t: any) => !t.user?.is_suspended && !t.user?.is_archived)
+          .map((t: any) => t.user_id)
+          .filter(Boolean)
+      )
     );
 
-    // 3. Insert in-app notifications for ALL approved tutors
+    // 3. Insert in-app notifications ONLY for verified + paid tutors with explicit deep link
     if (approvedUserIds.length > 0) {
       const subjectText = job.subjects && job.subjects.length > 0 ? job.subjects.join(', ') : 'Tutoring';
       const inAppNotifs = approvedUserIds.map(userId => ({
         user_id: userId,
-        type: 'application_update',
+        type: 'tutor_job_posted',
         title: 'New Tutor Job Posted! 💼',
         body: `New job posted in ${job.place} for ${job.grade} (${subjectText}). Tap to view & apply!`,
+        data: { url: '/tutor-jobs', job_post_id: job.id },
         is_read: false,
         created_at: new Date().toISOString(),
       }));
@@ -59,11 +65,11 @@ export async function POST(req: NextRequest) {
       if (notifError) console.error('Failed to insert in-app notifications:', notifError);
     }
 
-    // 4. Get push tokens for mobile push notifications
+    // 4. Get push tokens strictly for verified, paid, active tutors
     const { data: tokens } = await supabase.rpc('get_approved_tutor_push_tokens');
     const pushTokens = (tokens as { token: string; user_id: string }[] | null) || [];
 
-    // 4. Send Expo push notifications
+    // 5. Send Expo push notifications in batches of 100
     const expoMessages = pushTokens
       .filter(t => t.token.startsWith('ExponentPushToken') || t.token.startsWith('ExpoPushToken'))
       .map(t => ({
@@ -71,15 +77,17 @@ export async function POST(req: NextRequest) {
         sound: 'default',
         title: 'New Tutor Job Available',
         body: `A new job for ${job.grade} — ${job.subjects?.[0] || 'tutoring'} just posted. Tap to view.`,
-        data: { url: '/tutor-jobs', job_post_id: job.id },
+        data: { type: 'tutor_job_posted', url: '/tutor-jobs', job_post_id: job.id },
       }));
 
-    if (expoMessages.length > 0) {
+    const EXPO_CHUNK_SIZE = 100;
+    for (let i = 0; i < expoMessages.length; i += EXPO_CHUNK_SIZE) {
+      const chunk = expoMessages.slice(i, i + EXPO_CHUNK_SIZE);
       try {
         const pushResponse = await fetch(EXPO_PUSH_API, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(expoMessages),
+          body: JSON.stringify(chunk),
         });
         const pushResult = await pushResponse.json();
         if (!pushResponse.ok) {

@@ -329,3 +329,152 @@ export const isTutorListingActive = (
   if (!tutor) return false;
   return tutor.listing_payment_status === 'paid' && Boolean(tutor.is_verified);
 };
+
+export type TutorActivationDisplayState =
+  | 'active'
+  | 'revoked'
+  | 'refunded'
+  | 'pending'
+  | 'failed'
+  | 'unpaid';
+
+/**
+ * Resolves the authoritative UI state for a tutor's 999 ETB listing.
+ * Prevents a paid tutor whose verification was revoked (`listing_payment_status === 'paid'`
+ * and `is_verified === false`) from being misclassified as either "Active" or "Unpaid".
+ */
+export const getTutorActivationDisplayState = (
+  tutor?: { is_verified?: boolean | null; listing_payment_status?: string | null } | null,
+  latestPayment?: { status?: string | null; verification_status?: string | null } | null,
+): TutorActivationDisplayState => {
+  if (isTutorListingActive(tutor)) return 'active';
+  if (tutor?.listing_payment_status === 'paid' && !tutor?.is_verified) {
+    return 'revoked';
+  }
+  if (
+    tutor?.listing_payment_status === 'refunded' ||
+    latestPayment?.status === 'refunded' ||
+    latestPayment?.verification_status === 'refunded'
+  ) {
+    return 'refunded';
+  }
+  if (tutor?.listing_payment_status === 'pending' || latestPayment?.status === 'pending') {
+    return 'pending';
+  }
+  if (
+    tutor?.listing_payment_status === 'failed' ||
+    latestPayment?.status === 'failed' ||
+    latestPayment?.status === 'rejected' ||
+    latestPayment?.verification_status === 'rejected'
+  ) {
+    return 'failed';
+  }
+  return 'unpaid';
+};
+
+// ─── ZERO-COMMISSION BOOKING & LEDGER HELPERS ────────────────────────────────
+export const NEW_CLIENT_COMMISSION_RATE = 0;
+
+export type ClientAgreementScope = 'new_client' | 'existing_client';
+
+export interface BookingBreakdown {
+  subtotal: number;
+  platformFee: number;
+  totalAmount: number;
+  commissionRate: number;
+  clientScope: ClientAgreementScope;
+}
+
+/**
+ * Computes transparent zero-commission booking pricing.
+ * For new clients, platformFee is strictly 0. For existing student-tutor pairs,
+ * prior recorded bookings stay untouched and no new fee policy is invented.
+ */
+export const calculateBookingBreakdown = (
+  hourlyRate: number | null | undefined,
+  durationHours: number,
+  options?: { isExistingClient?: boolean },
+): BookingBreakdown => {
+  const safeRate = Math.max(0, Number(hourlyRate) || 0);
+  const safeDuration = Math.max(0.5, Number(durationHours) || 1);
+  const subtotal = Math.round(safeRate * safeDuration);
+  const clientScope: ClientAgreementScope = options?.isExistingClient
+    ? 'existing_client'
+    : 'new_client';
+
+  return {
+    subtotal,
+    platformFee: 0,
+    totalAmount: subtotal,
+    commissionRate: NEW_CLIENT_COMMISSION_RATE,
+    clientScope,
+  };
+};
+
+export interface TutorLedgerSummary {
+  completedHours: number;
+  completedGross: number;
+  historicalRecordedFees: number;
+  netEarned: number;
+  pledgedOrPaidPayouts: number;
+  completedPayouts: number;
+  availableBalance: number;
+}
+
+/**
+ * Computes tutor earnings and withdrawable payout balance from actual booking rows
+ * and payout rows without applying any hardcoded 15% commission cut.
+ * Preserves recorded `platform_fee` on historical bookings while granting 100% on
+ * zero-commission bookings (`platform_fee = 0`).
+ */
+export const calculateTutorLedgerSummary = (
+  bookings: Array<{
+    status?: string | null;
+    duration_hours?: number | null;
+    total_amount?: number | null;
+    amount?: number | null;
+    platform_fee?: number | null;
+  }> = [],
+  payouts: Array<{
+    status?: string | null;
+    amount?: number | null;
+  }> = [],
+): TutorLedgerSummary => {
+  let completedHours = 0;
+  let completedGross = 0;
+  let historicalRecordedFees = 0;
+
+  for (const b of bookings) {
+    if (b.status !== 'completed') continue;
+    const gross = Math.max(0, Number(b.total_amount ?? b.amount ?? 0));
+    const fee = Math.max(0, Number(b.platform_fee ?? 0));
+    completedHours += Number(b.duration_hours) || 1;
+    completedGross += gross;
+    historicalRecordedFees += fee;
+  }
+
+  const netEarned = Math.max(0, completedGross - historicalRecordedFees);
+
+  let pledgedOrPaidPayouts = 0;
+  let completedPayouts = 0;
+  for (const p of payouts) {
+    const st = (p.status || '').toLowerCase();
+    const amt = Math.max(0, Number(p.amount) || 0);
+    if (st === 'pending' || st === 'processing' || st === 'completed' || st === 'paid' || st === 'approved') {
+      pledgedOrPaidPayouts += amt;
+    }
+    if (st === 'completed' || st === 'paid') {
+      completedPayouts += amt;
+    }
+  }
+
+  return {
+    completedHours,
+    completedGross,
+    historicalRecordedFees,
+    netEarned,
+    pledgedOrPaidPayouts,
+    completedPayouts,
+    availableBalance: Math.max(0, netEarned - pledgedOrPaidPayouts),
+  };
+};

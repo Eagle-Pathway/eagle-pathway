@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. SUSPEND USER (100-year ban duration)
+    // 2. SUSPEND USER (100-year ban duration + sync public.users.is_suspended for RLS)
     if (action === 'suspend') {
       const { data, error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
         ban_duration: '876000h',
@@ -160,10 +160,11 @@ export async function POST(req: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message || 'Failed to suspend user' }, { status: 500 });
       }
+      await supabaseAdmin.from('users').update({ is_suspended: true }).eq('id', userId);
       return NextResponse.json({ success: true, message: 'User account has been suspended.', user: data.user });
     }
 
-    // 3. UNSUSPEND USER (Remove ban duration)
+    // 3. UNSUSPEND USER (Remove ban duration + clear public.users.is_suspended)
     if (action === 'unsuspend') {
       const { data, error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
         ban_duration: 'none',
@@ -171,6 +172,7 @@ export async function POST(req: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message || 'Failed to reactivate user' }, { status: 500 });
       }
+      await supabaseAdmin.from('users').update({ is_suspended: false }).eq('id', userId);
       return NextResponse.json({ success: true, message: 'User account has been reactivated.', user: data.user });
     }
 

@@ -156,4 +156,86 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
     expect(updEq).toHaveBeenCalledWith('id', 'job-1');
     expect(notifInsert).toHaveBeenCalledTimes(1);
   });
+
+  it('promotes student-role tutor applicant to tutor role when activated via /api/admin/tutor-listing-payments', async () => {
+    const usersUpdateEq = vi.fn().mockResolvedValue({ error: null });
+    const usersUpdate = vi.fn().mockReturnValue({ eq: usersUpdateEq });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({
+                data: {
+                  id: 'student-applicant-1',
+                  email: 'applicant@example.com',
+                  full_name: 'Ataklti Welay',
+                  role: 'student',
+                  active_role: 'student',
+                  living_address: null,
+                  university_name: null,
+                  phone: null,
+                  telegram_username: null,
+                  cgpa: null,
+                },
+                error: null,
+              }),
+            }),
+          }),
+          update: usersUpdate,
+        };
+      }
+      if (table === 'tutor_applications') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockReturnValue({
+                  maybeSingle: vi.fn().mockResolvedValue({
+                    data: {
+                      university_name: 'University of Gondar',
+                      cgpa: '3.45',
+                      living_address: 'Megenagna, Addis Ababa',
+                      phone_number: '914831521',
+                      telegram_username: '@Atakltiwe',
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    mockRpc.mockResolvedValue({
+      data: { outcome: 'activated', paymentId: 'pay-999', paymentType: 'tutor_listing', userId: 'student-applicant-1' },
+      error: null,
+    });
+
+    const res = await tutorListingPaymentsPost(
+      makeJsonReq({
+        tutorUserId: 'student-applicant-1',
+        action: 'activate',
+        method: 'telebirr',
+        userUpdates: { university_name: 'University of Gondar' },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(usersUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        role: 'tutor',
+        active_role: 'tutor',
+        roles: ['tutor'],
+        is_verified: true,
+        university_name: 'University of Gondar',
+        telegram_username: 'Atakltiwe',
+      })
+    );
+    expect(usersUpdateEq).toHaveBeenCalledWith('id', 'student-applicant-1');
+  });
 });

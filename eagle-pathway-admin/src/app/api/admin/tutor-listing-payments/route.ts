@@ -16,12 +16,14 @@ export async function POST(req: NextRequest) {
       method = 'telebirr',
       transactionId,
       notes,
+      userUpdates,
     } = body as {
       tutorUserId?: string;
       action?: 'activate' | 'refund';
       method?: 'telebirr' | 'cbe';
       transactionId?: string;
       notes?: string;
+      userUpdates?: Record<string, any>;
     };
 
     if (!tutorUserId) {
@@ -64,22 +66,61 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Best-effort approval email via Resend (only emitted once on transition to active)
+    // Sync role promotion ('student' -> 'tutor') & approved profile fields, plus send Resend email once
     if (outcome === 'activated') {
       try {
-        const { data: userProfile } = await adminSupabase
-          .from('users')
-          .select('email, full_name')
-          .eq('id', tutorUserId)
-          .single();
-        if (userProfile?.email) {
-          await sendTutorApprovalEmail({
-            to: userProfile.email,
-            fullName: userProfile.full_name || 'Tutor',
-          });
+        const [{ data: userProfile }, { data: latestApp }] = await Promise.all([
+          adminSupabase
+            .from('users')
+            .select('email, full_name, role, active_role, living_address, university_name, phone, telegram_username, cgpa')
+            .eq('id', tutorUserId)
+            .single(),
+          adminSupabase
+            .from('tutor_applications')
+            .select('living_address, university_name, phone_number, telegram_username, cgpa')
+            .eq('tutor_id', tutorUserId)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ]);
+
+        if (userProfile) {
+          const patch: Record<string, any> = {
+            ...(userUpdates || {}),
+            is_verified: true,
+          };
+          if (userProfile.role !== 'admin' && userProfile.role !== 'tutor') {
+            patch.role = 'tutor';
+            patch.active_role = 'tutor';
+            patch.roles = ['tutor'];
+          }
+          if (!patch.living_address && !userProfile.living_address && latestApp?.living_address) {
+            patch.living_address = latestApp.living_address;
+          }
+          if (!patch.university_name && !userProfile.university_name && latestApp?.university_name) {
+            patch.university_name = latestApp.university_name;
+          }
+          if (!patch.phone && !userProfile.phone && latestApp?.phone_number) {
+            patch.phone = latestApp.phone_number;
+          }
+          if (!patch.telegram_username && !userProfile.telegram_username && latestApp?.telegram_username) {
+            patch.telegram_username = String(latestApp.telegram_username).replace('@', '');
+          }
+          if (!patch.cgpa && !userProfile.cgpa && latestApp?.cgpa) {
+            patch.cgpa = latestApp.cgpa;
+          }
+
+          await adminSupabase.from('users').update(patch).eq('id', tutorUserId);
+
+          if (userProfile.email) {
+            await sendTutorApprovalEmail({
+              to: userProfile.email,
+              fullName: userProfile.full_name || 'Tutor',
+            });
+          }
         }
-      } catch (emailErr) {
-        console.error('[TutorListingFastActivate] Email dispatch error:', emailErr);
+      } catch (postActErr) {
+        console.error('[TutorListingFastActivate] Post-activation sync/email error:', postActErr);
       }
     }
 

@@ -244,7 +244,12 @@ export default function RequestTutorPage() {
         requester_name: requesterName.trim() || user?.full_name || 'Parent/Student',
         requester_phone: phone.trim(),
         grade: grade.trim(),
-        mode: deliveryMode.toLowerCase() === 'online' ? 'online' : 'in-person',
+        mode:
+          deliveryMode.toLowerCase() === 'online'
+            ? 'online'
+            : deliveryMode.toLowerCase() === 'hybrid'
+            ? 'hybrid'
+            : 'in-person',
         place: deliveryMode === 'Online' ? 'Online' : area.trim() || 'Addis Ababa',
         subjects: selectedSubjects,
         session_hours: Number(hoursPerSession) || 2,

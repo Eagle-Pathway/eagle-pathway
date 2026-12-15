@@ -215,6 +215,7 @@ export const tutorsService = {
     notes?: string;
     totalAmount: number;
     platformFee: number;
+    clientAgreementScope?: 'new_client' | 'existing_client';
     studentName?: string;
   }): Promise<Booking> {
     let { data, error } = await supabase
@@ -230,6 +231,7 @@ export const tutorsService = {
         notes: booking.notes,
         total_amount: booking.totalAmount,
         platform_fee: booking.platformFee,
+        ...(booking.clientAgreementScope ? { client_agreement_scope: booking.clientAgreementScope } : {}),
         status: 'pending',
       })
       .select('*, tutor:tutors(*, user:users(*))')
@@ -247,7 +249,7 @@ export const tutorsService = {
           duration_hours: booking.durationHours,
           session_type: booking.sessionType,
           notes: booking.notes,
-          amount: booking.totalAmount,
+          total_amount: booking.totalAmount,
           platform_fee: booking.platformFee,
           status: 'pending',
         })
@@ -379,15 +381,21 @@ export const tutorsService = {
     tutorId: string;
     studentId: string;
     sessionTime: string;
+    sessionDate?: string;
     subject?: string;
     hourlyRate?: number;
+    durationHours?: number;
   }): Promise<{ success: boolean; bookingId?: string; message: string }> {
+    const duration = params.durationHours || 1;
+    const rate = params.hourlyRate || 400;
     const { data, error } = await supabase.rpc('reserve_tutor_slot', {
       p_tutor_id: params.tutorId,
       p_student_id: params.studentId,
       p_session_time: params.sessionTime,
       p_subject: params.subject || 'General Tutoring',
-      p_hourly_rate: params.hourlyRate || 400,
+      p_hourly_rate: rate,
+      p_duration_hours: duration,
+      p_session_date: params.sessionDate || new Date().toISOString().slice(0, 10),
     });
 
     if (error) {
@@ -397,9 +405,12 @@ export const tutorsService = {
         .insert({
           tutor_id: params.tutorId,
           student_id: params.studentId,
+          session_date: params.sessionDate || new Date().toISOString().slice(0, 10),
           session_time: params.sessionTime,
+          duration_hours: duration,
           subject: params.subject || 'General Tutoring',
-          amount: params.hourlyRate || 400,
+          total_amount: Math.round(rate * duration),
+          platform_fee: 0,
           status: 'confirmed',
         })
         .select('id')

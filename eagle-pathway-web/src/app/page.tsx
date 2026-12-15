@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
+import { supabase } from '@/lib/supabase';
 import {
   GraduationCap,
   Users,
@@ -56,6 +57,36 @@ export default function LandingPage() {
 
   // Tutor Matcher Filter State
   const [tutorFilter, setTutorFilter] = useState<string>('all');
+  const [liveTutors, setLiveTutors] = useState<any[]>([]);
+  const [tutorsLoaded, setTutorsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadLiveTutors() {
+      try {
+        const { data } = await supabase
+          .from('tutors')
+          .select('id, bio, subjects, hourly_rate, rating, total_reviews, is_online, is_in_person, location, education, is_verified, listing_payment_status, user:users(full_name, avatar_url, university_name, city, is_suspended, is_archived)')
+          .eq('is_verified', true)
+          .eq('listing_payment_status', 'paid')
+          .order('rating', { ascending: false })
+          .limit(12);
+        if (!active) return;
+        const rows = ((data as any[]) || []).filter(
+          (row) => !row?.user?.is_suspended && !row?.user?.is_archived
+        );
+        setLiveTutors(rows);
+      } catch {
+        // Ignore network fetch error on initial SSR/offline render
+      } finally {
+        if (active) setTutorsLoaded(true);
+      }
+    }
+    loadLiveTutors();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Interactive AI Demo State
   const [aiPresetIndex, setAiPresetIndex] = useState(0);
@@ -163,68 +194,36 @@ export default function LandingPage() {
     },
   ];
 
-  const tutors = [
-    {
-      name: 'Ermias Haile',
-      subject: 'Calculus, Linear Algebra & SAT Math',
-      category: 'math',
-      education: 'BSc Computer Engineering (AAU, 3.9 GPA)',
-      rating: '5.0',
-      reviews: 38,
-      rate: '500 ETB / hr',
-      mode: 'Bole, CMC & Online',
-    },
-    {
-      name: 'Dr. Bethlehem Abebe',
-      subject: 'Organic Chemistry & Biology',
-      category: 'physics_chem',
-      education: 'MD / AAU School of Medicine',
-      rating: '4.9',
-      reviews: 42,
-      rate: '600 ETB / hr',
-      mode: 'Online (Google Meet)',
-    },
-    {
-      name: 'Dawit Mengistu',
-      subject: 'IELTS Academic, TOEFL & College Essays',
-      category: 'ielts_english',
-      education: 'English Literature & SAT Coach (8.5 IELTS)',
-      rating: '5.0',
-      reviews: 29,
-      rate: '550 ETB / hr',
-      mode: 'Sarbet & Online',
-    },
-    {
-      name: 'Yonas Tadesse',
-      subject: 'Grade 9-12 Physics & National Exam Prep',
-      category: 'high_school',
-      education: 'BSc Physics (Top 1% National Exam)',
-      rating: '4.9',
-      reviews: 31,
-      rate: '450 ETB / hr',
-      mode: 'In-person Addis & Online',
-    },
-    {
-      name: 'Selamawit Bekele',
-      subject: 'SAT Verbal & Ivy League Essay Strategy',
-      category: 'sat',
-      education: 'Ivy League Admissions Mentor & Researcher',
-      rating: '5.0',
-      reviews: 47,
-      rate: '700 ETB / hr',
-      mode: 'Online (1-on-1 Meet)',
-    },
-    {
-      name: 'Henok Assefa',
-      subject: 'AP Chemistry & General Science',
-      category: 'physics_chem',
-      education: 'BSc Chemical Engineering (AAU Tech)',
-      rating: '4.8',
-      reviews: 24,
-      rate: '500 ETB / hr',
-      mode: 'Megenagna & Online',
-    },
-  ];
+  // Filtered Live Tutors
+  const tutors = useMemo(() => {
+    return liveTutors.map((t) => {
+      const subjectsList: string[] = Array.isArray(t.subjects) ? t.subjects : [];
+      const joined = subjectsList.join(' ').toLowerCase();
+      let category = 'all';
+      if (joined.includes('sat') || joined.includes('college')) category = 'sat';
+      else if (joined.includes('math') || joined.includes('calc')) category = 'math';
+      else if (joined.includes('phys') || joined.includes('chem')) category = 'physics_chem';
+      else if (joined.includes('ielts') || joined.includes('english')) category = 'ielts_english';
+      else if (joined.includes('grade') || joined.includes('history') || joined.includes('high')) category = 'high_school';
+
+      const modes: string[] = [];
+      if (t.is_in_person) modes.push(t.user?.city || t.location || 'Addis Ababa');
+      if (t.is_online) modes.push('Online');
+
+      return {
+        id: t.id,
+        name: t.user?.full_name || 'Verified Educator',
+        avatarUrl: t.user?.avatar_url || null,
+        subject: subjectsList.length > 0 ? subjectsList.join(', ') : 'General STEM & Academic Tutoring',
+        category,
+        education: t.user?.university_name || t.education || 'Verified Educator',
+        rating: (Number(t.rating) || 5.0).toFixed(1),
+        reviews: Number(t.total_reviews) || 0,
+        rate: t.hourly_rate ? `${t.hourly_rate} ETB / hr` : 'Rate in profile',
+        mode: modes.length > 0 ? modes.join(' & ') : 'Online / Flexible',
+      };
+    });
+  }, [liveTutors]);
 
   const stories = [
     {
@@ -1263,50 +1262,85 @@ export default function LandingPage() {
           </div>
 
           {/* Tutors Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {filteredTutors.map((t, i) => (
-              <div
-                key={i}
-                className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-bold text-sm flex items-center justify-center">
-                        {t.name[0]}
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-xs sm:text-sm text-slate-900">{t.name}</h3>
-                        <div className="flex items-center gap-1 text-[11px] text-amber-500 font-bold">
-                          <Star size={11} fill="currentColor" />
-                          <span>{t.rating}</span>
-                          <span className="text-slate-400 font-normal">({t.reviews} reviews)</span>
+          {tutorsLoaded && filteredTutors.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200/80 p-8 text-center space-y-3 shadow-xs">
+              <p className="text-sm font-bold text-slate-900">
+                Browse Verified Tutors or Post a Request
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Sign in to explore all verified tutors or submit a parent tutoring request so matched educators can apply.
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <Link
+                  href="/request-tutor"
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                >
+                  Request a Tutor
+                </Link>
+                <Link
+                  href="/tutors"
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+                >
+                  Sign In to Directory
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {filteredTutors.map((t, i) => (
+                <div
+                  key={t.id || i}
+                  className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2.5">
+                        {t.avatarUrl ? (
+                          <img
+                            src={t.avatarUrl}
+                            alt={t.name}
+                            className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-bold text-sm flex items-center justify-center">
+                            {t.name[0]}
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="font-bold text-xs sm:text-sm text-slate-900">{t.name}</h3>
+                          <div className="flex items-center gap-1 text-[11px] text-amber-500 font-bold">
+                            <Star size={11} fill="currentColor" />
+                            <span>{t.rating}</span>
+                            <span className="text-slate-400 font-normal">
+                              {t.reviews > 0 ? `(${t.reviews} reviews)` : '(Verified)'}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="space-y-1 mb-3 text-xs">
-                    <div className="font-semibold text-slate-900">{t.subject}</div>
-                    <div className="text-slate-500 text-[11px]">{t.education}</div>
-                    <div className="text-slate-400 text-[11px] flex items-center gap-1 pt-0.5">
-                      <MapPin size={11} /> {t.mode}
+                    <div className="space-y-1 mb-3 text-xs">
+                      <div className="font-semibold text-slate-900">{t.subject}</div>
+                      <div className="text-slate-500 text-[11px]">{t.education}</div>
+                      <div className="text-slate-400 text-[11px] flex items-center gap-1 pt-0.5">
+                        <MapPin size={11} /> {t.mode}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="font-bold text-slate-900 text-xs sm:text-sm">{t.rate}</span>
-                  <Link
-                    href="/tutors"
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
-                  >
-                    Book Session
-                  </Link>
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span className="font-bold text-slate-900 text-xs sm:text-sm">{t.rate}</span>
+                    <Link
+                      href={`/tutors/${t.id}`}
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                    >
+                      Book Session
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

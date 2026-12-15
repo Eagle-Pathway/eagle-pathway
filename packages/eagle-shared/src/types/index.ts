@@ -1,5 +1,5 @@
 // ─── USER ────────────────────────────────────────────────────────────────────
-export type UserRole = 'student' | 'parent' | 'tutor' | 'admin';
+export type UserRole = 'student' | 'parent' | 'tutor' | 'admin' | 'archived';
 
 export interface User {
   id: string;
@@ -15,6 +15,14 @@ export interface User {
   avatar_url?: string;
   grade_level?: string;
   city?: string;
+  university_name?: string;
+  living_address?: string;
+  telegram_username?: string;
+  cgpa?: string | number;
+  teaching_experience?: string;
+  is_verified?: boolean;
+  is_suspended?: boolean;
+  is_archived?: boolean;
   created_at: string;
   academic_summary?: string;
   career_goals?: string;
@@ -90,6 +98,9 @@ export interface Booking {
   notes?: string;
   total_amount: number;
   platform_fee: number;
+  client_agreement_scope?: 'new_client' | 'existing_client' | null;
+  payment_method?: string;
+  transaction_ref?: string;
   zoom_link?: string;
   location?: string;
   created_at: string;
@@ -338,7 +349,13 @@ export type NotificationType =
   | 'document_rejected'
   | 'sop_reviewed'
   | 'application_update'
-  | 'offer_received';
+  | 'offer_received'
+  | 'new_resource'
+  | 'tutor_job_posted'
+  | 'tutor_listing_activated'
+  | 'tutor_hired'
+  | 'tutor_job_alert'
+  | 'tutor_application_update';
 
 export interface Notification {
   id: string;

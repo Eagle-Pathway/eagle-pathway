@@ -73,10 +73,21 @@ export async function POST(request: NextRequest) {
       .update(updatePayload)
       .eq('tutor_id', userId);
 
-    const finalUserUpdates = {
+    const { data: existingUser } = await adminSupabase
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+
+    const finalUserUpdates: Record<string, any> = {
       ...(userUpdates || {}),
       is_verified: isVerified,
     };
+    if (isVerified && existingUser?.role !== 'admin' && existingUser?.role !== 'tutor') {
+      finalUserUpdates.role = 'tutor';
+      finalUserUpdates.active_role = 'tutor';
+      finalUserUpdates.roles = ['tutor'];
+    }
 
     await adminSupabase
       .from('users')
@@ -88,14 +99,16 @@ export async function POST(request: NextRequest) {
           user_id: userId,
           title: "Verification Approved! 🎉",
           body: 'Your tutor profile is now verified and live on Eagle Pathway. You can now apply for open tutoring jobs!',
-          type: 'application_update',
+          type: 'tutor_listing_activated',
+          data: { url: '/tutor-jobs' },
           is_read: false,
         }
       : {
           user_id: userId,
           title: 'Verification Status Revoked ⚠️',
-          body: reason ? `Your tutor verification was not approved. Reason: ${reason}` : 'Your tutor verification status has been revoked by an administrator. You can no longer apply for open jobs.',
-          type: 'application_update',
+          body: reason ? `Your tutor verification was not approved. Reason: ${reason}` : 'Your tutor verification status has been revoked by an administrator. Contact @eagle_tutorials_services for review.',
+          type: 'tutor_application_update',
+          data: { url: '/tutor-activation' },
           is_read: false,
         };
 

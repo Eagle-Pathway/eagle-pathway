@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '../sop-review/route';
+import { requireAuthenticatedUser } from '../../../lib/aiHelpers';
 import { enforceRateLimit, rateLimitHeaders } from '../../../lib/rateLimit';
 
 // Mock interviews are interactive (several calls per session), so they get a
