@@ -67,6 +67,16 @@ export function resolveNotificationRoute(
     return { pathname: '/(tabs)/scholarships' };
   }
 
+  // 4a. Company Notifications (Web-first summary on Mobile Home)
+  if (
+    notifType === 'company_listing_activated' ||
+    notifType === 'company_verification_update' ||
+    notifType === 'company_vacancy_approved' ||
+    notifType === 'company_new_applicant'
+  ) {
+    return { pathname: '/(tabs)/home' };
+  }
+
   // 4. Tutor Jobs, Listing Activation & Applications (must run BEFORE generic application_update -> /tracker)
   if (notifType === 'tutor_listing_activated' || notifType.includes('listing_activated')) {
     return { pathname: '/tutor-jobs' };

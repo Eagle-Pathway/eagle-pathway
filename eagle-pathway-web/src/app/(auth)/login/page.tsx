@@ -62,7 +62,7 @@ function LoginFormContent() {
           Welcome Back
         </h2>
         <p className="text-sm text-slate-500 mt-2">
-          Sign in to your Eagle Pathway student, tutor, or parent portal.
+          Sign in to your Eagle Pathway student, tutor, parent, or company portal.
         </p>
       </div>
 

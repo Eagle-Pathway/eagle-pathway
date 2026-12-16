@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, TextInput,
+  ActivityIndicator, TextInput, Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { toast } from '@/utils/toast';
@@ -168,10 +168,16 @@ export function ProfileScreen() {
 
         <TouchableOpacity
           style={profStyles.editProfileBtn}
-          onPress={() => router.push('/profile/edit')}
+          onPress={() =>
+            role === 'company'
+              ? Linking.openURL('https://web.eaglespathway.com/company-profile').catch(() => {})
+              : router.push('/profile/edit')
+          }
           activeOpacity={0.8}
         >
-          <Text style={{ color: Colors.white, fontWeight: 'bold', fontSize: 13 }}>Edit Profile</Text>
+          <Text style={{ color: Colors.white, fontWeight: 'bold', fontSize: 13 }}>
+            {role === 'company' ? 'Manage Company on Web' : 'Edit Profile'}
+          </Text>
         </TouchableOpacity>
 
       </View>
@@ -241,7 +247,10 @@ export function ProfileScreen() {
         )}
 
         <View style={profStyles.menuCard}>
-          {MENU_ITEMS.map((item, i) => (
+          {(role === 'company'
+            ? MENU_ITEMS.filter(item => item.label === 'Settings' || item.label === 'Notifications' || item.label === 'Support & Help')
+            : MENU_ITEMS
+          ).map((item, i) => (
             <TouchableOpacity
               key={item.label}
               style={[profStyles.menuItem, i === 0 && { borderTopWidth: 0 }]}

@@ -56,8 +56,9 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
 
   const role = (user?.role || 'student').toLowerCase();
   const activeRole = ((user as any)?.active_role || '').toLowerCase();
-  const isTutor = role === 'tutor' || activeRole === 'tutor';
-  const isParent = !isTutor && (role === 'parent' || activeRole === 'parent');
+  const isCompany = role === 'company';
+  const isTutor = !isCompany && (role === 'tutor' || activeRole === 'tutor');
+  const isParent = !isCompany && !isTutor && (role === 'parent' || activeRole === 'parent');
 
   // Navigation Items per Role
   const studentSections: NavSection[] = [
@@ -135,7 +136,20 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
     },
   ];
 
-  const sections = isTutor ? tutorSections : isParent ? parentSections : studentSections;
+  const companySections = [
+    {
+      title: 'Company Workspace',
+      items: [
+        { name: 'Company Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { name: 'Activation (999 ETB)', href: '/company-activation', icon: ShieldCheck, badge: `${TUTOR_LISTING_FEE_ETB} ETB`, badgeColor: 'bg-brand-gold' },
+        { name: 'Vacancies & Applicants', href: '/company-vacancies', icon: Briefcase },
+        { name: 'Browse Tutors', href: '/tutors', icon: Users },
+        { name: 'Company Profile', href: '/company-profile', icon: FileCheck },
+      ],
+    },
+  ];
+
+  const sections = isCompany ? companySections : isTutor ? tutorSections : isParent ? parentSections : studentSections;
 
   return (
     <aside
@@ -294,7 +308,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
       {/* User Footer matching Admin Sidebar exactly */}
       <div className="p-4 border-t border-gray-100 overflow-hidden flex-shrink-0">
         <Link
-          href="/profile"
+          href={isCompany ? '/company-profile' : '/profile'}
           className={`flex items-center ${isCollapsed ? 'justify-center px-0' : 'px-2'} py-2 mb-2 rounded-xl hover:bg-gray-50 transition-colors group`}
         >
           <Avatar
@@ -309,7 +323,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
                 {user?.full_name || user?.email}
               </p>
               <p className="text-xs text-gray-500 truncate capitalize">
-                {isTutor ? 'Verified Tutor' : isParent ? 'Guardian / Parent' : 'Scholar Student'}
+                {isCompany ? 'Company Partner' : isTutor ? 'Verified Tutor' : isParent ? 'Guardian / Parent' : 'Scholar Student'}
               </p>
             </div>
           )}

@@ -64,7 +64,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               localStorage.removeItem('eagle_oauth_role');
               const createdAtMs = data.created_at ? new Date(data.created_at).getTime() : 0;
               const isFreshAccount = createdAtMs > 0 && Date.now() - createdAtMs < 10 * 60 * 1000;
-              if (isFreshAccount && oauthRole !== data.role && (oauthRole === 'tutor' || oauthRole === 'parent' || oauthRole === 'student')) {
+              if (isFreshAccount && oauthRole !== data.role && (oauthRole === 'tutor' || oauthRole === 'parent' || oauthRole === 'student' || oauthRole === 'company')) {
                 const { data: updatedUser, error: roleErr } = await supabase
                   .from('users')
                   .update({ role: oauthRole, active_role: oauthRole, roles: [oauthRole] })
@@ -118,7 +118,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           } catch {}
         }
 
-        const role: UserRole = (metadata.role as UserRole) || storedRole || 'student';
+        const validOAuthRoles: UserRole[] = ['student', 'tutor', 'parent', 'company'];
+        const metaRole = validOAuthRoles.includes(metadata.role as UserRole) ? (metadata.role as UserRole) : null;
+        const role: UserRole = metaRole || (storedRole && validOAuthRoles.includes(storedRole) ? storedRole : 'student');
         const fullName = metadata.full_name || metadata.name || u.email?.split('@')[0] || 'Eagle User';
         const avatarUrl = metadata.avatar_url || metadata.picture || null;
 

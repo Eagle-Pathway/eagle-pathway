@@ -149,7 +149,8 @@ export default function NotificationDetailPage() {
   let CategoryIcon = Bell;
   const role = (user?.role || '').toLowerCase();
   const activeRole = ((user as any)?.active_role || '').toLowerCase();
-  const isTutor = role === 'tutor' || activeRole === 'tutor';
+  const isCompany = role === 'company';
+  const isTutor = !isCompany && (role === 'tutor' || activeRole === 'tutor');
 
   let actionUrl: string | null = null;
   let actionLabel = 'Explore Opportunity';
@@ -160,20 +161,45 @@ export default function NotificationDetailPage() {
       const match = rawUrl.match(/[?&](?:id|scholarshipId)=([^&]+)/);
       rawUrl = match ? `/scholarships/${match[1]}` : '/scholarships';
     } else if (rawUrl.includes('/application-detail')) {
-      rawUrl = isTutor ? '/my-applications' : '/tracker';
+      rawUrl = isTutor ? '/my-applications' : isCompany ? '/company-vacancies' : '/tracker';
     } else if (rawUrl.includes('/tutor-job-detail')) {
-      rawUrl = isTutor ? '/tutor-jobs' : '/tutors';
+      rawUrl = isTutor ? '/tutor-jobs' : isCompany ? '/company-vacancies' : '/tutors';
     } else if (rawUrl.startsWith('/(tabs)/')) {
       rawUrl = rawUrl.replace('/(tabs)/', '/');
     }
-    if (!isTutor && (rawUrl === '/tutor-jobs' || rawUrl === '/my-applications')) {
+    if (!isTutor && !isCompany && (rawUrl === '/tutor-jobs' || rawUrl === '/my-applications')) {
       rawUrl = '/tutors';
+    } else if (isCompany && (rawUrl === '/tutor-jobs' || rawUrl === '/my-applications' || rawUrl === '/tutor-activation')) {
+      rawUrl = '/company-vacancies';
     }
     actionUrl = rawUrl;
     actionLabel = 'Open Destination';
   }
 
   if (
+    typeStr === 'company_listing_activated' ||
+    typeStr === 'company_verification_update' ||
+    typeStr === 'company_vacancy_approved' ||
+    typeStr === 'company_new_applicant'
+  ) {
+    categoryLabel = typeStr === 'company_new_applicant' ? 'Company Applicant' : 'Company Portal';
+    categoryColor = 'bg-indigo-50 text-indigo-800 border-indigo-200/70';
+    CategoryIcon = Briefcase;
+    if (!actionUrl) {
+      actionUrl =
+        typeStr === 'company_new_applicant' || typeStr === 'company_vacancy_approved'
+          ? '/company-vacancies'
+          : typeStr === 'company_listing_activated'
+          ? '/dashboard'
+          : '/company-profile';
+      actionLabel =
+        typeStr === 'company_new_applicant'
+          ? 'Review Applicants'
+          : typeStr === 'company_vacancy_approved'
+          ? 'View Company Vacancies'
+          : 'Open Company Portal';
+    }
+  } else if (
     typeStr === 'tutor_hired' ||
     typeStr === 'tutor_job_posted' ||
     typeStr === 'tutor_listing_activated' ||

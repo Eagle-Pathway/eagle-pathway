@@ -43,6 +43,17 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
 
   it('blocks /api/tutor-approval from verifying an unpaid tutor', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { role: 'tutor' },
+              }),
+            }),
+          }),
+        };
+      }
       if (table === 'tutors') {
         return {
           select: vi.fn().mockReturnValue({
@@ -65,6 +76,21 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
   });
 
   it('does not send duplicate approval email when /tutors detects tutor already paid', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { role: 'tutor' },
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
     mockRpc.mockResolvedValue({
       data: { outcome: 'already_active', paymentId: 'pay-1', paymentType: 'tutor_listing', userId: 'tutor-user-1' },
       error: null,
@@ -163,24 +189,26 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'users') {
+        const userPayload = {
+          data: {
+            id: 'student-applicant-1',
+            email: 'applicant@example.com',
+            full_name: 'Ataklti Welay',
+            role: 'student',
+            active_role: 'student',
+            living_address: null,
+            university_name: null,
+            phone: null,
+            telegram_username: null,
+            cgpa: null,
+          },
+          error: null,
+        };
         return {
           select: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
-              single: vi.fn().mockResolvedValue({
-                data: {
-                  id: 'student-applicant-1',
-                  email: 'applicant@example.com',
-                  full_name: 'Ataklti Welay',
-                  role: 'student',
-                  active_role: 'student',
-                  living_address: null,
-                  university_name: null,
-                  phone: null,
-                  telegram_username: null,
-                  cgpa: null,
-                },
-                error: null,
-              }),
+              maybeSingle: vi.fn().mockResolvedValue(userPayload),
+              single: vi.fn().mockResolvedValue(userPayload),
             }),
           }),
           update: usersUpdate,
@@ -237,5 +265,31 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
       })
     );
     expect(usersUpdateEq).toHaveBeenCalledWith('id', 'student-applicant-1');
+  });
+
+  it('blocks tutor-approval and tutor-listing-payments from converting company or parent accounts', async () => {
+    for (const protectedRole of ['company', 'parent'] as const) {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: { role: protectedRole } }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      });
+
+      const approvalRes = await tutorApprovalPost(makeJsonReq({ userId: `${protectedRole}-1`, isVerified: true }));
+      expect(approvalRes.status).toBe(400);
+
+      const activationRes = await tutorListingPaymentsPost(
+        makeJsonReq({ tutorUserId: `${protectedRole}-1`, action: 'activate', method: 'telebirr' })
+      );
+      expect(activationRes.status).toBe(400);
+    }
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });

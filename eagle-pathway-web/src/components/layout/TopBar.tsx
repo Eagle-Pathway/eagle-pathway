@@ -19,20 +19,21 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
   const [searchQuery, setSearchQuery] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
+  const role = (user?.role || 'student').toLowerCase();
+  const activeRole = ((user as any)?.active_role || '').toLowerCase();
+  const isCompany = role === 'company';
+  const isTutor = !isCompany && (role === 'tutor' || activeRole === 'tutor');
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
-    if (pathname.startsWith('/tutors') || q.toLowerCase().includes('tutor') || q.toLowerCase().includes('astegni')) {
+    if (isCompany || pathname.startsWith('/tutors') || q.toLowerCase().includes('tutor') || q.toLowerCase().includes('astegni')) {
       router.push(`/tutors?q=${encodeURIComponent(q)}`);
     } else {
       router.push(`/scholarships?q=${encodeURIComponent(q)}`);
     }
   };
-
-  const role = (user?.role || 'student').toLowerCase();
-  const activeRole = ((user as any)?.active_role || '').toLowerCase();
-  const isTutor = role === 'tutor' || activeRole === 'tutor';
 
   return (
     <header className="h-20 bg-white border-b border-gray-200/80 sticky top-0 z-20 px-6 md:px-10 flex items-center justify-between gap-4">
@@ -64,7 +65,14 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
       {/* Right: Quick Actions, Notifications & Profile */}
       <div className="flex items-center gap-3 md:gap-4">
         {/* Quick Action Pill */}
-        {isTutor ? (
+        {isCompany ? (
+          <Link
+            href="/company-vacancies"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 transition-colors shadow-xs"
+          >
+            <span>Manage Vacancies</span>
+          </Link>
+        ) : isTutor ? (
           <Link
             href="/tutor-jobs"
             className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 transition-colors shadow-xs"
@@ -128,12 +136,12 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
               </div>
 
               <Link
-                href="/profile"
+                href={isCompany ? '/company-profile' : '/profile'}
                 onClick={() => setShowProfileMenu(false)}
                 className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-gray-700 hover:bg-gray-50 font-medium transition-colors"
               >
                 <User size={14} className="text-gray-500" />
-                <span>My Profile</span>
+                <span>{isCompany ? 'Company Profile' : 'My Profile'}</span>
               </Link>
 
               <button

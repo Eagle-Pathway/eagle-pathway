@@ -457,7 +457,9 @@ export default function UsersPage() {
             >
               <option value="all">All Roles</option>
               <option value="student">Students</option>
+              <option value="parent">Parents</option>
               <option value="tutor">Tutors</option>
+              <option value="company">Companies</option>
               <option value="admin">Admins</option>
             </select>
             <select

@@ -53,8 +53,9 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
 
   const role = (user?.role || 'student').toLowerCase();
   const activeRole = ((user as any)?.active_role || '').toLowerCase();
-  const isTutor = role === 'tutor' || activeRole === 'tutor';
-  const isParent = !isTutor && (role === 'parent' || activeRole === 'parent');
+  const isCompany = role === 'company';
+  const isTutor = !isCompany && (role === 'tutor' || activeRole === 'tutor');
+  const isParent = !isCompany && !isTutor && (role === 'parent' || activeRole === 'parent');
 
   const studentItems: NavItem[] = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -95,7 +96,15 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
     { name: 'Admissions Guides', href: '/resources', icon: BookOpen },
   ];
 
-  const navItems = isTutor ? tutorItems : isParent ? parentItems : studentItems;
+  const companyItems: NavItem[] = [
+    { name: 'Company Dashboard', href: '/dashboard', icon: LayoutDashboard },
+    { name: 'Activation (999 ETB)', href: '/company-activation', icon: ShieldCheck, badge: `${TUTOR_LISTING_FEE_ETB} ETB`, badgeColor: 'bg-brand-gold' },
+    { name: 'Vacancies & Applicants', href: '/company-vacancies', icon: Briefcase },
+    { name: 'Browse Tutors', href: '/tutors', icon: Users },
+    { name: 'Company Profile', href: '/company-profile', icon: FileCheck },
+  ];
+
+  const navItems = isCompany ? companyItems : isTutor ? tutorItems : isParent ? parentItems : studentItems;
 
   return (
     <div className="fixed inset-0 z-50 md:hidden flex">
@@ -120,7 +129,7 @@ export default function MobileNav({ isOpen, onClose, unreadMessages = 0 }: Mobil
             <div className="flex flex-col">
               <span className="font-bold text-sm text-gray-900">Eagle Pathway</span>
               <span className="text-[10px] text-brand-gold font-semibold uppercase tracking-wider">
-                {isTutor ? 'Tutor Portal' : isParent ? 'Parent Portal' : 'Student Portal'}
+                {isCompany ? 'Company Portal' : isTutor ? 'Tutor Portal' : isParent ? 'Parent Portal' : 'Student Portal'}
               </span>
             </div>
           </div>

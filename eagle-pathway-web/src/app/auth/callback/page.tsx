@@ -32,7 +32,17 @@ export default function AuthCallbackPage() {
               if (!exchangeError && data?.session?.user) {
                 await useAuthStore.getState().loadProfile(data.session.user.id);
                 if (isMounted) {
-                  router.replace('/dashboard');
+                  const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
+        if (authedRole === 'company') {
+          const { data: compRow } = await supabase
+            .from('companies')
+            .select('id, company_name')
+            .eq('user_id', useAuthStore.getState().user!.id)
+            .maybeSingle();
+          router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
+        } else {
+          router.replace('/dashboard');
+        }
                 }
                 return;
               }
@@ -49,7 +59,17 @@ export default function AuthCallbackPage() {
         if (session?.user) {
           await useAuthStore.getState().loadProfile(session.user.id);
           if (isMounted) {
-            router.replace('/dashboard');
+            const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
+        if (authedRole === 'company') {
+          const { data: compRow } = await supabase
+            .from('companies')
+            .select('id, company_name')
+            .eq('user_id', useAuthStore.getState().user!.id)
+            .maybeSingle();
+          router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
+        } else {
+          router.replace('/dashboard');
+        }
           }
           return;
         }
@@ -60,7 +80,17 @@ export default function AuthCallbackPage() {
             await useAuthStore.getState().loadProfile(newSession.user.id);
             if (isMounted) {
               authListener.subscription.unsubscribe();
-              router.replace('/dashboard');
+              const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
+        if (authedRole === 'company') {
+          const { data: compRow } = await supabase
+            .from('companies')
+            .select('id, company_name')
+            .eq('user_id', useAuthStore.getState().user!.id)
+            .maybeSingle();
+          router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
+        } else {
+          router.replace('/dashboard');
+        }
             }
           }
         });

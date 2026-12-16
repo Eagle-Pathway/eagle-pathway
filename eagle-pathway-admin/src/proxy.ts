@@ -45,6 +45,9 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/applications') ||
     pathname.startsWith('/tutors') ||
     pathname.startsWith('/tutor-jobs') ||
+    pathname.startsWith('/companies') ||
+    pathname.startsWith('/careers') ||
+    pathname.startsWith('/support-docs') ||
     pathname.startsWith('/bookings') ||
     pathname.startsWith('/documents') ||
     pathname.startsWith('/chat') ||

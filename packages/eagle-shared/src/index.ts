@@ -510,3 +510,163 @@ export const formatJobStartTime = (timeStr?: string | null): string => {
   return trimmed;
 };
 
+// ─── COMPANY HELPERS & CONSTANTS ─────────────────────────────────────────────
+export const COMPANY_LISTING_FEE_ETB = 999;
+
+export const COMPANY_ORGANIZATION_TYPE_LABELS: Record<string, string> = {
+  tutoring_center: 'Tutoring Center',
+  education_agency: 'Education Agency',
+  school_academy: 'School / Academy',
+  exam_prep: 'Exam Prep Center',
+  other: 'Educational Organization',
+};
+
+export interface CompanyMissingFieldInput {
+  company_name?: string | null;
+  organization_type?: string | null;
+  representative_name?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  city_location?: string | null;
+  overview?: string | null;
+}
+
+/**
+ * Validates strictly the mandatory Company onboarding fields.
+ * Optional fields (representative_title, telegram_username, telegram_channel_url,
+ * TIN, business license, logo) never block registration or verification.
+ */
+export const getCompanyMissingFields = (company?: CompanyMissingFieldInput | null): string[] => {
+  const missing: string[] = [];
+  if (!company?.company_name?.trim()) missing.push('Company / Organization Name');
+  if (!company?.organization_type?.trim()) missing.push('Organization Type');
+  if (!company?.representative_name?.trim()) missing.push('Representative Name');
+  if (!company?.contact_phone?.trim()) missing.push('Official Phone');
+  if (!company?.contact_email?.trim()) missing.push('Official Email');
+  if (!company?.city_location?.trim()) missing.push('City / Location');
+  if (!company?.overview?.trim()) missing.push('Organization Overview');
+  return missing;
+};
+
+export const isCompanyActive = (
+  company?: {
+    is_verified?: boolean | null;
+    verification_status?: string | null;
+    listing_payment_status?: string | null;
+  } | null,
+  user?: { is_suspended?: boolean | null; is_archived?: boolean | null } | null,
+): boolean => {
+  if (!company) return false;
+  if (user?.is_suspended || user?.is_archived) return false;
+  return (
+    company.listing_payment_status === 'paid' &&
+    company.verification_status === 'approved' &&
+    Boolean(company.is_verified)
+  );
+};
+
+export type CompanyActivationDisplayState =
+  | 'active'
+  | 'suspended'
+  | 'rejected'
+  | 'refunded'
+  | 'awaiting_profile_verification'
+  | 'awaiting_payment'
+  | 'payment_pending'
+  | 'payment_failed'
+  | 'pending_both';
+
+export const getCompanyActivationDisplayState = (
+  company?: {
+    is_verified?: boolean | null;
+    verification_status?: string | null;
+    listing_payment_status?: string | null;
+  } | null,
+  latestPayment?: { status?: string | null; verification_status?: string | null } | null,
+): CompanyActivationDisplayState => {
+  if (!company) return 'pending_both';
+  if (company.verification_status === 'suspended') return 'suspended';
+  if (company.verification_status === 'rejected') return 'rejected';
+
+  const isPaid = company.listing_payment_status === 'paid';
+  const isRefunded =
+    company.listing_payment_status === 'refunded' ||
+    latestPayment?.status === 'refunded' ||
+    latestPayment?.verification_status === 'refunded';
+
+  if (isRefunded && !isPaid) return 'refunded';
+
+  const isProfileApproved = company.verification_status === 'approved' && Boolean(company.is_verified);
+
+  if (isPaid && isProfileApproved) return 'active';
+  if (isPaid && !isProfileApproved) return 'awaiting_profile_verification';
+
+  if (company.listing_payment_status === 'failed' || latestPayment?.status === 'rejected') {
+    return 'payment_failed';
+  }
+  if (company.listing_payment_status === 'pending' || latestPayment?.status === 'pending') {
+    return 'payment_pending';
+  }
+  if (isProfileApproved && !isPaid) return 'awaiting_payment';
+
+  return 'pending_both';
+};
+
+export interface CompanyActivationMeta {
+  state: CompanyActivationDisplayState;
+  label: string;
+  description: string;
+}
+
+const COMPANY_ACTIVATION_COPY: Record<CompanyActivationDisplayState, { label: string; description: string }> = {
+  active: {
+    label: 'Active & Verified Partner',
+    description: 'Both your 999 ETB fee and Admin organization verification are approved.',
+  },
+  suspended: {
+    label: 'Account Suspended',
+    description: 'Your company access is currently suspended by administration.',
+  },
+  rejected: {
+    label: 'Verification Declined',
+    description: 'Update your company profile details and save to re-submit for Admin review.',
+  },
+  refunded: {
+    label: 'Fee Refunded (Inactive)',
+    description: 'Your listing fee was refunded. Pay 999 ETB via Telebirr/CBE and message @eagle_tutorials_services to re-activate.',
+  },
+  awaiting_profile_verification: {
+    label: '999 ETB Paid · Awaiting Admin Review',
+    description: 'Finance approved your 999 ETB payment. Admin is reviewing your organization profile.',
+  },
+  awaiting_payment: {
+    label: 'Profile Verified · 999 ETB Fee Required',
+    description: 'Admin verified your profile. Pay 999 ETB via Telebirr (0932508910) or CBE (1000272681353) and send screenshot to @eagle_tutorials_services.',
+  },
+  payment_pending: {
+    label: 'Receipt Under Finance Review',
+    description: 'Finance is verifying your 999 ETB payment alongside Admin profile review.',
+  },
+  payment_failed: {
+    label: 'Payment Not Verified',
+    description: 'Please send a clear 999 ETB Telebirr/CBE transfer screenshot to @eagle_tutorials_services on Telegram.',
+  },
+  pending_both: {
+    label: 'Pending Verification & Fee',
+    description: 'Complete your organization profile and send your 999 ETB transfer screenshot to @eagle_tutorials_services on Telegram.',
+  },
+};
+
+export const getCompanyActivationMeta = (
+  company?: {
+    is_verified?: boolean | null;
+    verification_status?: string | null;
+    listing_payment_status?: string | null;
+  } | null,
+  latestPayment?: { status?: string | null; verification_status?: string | null } | null,
+): CompanyActivationMeta => {
+  const state = getCompanyActivationDisplayState(company, latestPayment);
+  return { state, ...COMPANY_ACTIVATION_COPY[state] };
+};
+
+

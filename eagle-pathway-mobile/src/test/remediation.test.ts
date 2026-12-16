@@ -6,6 +6,9 @@ import {
   NEW_CLIENT_COMMISSION_RATE,
   formatJobStartTime,
   getTutorJobShareUrl,
+  getCompanyMissingFields,
+  isCompanyActive,
+  getCompanyActivationDisplayState,
 } from '@eagle-pathway/shared';
 import { resolveNotificationRoute } from '../utils/deepLink';
 
@@ -116,5 +119,83 @@ describe('Tutor job time formatting & public share links', () => {
     );
     expect(getTutorJobShareUrl('  abc-123  ')).toBe('https://web.eaglespathway.com/jobs/abc-123');
     expect(getTutorJobShareUrl('')).toBe('https://web.eaglespathway.com/jobs');
+  });
+});
+
+describe('Company activation state machine & deep linking', () => {
+  it('requires mandatory organization details before profile approval', () => {
+    expect(getCompanyMissingFields(null).length).toBe(7);
+    expect(
+      getCompanyMissingFields({
+        company_name: 'Horizon Tutoring',
+        organization_type: 'tutoring_center',
+        representative_name: 'Abebe Bikila',
+        contact_phone: '0911223344',
+        contact_email: 'info@horizon.et',
+        city_location: 'Addis Ababa',
+        overview: 'STEM tutoring center',
+      })
+    ).toEqual([]);
+  });
+
+  it('requires BOTH Finance payment=paid AND Admin verification_status=approved/is_verified=true to activate', () => {
+    expect(
+      isCompanyActive({
+        listing_payment_status: 'paid',
+        verification_status: 'pending',
+        is_verified: false,
+      })
+    ).toBe(false);
+    expect(
+      isCompanyActive({
+        listing_payment_status: 'pending',
+        verification_status: 'approved',
+        is_verified: true,
+      })
+    ).toBe(false);
+    expect(
+      isCompanyActive({
+        listing_payment_status: 'paid',
+        verification_status: 'suspended',
+        is_verified: false,
+      })
+    ).toBe(false);
+    expect(
+      isCompanyActive({
+        listing_payment_status: 'paid',
+        verification_status: 'approved',
+        is_verified: true,
+      })
+    ).toBe(true);
+  });
+
+  it('exposes accurate decoupled activation display states and routes company notifications to Home', () => {
+    expect(
+      getCompanyActivationDisplayState({
+        listing_payment_status: 'paid',
+        verification_status: 'pending',
+        is_verified: false,
+      })
+    ).toBe('awaiting_profile_verification');
+    expect(
+      getCompanyActivationDisplayState({
+        listing_payment_status: 'unpaid',
+        verification_status: 'approved',
+        is_verified: true,
+      })
+    ).toBe('awaiting_payment');
+    expect(
+      getCompanyActivationDisplayState({
+        listing_payment_status: 'paid',
+        verification_status: 'approved',
+        is_verified: true,
+      })
+    ).toBe('active');
+    expect(resolveNotificationRoute(null, 'company_listing_activated')).toEqual({
+      pathname: '/(tabs)/home',
+    });
+    expect(resolveNotificationRoute(null, 'company_new_applicant')).toEqual({
+      pathname: '/(tabs)/home',
+    });
   });
 });

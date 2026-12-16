@@ -27,6 +27,7 @@ import {
   MessageSquare,
   Share2,
   Check,
+  Building2,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { TutorJobSkeleton } from '@/components/ui/Skeletons';
@@ -51,6 +52,17 @@ interface TutorJob {
   notes?: string;
   status: string;
   created_at: string;
+  poster_type?: string | null;
+  vacancy_title?: string | null;
+  employment_type?: string | null;
+  positions_count?: number | null;
+  company?: {
+    id: string;
+    company_name: string;
+    organization_type: string;
+    logo_url?: string | null;
+    is_verified?: boolean;
+  } | null;
 }
 
 interface MyJobApplication {
@@ -114,7 +126,7 @@ function TutorJobsContent() {
     try {
       const jobsPromise = supabase
         .from('tutor_job_posts')
-        .select('id, grade, place, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at')
+        .select('id, grade, place, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at, poster_type, vacancy_title, employment_type, positions_count, company:companies(id, company_name, organization_type, logo_url, is_verified)')
         .eq('status', 'open')
         .order('created_at', { ascending: false });
 
@@ -530,9 +542,17 @@ function TutorJobsContent() {
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
-                      {job.grade_level || job.grade || 'Grade 11/12'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
+                        {job.grade_level || job.grade || 'Grade 11/12'}
+                      </span>
+                      {job.poster_type === 'company' && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200/70 inline-flex items-center gap-1">
+                          <Building2 size={10} />
+                          Company{job.positions_count && job.positions_count > 1 ? ` · ${job.positions_count} Seats` : ''}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5">
                       {appBadge && (
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${appBadge.badgeClass}`}>
@@ -547,8 +567,13 @@ function TutorJobsContent() {
 
                   <div>
                     <h3 className="font-semibold text-sm text-slate-900 leading-snug">
-                      {subjectLabel}
+                      {job.poster_type === 'company' && job.vacancy_title ? job.vacancy_title : subjectLabel}
                     </h3>
+                    {job.poster_type === 'company' && job.company?.company_name && (
+                      <p className="text-xs font-semibold text-indigo-700 mt-0.5">
+                        {job.company.company_name} · {subjectLabel}
+                      </p>
+                    )}
                     {placeLabel && (
                       <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
                         <MapPin size={13} className="text-slate-400" />

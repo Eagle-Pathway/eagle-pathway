@@ -24,10 +24,14 @@ export default function BookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const isCompany = user?.role === 'company';
   const isTutor = user?.role === 'tutor';
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || isCompany) {
+      if (isCompany) setLoading(false);
+      return;
+    }
 
     async function fetchBookings() {
       try {

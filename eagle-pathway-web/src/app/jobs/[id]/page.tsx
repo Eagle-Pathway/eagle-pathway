@@ -10,8 +10,13 @@ import {
   Users,
   ShieldCheck,
   Briefcase,
+  Building2,
 } from 'lucide-react';
-import { formatJobStartTime, getTutorJobShareUrl } from '@eagle-pathway/shared';
+import {
+  COMPANY_ORGANIZATION_TYPE_LABELS,
+  formatJobStartTime,
+  getTutorJobShareUrl,
+} from '@eagle-pathway/shared';
 import { PublicJobActions } from './PublicJobActions';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +36,15 @@ interface PublicTutorJob {
   status: string;
   created_at: string;
   hired_status_label: string | null;
+  poster_type?: string | null;
+  vacancy_title?: string | null;
+  employment_type?: string | null;
+  positions_count?: number | null;
+  hired_count?: number | null;
+  company_name?: string | null;
+  organization_type?: string | null;
+  company_logo_url?: string | null;
+  company_verified?: boolean | null;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,7 +91,11 @@ export async function generateMetadata({
       : 'All Subjects';
   const rateText = job.hourly_rate ? `${job.hourly_rate} ETB/hr` : 'Competitive Rate';
   const statusPrefix = job.status === 'open' ? 'Open Tutor Job' : 'Position Filled';
-  const title = `${statusPrefix}: ${subjectsText} (${job.place || 'Addis Ababa'}) · ${rateText}`;
+  const isCompany = job.poster_type === 'company';
+  const headline = isCompany && job.vacancy_title ? job.vacancy_title : subjectsText;
+  const title = isCompany && job.company_name
+    ? `${statusPrefix}: ${headline} at ${job.company_name} · ${rateText}`
+    : `${statusPrefix}: ${headline} (${job.place || 'Addis Ababa'}) · ${rateText}`;
   const description = `Grade ${job.grade || 'All Grades'} · ${job.days_per_week || 3} days/week · ${job.session_hours || 2} hrs/session · ${formatJobStartTime(job.start_time)}. Apply through Eagle Tutorials Services.`;
 
   return {
@@ -198,8 +216,21 @@ export default async function PublicTutorJobPage({
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                {subjectsList.join(', ')}
+                {job.poster_type === 'company' && job.vacancy_title ? job.vacancy_title : subjectsList.join(', ')}
               </h1>
+
+              {job.poster_type === 'company' && job.company_name && (
+                <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white">
+                  <Building2 size={14} />
+                  <span>{job.company_name}</span>
+                  {job.company_verified && <span className="text-emerald-200">· Verified Partner</span>}
+                  {job.positions_count && job.positions_count > 1 && (
+                    <span className="text-blue-100">
+                      · {job.hired_count || 0}/{job.positions_count} Hired
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-4 text-sm text-blue-100">
                 <span className="inline-flex items-center gap-1.5">

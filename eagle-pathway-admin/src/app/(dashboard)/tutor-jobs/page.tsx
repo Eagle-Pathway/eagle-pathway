@@ -36,6 +36,8 @@ import {
   Download,
   Loader2,
   Link2,
+  Building2,
+  PauseCircle,
 } from 'lucide-react';
 import {
   JOB_POST_APPROVAL_FEE_ETB,
@@ -57,9 +59,16 @@ interface JobPost {
   start_time: string;
   hourly_rate: number;
   gender_preference?: string;
-  status: 'submitted' | 'verified' | 'open' | 'hired' | 'closed';
+  status: 'submitted' | 'verified' | 'open' | 'paused' | 'hired' | 'closed';
   payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
   posted_by?: string;
+  company_id?: string | null;
+  poster_type?: 'parent' | 'company' | 'admin';
+  vacancy_title?: string | null;
+  employment_type?: string | null;
+  positions_count?: number | null;
+  application_deadline?: string | null;
+  hired_count?: number;
   requester_name?: string;
   requester_phone?: string;
   notes?: string;
@@ -85,6 +94,14 @@ interface JobPost {
     };
   };
   applicant_count?: number;
+  company?: {
+    id: string;
+    company_name: string;
+    organization_type: string;
+    contact_phone: string;
+    is_verified: boolean;
+    listing_payment_status: string;
+  } | null;
 }
 
 interface TutorProfileSummary {
@@ -148,7 +165,7 @@ export default function TutorJobsPage() {
   const [allApplications, setAllApplications] = useState<JobApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<'open' | 'inbox' | 'submitted' | 'direct' | 'closed'>('open');
+  const [activeTab, setActiveTab] = useState<'open' | 'inbox' | 'submitted' | 'companies' | 'direct' | 'closed'>('open');
 
   // Modals & Panels
   const [showNewModal, setShowNewModal] = useState(false);
@@ -213,6 +230,7 @@ export default function TutorJobsPage() {
           .from('tutor_job_posts')
           .select(`
             *,
+            company:companies(id, company_name, organization_type, contact_phone, is_verified, listing_payment_status),
             requested_tutor:tutors!tutor_job_posts_tutor_id_fkey(id, user:users(full_name, email, phone)),
             hired_tutor:tutors!tutor_job_posts_hired_tutor_id_fkey(id, hourly_rate, user:users(full_name, email, phone))
           `)
@@ -238,12 +256,17 @@ export default function TutorJobsPage() {
         const enriched = await enrichApplicationsWithTutors(appsRes.data as unknown as JobApplication[]);
         setAllApplications(enriched);
         const countByJob = new Map<string, number>();
+        const hiredByJob = new Map<string, number>();
         for (const app of enriched) {
           countByJob.set(app.job_post_id, (countByJob.get(app.job_post_id) || 0) + 1);
+          if (app.status === 'hired') {
+            hiredByJob.set(app.job_post_id, (hiredByJob.get(app.job_post_id) || 0) + 1);
+          }
         }
         loadedJobs = loadedJobs.map(j => ({
           ...j,
           applicant_count: countByJob.get(j.id) || 0,
+          hired_count: hiredByJob.get(j.id) || 0,
         }));
       }
 
@@ -362,7 +385,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
   // Approve & Publish Paid Job to Open Jobs
   async function handleApproveAndPublish(job: JobPost) {
-    if (job.posted_by && job.payment_status !== 'paid') {
+    if (job.poster_type !== 'company' && job.posted_by && job.payment_status !== 'paid') {
       setFastApproveJob(job);
       setFastApproveMethod('telebirr');
       setFastApproveRef('');
@@ -605,6 +628,25 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
     }
   }
 
+  async function handleModerateCompanyVacancy(job: JobPost, nextStatus: 'paused' | 'closed' | 'open') {
+    const label = nextStatus === 'paused' ? 'Pause' : nextStatus === 'closed' ? 'Close' : 'Publish';
+    if (!confirm(`${label} this company vacancy (${job.vacancy_title || `Grade ${job.grade}`})?`)) return;
+    setActionLoading(true);
+    try {
+      const { error } = await supabase
+        .from('tutor_job_posts')
+        .update({ status: nextStatus })
+        .eq('id', job.id);
+      if (error) throw error;
+      showToast('success', `Vacancy status updated to ${nextStatus}.`);
+      await fetchJobs();
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to update vacancy status.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   // Hire Tutor & Exchange Contacts (resolves tutors.id FK cleanly)
   async function handleHireTutor(job: JobPost, application: JobApplication) {
     if (!confirm(`Are you sure you want to hire ${application.applicant?.full_name || 'this tutor'} for Grade ${job.grade} (${job.place})? Competing open applications will be closed.`)) return;
@@ -741,6 +783,8 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       const matchesSearch =
         j.place?.toLowerCase().includes(search.toLowerCase()) ||
         j.grade?.toLowerCase().includes(search.toLowerCase()) ||
+        j.vacancy_title?.toLowerCase().includes(search.toLowerCase()) ||
+        j.company?.company_name?.toLowerCase().includes(search.toLowerCase()) ||
         j.requester_name?.toLowerCase().includes(search.toLowerCase()) ||
         j.requester_phone?.toLowerCase().includes(search.toLowerCase()) ||
         j.hired_tutor?.user?.full_name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -749,7 +793,9 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       if (!matchesSearch) return false;
 
       if (activeTab === 'open') return j.status === 'open' && !j.tutor_id;
+      if (activeTab === 'inbox') return false;
       if (activeTab === 'submitted') return j.status === 'submitted' || j.status === 'verified';
+      if (activeTab === 'companies') return j.poster_type === 'company';
       if (activeTab === 'direct') return !!j.tutor_id && j.status !== 'hired' && j.status !== 'closed';
       if (activeTab === 'closed') return j.status === 'hired' || j.status === 'closed';
       return false;
@@ -783,9 +829,10 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       (!a.job_post || a.job_post.status === 'open')
     ).length;
     const submitted = jobs.filter(j => j.status === 'submitted' || j.status === 'verified').length;
+    const companies = jobs.filter(j => j.poster_type === 'company').length;
     const direct = jobs.filter(j => !!j.tutor_id && j.status !== 'hired' && j.status !== 'closed').length;
     const closed = jobs.filter(j => j.status === 'hired' || j.status === 'closed').length;
-    return { open, inbox, submitted, direct, closed };
+    return { open, inbox, submitted, companies, direct, closed };
   }, [jobs, allApplications]);
 
   return (
@@ -926,6 +973,17 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
           >
             <PhoneCall className="w-3.5 h-3.5 mr-1.5" />
             Pending Approval ({counts.submitted})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('companies')}
+          className={`flex items-center px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${activeTab === 'companies'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
+          >
+            <Building2 className="w-3.5 h-3.5 mr-1.5" />
+            Company Vacancies ({counts.companies})
           </button>
 
           <button
@@ -1170,7 +1228,9 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
             {filteredJobs.map((job) => {
               const isPendingVerification = job.status === 'submitted' || job.status === 'verified';
               const isOpen = job.status === 'open';
+              const isPaused = job.status === 'paused';
               const isHired = job.status === 'hired' || job.status === 'closed';
+              const isCompanyPost = job.poster_type === 'company';
 
               return (
                 <div
@@ -1185,12 +1245,19 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                           ? 'bg-amber-50 text-amber-700 border border-amber-200 animate-pulse'
                           : isOpen
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-gray-100 text-gray-600 border border-gray-200'
+                            : isPaused
+                              ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                              : 'bg-gray-100 text-gray-600 border border-gray-200'
                           }`}>
                           {job.status === 'submitted' ? 'Needs Approval' : job.status}
                         </span>
 
-                        {job.posted_by && (
+                        {isCompanyPost ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-indigo-50 text-indigo-800 border-indigo-200 inline-flex items-center gap-1">
+                            <Building2 className="w-3 h-3" />
+                            Company · {job.hired_count || 0}/{job.positions_count || 1} Hired
+                          </span>
+                        ) : job.posted_by ? (
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                             job.payment_status === 'paid'
                               ? 'bg-blue-50 text-brand-blue border-blue-200'
@@ -1210,7 +1277,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                               ? 'Refunded'
                               : 'Unpaid'}
                           </span>
-                        )}
+                        ) : null}
                       </div>
 
                       <span className="text-[11px] text-gray-400">
@@ -1222,8 +1289,14 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                     <div className="space-y-1">
                       <h3 className="text-base font-bold text-gray-900 flex items-center">
                         <GraduationCap className="w-4 h-4 mr-1.5 text-brand-blue" />
-                        Grade {job.grade} Level
+                        {isCompanyPost && job.vacancy_title ? job.vacancy_title : `Grade ${job.grade} Level`}
                       </h3>
+                      {isCompanyPost && job.company?.company_name && (
+                        <p className="text-xs font-bold text-indigo-700 flex items-center gap-1">
+                          <Building2 className="w-3.5 h-3.5" />
+                          {job.company.company_name} · Grade {job.grade}
+                        </p>
+                      )}
                       <p className="text-xs text-gray-600 flex items-center">
                         <MapPin className="w-3.5 h-3.5 mr-1 text-gray-400 flex-shrink-0" />
                         {job.place} {job.mode && <span className="ml-1 text-[10px] font-bold uppercase text-brand-blue">({job.mode})</span>}
@@ -1378,7 +1451,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                           disabled={actionLoading}
                           className="flex-1 flex items-center justify-center px-3 py-2 text-xs font-bold text-white bg-brand-blue hover:bg-blue-800 rounded-xl transition-colors shadow-sm disabled:opacity-50"
                         >
-                          {job.posted_by && job.payment_status !== 'paid' ? (
+                          {job.posted_by && job.poster_type !== 'company' && job.payment_status !== 'paid' ? (
                             <>
                               <Wallet className="w-3.5 h-3.5 mr-1.5" />
                               Confirm {JOB_POST_APPROVAL_FEE_ETB} &amp; Approve
@@ -1394,22 +1467,67 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                     )}
 
                     {isOpen && (
-                      <button
-                        onClick={() => {
-                          setSelectedJob(job);
-                          fetchApplicants(job.id);
-                        }}
-                        className={`w-full flex items-center justify-center px-3 py-2 text-xs font-bold rounded-xl transition-colors ${
-                          (job.applicant_count || 0) > 0
-                            ? 'bg-brand-blue text-white hover:bg-blue-800 shadow-xs'
-                            : 'text-brand-blue bg-blue-50 hover:bg-blue-100'
-                        }`}
-                      >
-                        <Users className="w-3.5 h-3.5 mr-1.5" />
-                        {(job.applicant_count || 0) > 0
-                          ? `Review ${job.applicant_count} Applicant${job.applicant_count === 1 ? '' : 's'}`
-                          : 'View Applicants (0)'}
-                      </button>
+                      <div className="space-y-2">
+                        <button
+                          onClick={() => {
+                            setSelectedJob(job);
+                            fetchApplicants(job.id);
+                          }}
+                          className={`w-full flex items-center justify-center px-3 py-2 text-xs font-bold rounded-xl transition-colors ${
+                            (job.applicant_count || 0) > 0
+                              ? 'bg-brand-blue text-white hover:bg-blue-800 shadow-xs'
+                              : 'text-brand-blue bg-blue-50 hover:bg-blue-100'
+                          }`}
+                        >
+                          <Users className="w-3.5 h-3.5 mr-1.5" />
+                          {(job.applicant_count || 0) > 0
+                            ? `Review ${job.applicant_count} Applicant${job.applicant_count === 1 ? '' : 's'}`
+                            : 'View Applicants (0)'}
+                        </button>
+                        {isCompanyPost && (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateCompanyVacancy(job, 'paused')}
+                              className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center justify-center gap-1"
+                            >
+                              <PauseCircle className="w-3.5 h-3.5" />
+                              Pause
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateCompanyVacancy(job, 'closed')}
+                              className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg inline-flex items-center justify-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              Close
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {isPaused && isCompanyPost && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleModerateCompanyVacancy(job, 'open')}
+                          className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold"
+                        >
+                          Resume Vacancy
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => handleModerateCompanyVacancy(job, 'closed')}
+                          className="py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold border border-rose-200"
+                        >
+                          Close
+                        </button>
+                      </div>
                     )}
 
                     {isHired && (

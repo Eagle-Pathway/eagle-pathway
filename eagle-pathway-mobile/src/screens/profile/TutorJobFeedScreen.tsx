@@ -241,10 +241,20 @@ export function TutorJobFeedScreen() {
                 {/* Location & Rate Row */}
                 <View style={s.cardTop}>
                   <View style={{ flex: 1, marginRight: Spacing.sm }}>
-                    <View style={s.locationRow}>
-                      <Ionicons name="location-sharp" size={15} color="#2563EB" />
-                      <Text style={s.place} numberOfLines={1}>{job.place || 'Addis Ababa'}</Text>
-                    </View>
+                      <View style={s.locationRow}>
+                        <Ionicons name={job.poster_type === 'company' ? 'business-outline' : 'location-sharp'} size={15} color="#2563EB" />
+                        <Text style={s.place} numberOfLines={1}>
+                          {job.poster_type === 'company' && job.vacancy_title
+                            ? job.vacancy_title
+                            : job.place || 'Addis Ababa'}
+                        </Text>
+                      </View>
+                      {job.poster_type === 'company' && job.company?.company_name && (
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338CA', marginTop: 2 }} numberOfLines={1}>
+                          {job.company.company_name} · {job.place || 'Addis Ababa'}
+                          {job.positions_count && job.positions_count > 1 ? ` · ${job.positions_count} positions` : ''}
+                        </Text>
+                      )}
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                       <View style={s.gradePill}>
                         <Ionicons name="school-outline" size={12} color="#2563EB" />

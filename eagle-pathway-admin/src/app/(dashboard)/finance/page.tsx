@@ -656,6 +656,11 @@ export default function FinancePage() {
                                                                                                             Job Request Fee ({TUTOR_LISTING_FEE_ETB} ETB)
                                                                                                           </span>
                                                                                                         )}
+                                                                                                        {p.payment_type === 'company_listing' && (
+                                                                                                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200/70 text-[10px] font-bold">
+                                                                                                            Company Listing ({TUTOR_LISTING_FEE_ETB} ETB)
+                                                                                                          </span>
+                                                                                                        )}
                                                                                                       </td>
 
                                                                                                       <td className="px-4 py-3">

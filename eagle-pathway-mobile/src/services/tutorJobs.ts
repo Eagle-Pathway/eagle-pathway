@@ -110,7 +110,7 @@ export const tutorJobsService = {
   async getOpenJobs(): Promise<TutorJobPost[]> {
     const { data, error } = await supabase
       .from('tutor_job_posts')
-      .select('*')
+      .select('*, company:companies(id, company_name, organization_type, logo_url, is_verified)')
       .eq('status', 'open')
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -120,7 +120,7 @@ export const tutorJobsService = {
   async getJobById(jobId: string): Promise<TutorJobPost> {
     const { data, error } = await supabase
       .from('tutor_job_posts')
-      .select('*')
+      .select('*, company:companies(id, company_name, organization_type, logo_url, is_verified)')
       .eq('id', jobId)
       .single();
     if (error) throw error;

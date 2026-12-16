@@ -23,6 +23,7 @@ import {
   GraduationCap,
   BookOpen,
   HeartHandshake,
+  Building2,
 } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -118,7 +119,7 @@ export default function RegisterPage() {
       if (res?.requiresEmailVerification) {
         setAwaitingOtp(true);
       } else {
-        router.push(role === 'tutor' ? '/profile#tutor-details' : '/dashboard');
+        router.push(role === 'tutor' ? '/profile#tutor-details' : role === 'company' ? '/company-profile' : '/dashboard');
       }
     } catch (err: any) {
       const msg = err?.message?.toLowerCase() || '';
@@ -153,21 +154,32 @@ export default function RegisterPage() {
       desc: 'Track student progress',
       icon: HeartHandshake,
     },
+    {
+      id: 'company' as UserRole,
+      title: 'Company / Agency',
+      desc: 'Post tutoring vacancies',
+      icon: Building2,
+    },
   ];
 
   return (
-    <div className="bg-white rounded-3xl p-8 md:p-10 shadow-xl border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
-      <div className="mb-6">
-        <h2 className="text-2xl md:text-3xl font-extrabold text-[#0B2A5B] tracking-tight">
+    <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-xl border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
+      <div className="mb-3">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-[#0B2A5B] tracking-tight">
           Create Account
         </h2>
-        <p className="text-sm text-slate-500 mt-2">
-          Join Eagle Pathway to explore scholarships, connect with tutors, and track your admissions.
+        <p className="text-xs text-slate-500 mt-1">
+          Join Eagle Pathway for scholarships, tutoring, and education opportunities.
         </p>
+        {role === 'company' && (
+          <div className="mt-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200/80 text-indigo-900 text-[11px] leading-snug">
+            <strong>Separate Company Login:</strong> Creates an independent organization account without changing any existing personal account.
+          </div>
+        )}
       </div>
 
       {errorMsg && (
-        <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200/80 flex items-start gap-3 text-red-700 text-xs font-medium leading-relaxed">
+        <div className="mb-3 p-3 rounded-xl bg-red-50 border border-red-200/80 flex items-start gap-2.5 text-red-700 text-xs font-medium leading-snug">
           <AlertCircle size={16} className="text-red-500 flex-shrink-0 mt-0.5" />
           <div className="space-y-2 flex-1">
             <span>{errorMsg}</span>
@@ -232,11 +244,11 @@ export default function RegisterPage() {
       ) : (
         <>
       {/* Role Selection Tabs */}
-      <div className="mb-6">
-        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2.5">
+      <div className="mb-3">
+        <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
           I want to register as:
         </label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {roleCards.map((r) => {
             const isSelected = role === r.id;
             const Icon = r.icon;
@@ -245,17 +257,17 @@ export default function RegisterPage() {
                 key={r.id}
                 type="button"
                 onClick={() => setRole(r.id)}
-                className={`p-3 rounded-2xl border text-center transition-all ${isSelected
+                className={`p-2 rounded-xl border text-center transition-all ${isSelected
                   ? 'border-[#0B2A5B] bg-[#0B2A5B]/5 ring-2 ring-[#0B2A5B]/20 text-[#0B2A5B]'
                   : 'border-slate-200 hover:border-slate-300 text-slate-600'
                   }`}
               >
                 <Icon
-                  size={20}
-                  className={`mx-auto mb-1.5 ${isSelected ? 'text-[#0B2A5B]' : 'text-slate-400'}`}
+                  size={16}
+                  className={`mx-auto mb-1 ${isSelected ? 'text-[#0B2A5B]' : 'text-slate-400'}`}
                 />
-                <p className="text-xs font-bold">{r.title}</p>
-                <p className="text-[10px] text-slate-500 truncate">{r.desc}</p>
+                <p className="text-[11px] font-bold leading-tight">{r.title}</p>
+                <p className="text-[10px] text-slate-500 truncate mt-0.5">{r.desc}</p>
               </button>
             );
           })}
@@ -263,7 +275,7 @@ export default function RegisterPage() {
       </div>
 
       {/* Continue with Google */}
-      <div className="mb-6 space-y-4">
+      <div className="mb-3 space-y-2.5">
         <button
           type="button"
           onClick={async () => {
@@ -281,7 +293,7 @@ export default function RegisterPage() {
             }
           }}
           disabled={isGoogleLoading || loading}
-          className="w-full py-3 px-4 rounded-xl border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold shadow-xs flex items-center justify-center gap-3 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full py-2 px-4 rounded-xl border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-xs flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isGoogleLoading ? (
             <>
@@ -322,80 +334,86 @@ export default function RegisterPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Full Name
-          </label>
-          <div className="relative">
-            <User size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Abebe Kebede"
-              required
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
-            />
+      <form onSubmit={handleSubmit} className="space-y-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              {role === 'company' ? 'Company / Agency Name' : 'Full Name'}
+            </label>
+            <div className="relative">
+              {role === 'company' ? (
+                <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              ) : (
+                <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              )}
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder={role === 'company' ? 'Horizon Tutoring Agency' : 'Abebe Kebede'}
+                required
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
+              />
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Email Address
-          </label>
-          <div className="relative">
-            <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
-            />
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              {role === 'company' ? 'Company Email Address' : 'Email Address'}
+            </label>
+            <div className="relative">
+              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={role === 'company' ? 'company@gmail.com' : 'you@example.com'}
+                required
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
+              />
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Phone Number
-          </label>
-          <div className="relative">
-            <Phone size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+251 91 234 5678"
-              required
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
-            />
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              {role === 'company' ? 'Company / Office Phone' : 'Phone Number'}
+            </label>
+            <div className="relative">
+              <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+251 91 234 5678"
+                required
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
+              />
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Password (min 6 characters)
-          </label>
-          <div className="relative">
-            <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              minLength={6}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
-            />
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              Password (min 6 chars)
+            </label>
+            <div className="relative">
+              <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                minLength={6}
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
+              />
+            </div>
           </div>
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full mt-2 py-3.5 px-4 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-sm font-bold shadow-lg shadow-[#0B2A5B]/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
+          className="w-full mt-1 py-2.5 px-4 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#0B2A5B]/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
         >
           {loading ? (
             <Loader2 size={18} className="animate-spin text-[#C9A84C]" />
@@ -408,7 +426,7 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <div className="mt-6 pt-5 border-t border-slate-100 text-center">
+      <div className="mt-3 pt-3 border-t border-slate-100 text-center">
         <p className="text-xs text-slate-500">
           Already registered?{' '}
           <Link

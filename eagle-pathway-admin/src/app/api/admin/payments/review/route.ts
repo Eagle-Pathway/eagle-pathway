@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
         } catch (emailErr) {
           console.error('[PaymentsReview] Approval email dispatch error:', emailErr);
         }
-      } else if (paymentType !== 'job_post_fee') {
+      } else if (paymentType !== 'job_post_fee' && paymentType !== 'company_listing') {
         await adminSupabase.from('notifications').insert({
           user_id: targetUserId,
           type: 'application_update',
@@ -84,14 +84,17 @@ export async function POST(req: NextRequest) {
     } else if (outcome === 'rejected' && targetUserId) {
       await adminSupabase.from('notifications').insert({
         user_id: targetUserId,
-        type: 'application_update',
+        type: paymentType === 'company_listing' ? 'company_listing_update' : 'application_update',
         title: 'Payment Verification Issue ⚠️',
         body:
           paymentType === 'tutor_listing'
             ? `Your ${TUTOR_LISTING_FEE_ETB} ETB tutor listing receipt could not be verified. Please check your details and retry on Tutor Activation.`
+            : paymentType === 'company_listing'
+            ? `Your ${TUTOR_LISTING_FEE_ETB} ETB company registration receipt could not be verified. Please review the reason and submit a clear receipt on Company Activation.`
             : paymentType === 'job_post_fee'
             ? `Your ${TUTOR_LISTING_FEE_ETB} ETB job request receipt could not be verified. Please check your details or send your screenshot on Telegram (@eagle_tutorials_services).`
             : 'Your payment receipt could not be verified. Please check your transaction details and re-submit.',
+        data: paymentType === 'company_listing' ? { url: '/company-activation' } : {},
         is_read: false,
       });
     }

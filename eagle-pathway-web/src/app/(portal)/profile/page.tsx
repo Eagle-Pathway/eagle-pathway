@@ -109,10 +109,30 @@ export default function ProfilePage() {
 
   const role = (user?.role || 'student').toLowerCase();
   const activeRole = ((user as any)?.active_role || '').toLowerCase();
-  const isTutor = role === 'tutor' || activeRole === 'tutor';
-  const isParent = role === 'parent' || activeRole === 'parent';
+  const isCompany = role === 'company';
+  const isTutor = !isCompany && (role === 'tutor' || activeRole === 'tutor');
+  const isParent = !isCompany && (role === 'parent' || activeRole === 'parent');
   const isAdmin = role === 'admin' || activeRole === 'admin';
-  const isStudent = !isTutor && !isParent && !isAdmin;
+  const isStudent = !isCompany && !isTutor && !isParent && !isAdmin;
+
+  if (isCompany) {
+    return (
+      <div className="max-w-xl mx-auto py-12 px-4 text-center space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs space-y-4">
+          <h1 className="text-xl font-bold text-slate-900">Company Profile Workspace</h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Company accounts use the dedicated organization profile page for registration details, TIN/license uploads, and Telegram settings.
+          </p>
+          <Link
+            href="/company-profile"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-blue text-white text-xs font-bold hover:bg-brand-blue/90"
+          >
+            <span>Open Company Profile</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   useEffect(() => {
     if (user) {

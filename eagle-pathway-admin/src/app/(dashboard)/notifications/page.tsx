@@ -221,9 +221,11 @@ export default function NotificationsPage() {
                     name="audience" value={formData.audience} onChange={handleChange}
                     className="w-full pl-9 pr-3 py-2 bg-white rounded-xl border border-slate-200/80 focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue text-xs text-slate-900 font-medium outline-none cursor-pointer"
                   >
-                    <option value="all">Everyone (Students & Tutors)</option>
+                    <option value="all">Everyone</option>
                     <option value="student">Students Only</option>
+                    <option value="parent">Parents Only</option>
                     <option value="tutor">Tutors Only</option>
+                    <option value="company">Companies Only</option>
                   </select>
                 </div>
               </div>

@@ -74,25 +74,33 @@ export default function TutorProfilePage() {
       if (!tutorId) return;
       try {
         const [{ data: tData, error: tErr }, { data: rData }] = await Promise.all([
-          supabase
-            .from('tutors')
-            .select('*, user:users(*)')
-            .eq('id', tutorId)
-            .eq('is_verified', true)
-            .eq('listing_payment_status', 'paid')
-            .maybeSingle(),
+          supabase.rpc('get_public_tutor_directory', { p_tutor_id: tutorId }),
           supabase
             .from('tutor_reviews')
-            .select('*, student:users(*)')
+            .select('id, tutor_id, student_id, rating, comment, created_at, student:users(full_name, avatar_url)')
             .eq('tutor_id', tutorId)
             .order('created_at', { ascending: false }),
         ]);
 
         if (tErr) throw tErr;
-        setTutor(tData as any);
+        const firstRow = Array.isArray(tData) && tData.length > 0 ? (tData[0] as any) : null;
+        const normalizedTutor = firstRow
+          ? {
+              ...firstRow,
+              user: {
+                id: firstRow.user_id,
+                full_name: firstRow.full_name,
+                avatar_url: firstRow.avatar_url,
+                university_name: firstRow.university_name,
+                city: firstRow.city,
+                interested_subjects: firstRow.interested_subjects,
+              },
+            }
+          : null;
+        setTutor(normalizedTutor as any);
         setReviews((rData as any) || []);
 
-        const subjectsList = getTutorSubjects(tData);
+        const subjectsList = getTutorSubjects(normalizedTutor);
         if (subjectsList.length > 0) {
           setSelectedSubject((curr) => curr || subjectsList[0]);
         }
@@ -374,7 +382,7 @@ export default function TutorProfilePage() {
           </div>
         </div>
 
-        {/* Right 1 Column: Interactive Booking Checkout */}
+        {/* Right 1 Column: Interactive Booking Checkout (Hidden for Company Accounts) */}
         <div className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs sticky top-24 space-y-5">
           <div className="border-b border-slate-100 pb-3">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Session Pricing</p>
@@ -384,7 +392,20 @@ export default function TutorProfilePage() {
             </div>
           </div>
 
-          {bookingSuccess ? (
+          {user?.role === 'company' ? (
+            <div className="p-5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+              <h3 className="text-sm font-bold text-indigo-950">Recruit Through Company Vacancies</h3>
+              <p className="text-xs text-indigo-900 leading-relaxed">
+                Publish a tutoring vacancy from your company workspace so verified instructors apply with their resume summary, phone, and Telegram contact details.
+              </p>
+              <Link
+                href="/company-vacancies"
+                className="inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl bg-brand-blue text-white text-xs font-bold hover:bg-brand-blue/90"
+              >
+                Open Vacancies &amp; Applicants
+              </Link>
+            </div>
+          ) : bookingSuccess ? (
             <div className="p-5 rounded-xl bg-emerald-50 border border-emerald-200/70 text-center space-y-3">
               <CheckCircle2 size={36} className="text-emerald-600 mx-auto" />
               <h3 className="text-sm font-bold text-emerald-950">Booking Request Submitted!</h3>

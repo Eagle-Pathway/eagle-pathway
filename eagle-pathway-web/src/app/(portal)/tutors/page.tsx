@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { TutorCardSkeleton } from '@/components/ui/Skeletons';
 import Avatar from '@/components/ui/Avatar';
+import { getErrorMessage } from '@/utils/errorHandler';
+import { AlertCircle } from 'lucide-react';
 
 function getTutorSubjects(tData: any): string[] {
   if (Array.isArray(tData?.subjects) && tData.subjects.length > 0) {
@@ -38,6 +40,7 @@ function TutorsContent() {
 
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState(queryParam);
@@ -53,20 +56,32 @@ function TutorsContent() {
   useEffect(() => {
     async function fetchTutors() {
       try {
-        const { data, error } = await supabase
-          .from('tutors')
-          .select('*, user:users(*)')
-          .eq('is_verified', true)
-          .eq('listing_payment_status', 'paid')
-          .order('rating', { ascending: false });
+        setDirectoryError(null);
+        const { data, error } = await supabase.rpc('get_public_tutor_directory', {
+          p_tutor_id: null,
+        });
 
         if (error) throw error;
-        const activeOnly = ((data as any[]) || []).filter(
-          (row) => !row?.user?.is_suspended && !row?.user?.is_archived && row?.user?.role !== 'archived'
-        );
-        setTutors(activeOnly as any);
-      } catch (err) {
-        console.warn('Fetch tutors error:', err);
+        const normalized = ((data as any[]) || []).map((row) => ({
+          ...row,
+          user: {
+            id: row.user_id,
+            full_name: row.full_name,
+            avatar_url: row.avatar_url,
+            university_name: row.university_name,
+            city: row.city,
+            interested_subjects: row.interested_subjects,
+          },
+        }));
+        setTutors(normalized as any);
+      } catch (err: any) {
+        const msg = err?.message || '';
+        if (msg.toLowerCase().includes('company profile verification') || err?.code === '42501') {
+          setDirectoryError('Complete your company profile verification and 999 ETB activation to browse verified tutors.');
+        } else {
+          setDirectoryError(getErrorMessage(err));
+        }
+        setTutors([]);
       } finally {
         setLoading(false);
       }
@@ -172,7 +187,26 @@ function TutorsContent() {
       </div>
 
       {/* Tutors Grid */}
-      {loading ? (
+      {directoryError && !loading ? (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-3">
+          <AlertCircle className="w-8 h-8 text-amber-600 mx-auto" />
+          <p className="text-xs font-semibold text-amber-950 max-w-md mx-auto">{directoryError}</p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <Link
+              href="/company-profile"
+              className="px-4 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-100"
+            >
+              Company Profile
+            </Link>
+            <Link
+              href="/company-activation"
+              className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700"
+            >
+              999 ETB Activation
+            </Link>
+          </div>
+        </div>
+      ) : loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <TutorCardSkeleton key={i} />

@@ -1,5 +1,5 @@
 // ─── USER & DOMAIN TYPES ──────────────────────────────────────────────────
-export type UserRole = 'student' | 'parent' | 'tutor' | 'admin' | 'archived';
+export type UserRole = 'student' | 'parent' | 'tutor' | 'company' | 'admin' | 'archived';
 
 export type PaymentStatus = 'pending' | 'completed' | 'failed' | 'refunded';
 
@@ -432,6 +432,11 @@ export interface TutorJobPost {
   created_at: string;
   updated_at: string;
   posted_by: string;
+  company_id?: string | null;
+  poster_type?: 'parent' | 'company' | 'admin' | string;
+  vacancy_title?: string | null;
+  employment_type?: string | null;
+  positions_count?: number | null;
   place: string;
   grade: string;
   subjects: string[];
@@ -448,6 +453,13 @@ export interface TutorJobPost {
   payment_id?: string | null;
   notification_sent?: boolean;
   posted_by_user?: User;
+  company?: {
+    id: string;
+    company_name: string;
+    organization_type: string;
+    logo_url?: string | null;
+    is_verified?: boolean;
+  } | null;
 }
 
 // ─── TUTOR JOB APPLICATION ───────────────────────────────────────────────────

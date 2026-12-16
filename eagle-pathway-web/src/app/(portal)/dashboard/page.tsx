@@ -1,4 +1,5 @@
 'use client';
+import CompanyDashboardPanel from '@/components/dashboard/CompanyDashboardPanel';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -154,6 +155,9 @@ export default function DashboardPage() {
             .eq('listing_payment_status', 'paid')
             .limit(3);
           setTutors((tutorList as any) || []);
+        } else if (role === 'company') {
+          setLoading(false);
+          return;
         } else {
           // Load Student Data
           const [
@@ -209,6 +213,19 @@ export default function DashboardPage() {
   const firstName = user?.full_name ? user.full_name.split(' ')[0] : 'Scholar';
   const hour = new Date().getHours();
   const timeGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
+  // ==========================================
+  // COMPANY DASHBOARD
+  // ==========================================
+  if (role === 'company') {
+    return (
+      <CompanyDashboardPanel
+        userId={user?.id}
+        fullName={user?.full_name}
+        timeGreeting={timeGreeting}
+      />
+    );
+  }
 
   // ==========================================
   // TUTOR DASHBOARD

@@ -22,6 +22,7 @@ import { useParentStore } from '@/store/parentStore';
 // Role-specific home components
 import { StudentHome } from './components/StudentHome';
 import { TutorHome } from './components/TutorHome';
+import { CompanyHome } from './components/CompanyHome';
 import { ParentHome } from './components/ParentHome';
 
 export default function HomeScreen() {
@@ -65,6 +66,7 @@ export default function HomeScreen() {
   const activeRole = getUserRole(user).toLowerCase();
   const isTutor = activeRole === 'tutor';
   const isParent = activeRole === 'parent';
+  const isCompany = activeRole === 'company';
 
   const load = async () => {
     if (!user) return;
@@ -78,7 +80,7 @@ export default function HomeScreen() {
       dataTasks.push(loadLinkedStudents(user.id));
       dataTasks.push(loadLinkedStudentApplications(user.id));
       dataTasks.push(loadLinkedStudentBookings(user.id));
-    } else {
+    } else if (!isCompany) {
       dataTasks.push(loadBookings(user.id));
       dataTasks.push(loadApplications(user.id));
       dataTasks.push(loadTasks(user.id));
@@ -150,6 +152,19 @@ export default function HomeScreen() {
   const firstName = user?.full_name?.split(' ')[0] || 'there';
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  if (isCompany) {
+    return (
+      <CompanyHome
+        user={user}
+        firstName={firstName}
+        greeting={greeting}
+        unreadCount={unreadCount}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      />
+    );
+  }
 
   if (isParent) {
     return (

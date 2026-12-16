@@ -33,6 +33,19 @@ export async function POST(req: NextRequest) {
     const cleanMethod = method === 'cbe' ? 'cbe' : 'telebirr';
     const adminSupabase = getStrictAdminClient();
 
+    const { data: targetUserRow } = await adminSupabase
+      .from('users')
+      .select('role')
+      .eq('id', tutorUserId)
+      .maybeSingle();
+
+    if (targetUserRow?.role === 'company' || targetUserRow?.role === 'parent') {
+      return NextResponse.json(
+        { error: 'Company and Parent accounts cannot be activated as Tutor listings.' },
+        { status: 400 }
+      );
+    }
+
     const { data: rpcResult, error: rpcErr } = await adminSupabase.rpc('admin_process_fee_payment', {
       p_action: action === 'refund' ? 'refund' : 'approve',
       p_payment_type: 'tutor_listing',
@@ -89,7 +102,7 @@ export async function POST(req: NextRequest) {
             ...(userUpdates || {}),
             is_verified: true,
           };
-          if (userProfile.role !== 'admin' && userProfile.role !== 'tutor') {
+          if (userProfile.role === 'student') {
             patch.role = 'tutor';
             patch.active_role = 'tutor';
             patch.roles = ['tutor'];

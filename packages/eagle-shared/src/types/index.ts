@@ -1,5 +1,5 @@
 // ─── USER ────────────────────────────────────────────────────────────────────
-export type UserRole = 'student' | 'parent' | 'tutor' | 'admin' | 'archived';
+export type UserRole = 'student' | 'parent' | 'tutor' | 'company' | 'admin' | 'archived';
 
 export interface User {
   id: string;
@@ -355,7 +355,13 @@ export type NotificationType =
   | 'tutor_listing_activated'
   | 'tutor_hired'
   | 'tutor_job_alert'
-  | 'tutor_application_update';
+  | 'tutor_application_update'
+  | 'company_listing_activated'
+  | 'company_listing_update'
+  | 'company_new_applicant'
+  | 'company_vacancy_approved'
+  | 'company_vacancy_rejected'
+  | 'company_directory_invite';
 
 export interface Notification {
   id: string;
@@ -401,5 +407,84 @@ export interface SuccessStory {
   telegram_voice_url?: string | null;
   is_published?: boolean;
   created_at: string;
+}
+
+// ─── COMPANY ─────────────────────────────────────────────────────────────────
+export type CompanyOrganizationType =
+  | 'tutoring_center'
+  | 'education_agency'
+  | 'school_academy'
+  | 'exam_prep'
+  | 'other';
+
+export type CompanyVerificationStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+
+export interface Company {
+  id: string;
+  user_id: string;
+  company_name: string;
+  organization_type: CompanyOrganizationType;
+  representative_name: string;
+  representative_title?: string | null;
+  contact_phone: string;
+  contact_email: string;
+  telegram_username?: string | null;
+  telegram_channel_url?: string | null;
+  city_location: string;
+  overview: string;
+  focus_subjects: string[];
+  logo_url?: string | null;
+  has_formal_registration: boolean;
+  tin_number?: string | null;
+  business_license_url?: string | null;
+  tin_certificate_url?: string | null;
+  is_verified: boolean;
+  verification_status: CompanyVerificationStatus;
+  listing_payment_status: TutorListingPaymentStatus;
+  listing_fee_amount: number;
+  listing_paid_at?: string | null;
+  listing_payment_id?: string | null;
+  can_direct_publish: boolean;
+  activation_notified_at?: string | null;
+  admin_notes?: string | null;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: User;
+}
+
+export interface CompanyAuditLog {
+  id: string;
+  company_id: string;
+  actor_user_id?: string | null;
+  action: string;
+  reason?: string | null;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+  actor?: Pick<User, 'id' | 'full_name' | 'email'> | null;
+}
+
+export interface CompanyApplicantDossier {
+  id: string;
+  job_post_id: string;
+  applicant_id: string;
+  status: 'pending' | 'contacted' | 'hired' | 'rejected';
+  created_at: string;
+  full_name: string;
+  avatar_url?: string | null;
+  is_verified: boolean;
+  university_name?: string | null;
+  cgpa?: string | null;
+  subjects: string[];
+  teaching_experience?: string | null;
+  bio?: string | null;
+  rating?: number | null;
+  total_sessions?: number | null;
+  cover_letter?: string | null;
+  proposed_hourly_rate?: number | null;
+  phone_number?: string | null;
+  telegram_username?: string | null;
+  city?: string | null;
 }
 

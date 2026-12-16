@@ -17,6 +17,19 @@ export async function POST(request: NextRequest) {
 
     const adminSupabase = getStrictAdminClient();
 
+    const { data: existingUser } = await adminSupabase
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (existingUser?.role === 'company' || existingUser?.role === 'parent') {
+      return NextResponse.json(
+        { error: 'Company and Parent accounts cannot be converted into Tutor accounts.' },
+        { status: 400 }
+      );
+    }
+
     // Preserve custom pricing and enforce 999 ETB payment gate before allowing verification
     const { data: existingTutor } = await adminSupabase
       .from('tutors')
@@ -73,17 +86,11 @@ export async function POST(request: NextRequest) {
       .update(updatePayload)
       .eq('tutor_id', userId);
 
-    const { data: existingUser } = await adminSupabase
-      .from('users')
-      .select('role')
-      .eq('id', userId)
-      .maybeSingle();
-
     const finalUserUpdates: Record<string, any> = {
       ...(userUpdates || {}),
       is_verified: isVerified,
     };
-    if (isVerified && existingUser?.role !== 'admin' && existingUser?.role !== 'tutor') {
+    if (isVerified && existingUser?.role === 'student') {
       finalUserUpdates.role = 'tutor';
       finalUserUpdates.active_role = 'tutor';
       finalUserUpdates.roles = ['tutor'];

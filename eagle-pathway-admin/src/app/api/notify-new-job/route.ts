@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
     const supabase = getStrictAdminClient();
 
-    // 1. Get the job post
+    // 1. Get the job post & claim idempotent publication epoch if available
     const { data: job, error: jobError } = await supabase
       .from('tutor_job_posts')
       .select('*')
@@ -26,6 +26,20 @@ export async function POST(req: NextRequest) {
       .single();
     if (jobError || !job) {
       return NextResponse.json({ error: 'Job post not found' }, { status: 404 });
+    }
+
+    const epoch = Math.max(Number((job as any).publication_epoch || 1), 1);
+    const { error: claimErr } = await supabase
+      .from('tutor_job_publication_events')
+      .insert({
+        job_post_id: job.id,
+        publication_epoch: epoch,
+        dispatched_by: authResult.userId || null,
+        tutor_count: 0,
+      });
+
+    if (claimErr?.code === '23505') {
+      return NextResponse.json({ success: true, skipped: true, reason: 'Already notified for this publication epoch' });
     }
 
     // 2. Get all currently active (verified AND 999 ETB-paid AND non-suspended) tutor user IDs
@@ -63,6 +77,17 @@ export async function POST(req: NextRequest) {
 
       const { error: notifError } = await supabase.from('notifications').insert(inAppNotifs);
       if (notifError) console.error('Failed to insert in-app notifications:', notifError);
+    }
+
+    if ((job as any).poster_type === 'company' && job.posted_by) {
+      await supabase.from('notifications').insert({
+        user_id: job.posted_by,
+        type: 'company_vacancy_approved',
+        title: 'Vacancy Approved & Published 🚀',
+        body: `Your vacancy "${(job as any).vacancy_title || `${job.grade} — ${job.subjects?.[0] || 'Tutoring'}`}" is now live to verified tutors.`,
+        data: { url: '/company-vacancies', job_post_id: job.id },
+        is_read: false,
+      });
     }
 
     // 4. Get push tokens strictly for verified, paid, active tutors

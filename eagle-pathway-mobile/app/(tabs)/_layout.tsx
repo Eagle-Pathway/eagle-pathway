@@ -112,8 +112,8 @@ export default function TabLayout() {
         options={{
           tabBarIcon: ({ focused }) => (
             <TabIcon
-              icon={activeRole === 'tutor' ? 'grid-outline' : 'home-outline'}
-              label={activeRole === 'tutor' ? 'Dashboard' : 'Home'}
+              icon={activeRole === 'tutor' ? 'grid-outline' : activeRole === 'company' ? 'business-outline' : 'home-outline'}
+              label={activeRole === 'tutor' ? 'Dashboard' : activeRole === 'company' ? 'Company' : 'Home'}
               focused={focused}
             />
           ),
@@ -124,8 +124,8 @@ export default function TabLayout() {
         options={{
           tabBarIcon: ({ focused }) => (
             <TabIcon
-              icon={activeRole === 'tutor' ? 'briefcase-outline' : 'search-outline'}
-              label={activeRole === 'tutor' ? 'Jobs' : 'Explore'}
+              icon={activeRole === 'tutor' ? 'briefcase-outline' : activeRole === 'company' ? 'people-outline' : 'search-outline'}
+              label={activeRole === 'tutor' ? 'Jobs' : activeRole === 'company' ? 'Tutors' : 'Explore'}
               focused={focused}
               dot={activeRole === 'tutor' && openJobsCount > 0}
             />
@@ -137,8 +137,8 @@ export default function TabLayout() {
         options={{
           tabBarIcon: ({ focused }) => (
             <TabIcon
-              icon={activeRole === 'tutor' ? 'wallet-outline' : 'flash-outline'}
-              label={activeRole === 'tutor' ? 'Earnings' : 'Activity'}
+              icon={activeRole === 'tutor' ? 'wallet-outline' : activeRole === 'company' ? 'briefcase-outline' : 'flash-outline'}
+              label={activeRole === 'tutor' ? 'Earnings' : activeRole === 'company' ? 'Vacancies' : 'Activity'}
               focused={focused}
             />
           ),
@@ -165,7 +165,7 @@ export default function TabLayout() {
       <Tabs.Screen name="bookings" options={{ href: null }} />
       <Tabs.Screen name="assistant" options={{ href: null, tabBarStyle: { display: 'none' } }} />
     </Tabs>
-      {!isAssistant && <AiAssistantFAB />}
+      {!isAssistant && activeRole !== 'company' && <AiAssistantFAB />}
     </>
   );
 }

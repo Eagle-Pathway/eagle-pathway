@@ -135,8 +135,16 @@ export function TutorJobDetailScreen() {
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 140 }}>
-        <Text style={s.title}>Tutor at {job.place}</Text>
-        <Text style={s.subtitle}>{job.grade}</Text>
+        <Text style={s.title}>
+          {job.poster_type === 'company' && job.vacancy_title
+            ? job.vacancy_title
+            : `Tutor at ${job.place}`}
+        </Text>
+        <Text style={s.subtitle}>
+          {job.poster_type === 'company' && job.company?.company_name
+            ? `${job.company.company_name} · ${job.grade}${job.positions_count && job.positions_count > 1 ? ` · ${job.positions_count} Seats` : ''}`
+            : job.grade}
+        </Text>
 
         <View style={s.detailCard}>
           <DetailRow icon={<Ionicons name="location-outline" size={17} color={Colors.blue} />} label="Place" value={job.place} />
