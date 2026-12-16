@@ -466,6 +466,8 @@ export interface TutorJobApplication {
   phone_number?: string;
   telegram_username?: string;
   cgpa?: string;
+  cover_letter?: string;
+  proposed_hourly_rate?: number | null;
   grade10_result_url?: string;
   grade12_result_url?: string;
   transcript_url?: string;

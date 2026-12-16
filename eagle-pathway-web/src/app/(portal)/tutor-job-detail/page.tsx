@@ -1,15 +1,17 @@
 'use client';
 
 import { Suspense, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 
 function TutorJobDetailRedirect() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
-    router.replace('/tutor-jobs');
-  }, [router]);
+    const jobId = searchParams.get('jobId') || searchParams.get('id');
+    router.replace(jobId ? `/tutor-jobs?jobId=${encodeURIComponent(jobId)}` : '/tutor-jobs');
+  }, [router, searchParams]);
 
   return (
     <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">

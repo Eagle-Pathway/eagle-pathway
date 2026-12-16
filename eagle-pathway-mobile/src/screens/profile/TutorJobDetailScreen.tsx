@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Share,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -11,17 +11,11 @@ import { useTutorJobStore } from '@/store/tutorJobStore';
 import { tutorJobsService } from '@/services/tutorJobs';
 import { supabase } from '@/services/supabase';
 import { useAuthStore } from '@/store/authStore';
-import { TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
-
-function toEATDisplay(utcTime: string): string {
-  if (!utcTime) return '';
-  const [h, m] = utcTime.split(':');
-  const hNum = parseInt(h, 10);
-  const eatH = (hNum + 3) % 24;
-  const period = eatH >= 12 ? 'PM' : 'AM';
-  const displayH = eatH % 12 || 12;
-  return `${displayH}:${m} ${period} EAT`;
-}
+import {
+  TUTOR_LISTING_FEE_ETB,
+  formatJobStartTime,
+  getTutorJobShareUrl,
+} from '@eagle-pathway/shared';
 
 export function TutorJobDetailScreen() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
@@ -117,6 +111,18 @@ export function TutorJobDetailScreen() {
   const approval = tutorJobsService.getTutorApprovalStatus(user, tutorApplication, tutorProfile);
   const showApply = !hasApplied && job.status === 'open';
 
+  const handleShareJob = async () => {
+    const shareUrl = getTutorJobShareUrl(job.id);
+    try {
+      await Share.share({
+        message: `Tutoring Opportunity: Grade ${job.grade} (${job.subjects?.join(', ') || 'All Subjects'}) in ${job.place} · ${job.hourly_rate} ETB/hr\nView & Apply: ${shareUrl}`,
+        url: shareUrl,
+      });
+    } catch {
+      // Cancelled or share unavailable
+    }
+  };
+
   return (
     <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
       <View style={s.header}>
@@ -124,7 +130,9 @@ export function TutorJobDetailScreen() {
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Job Details</Text>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity onPress={handleShareJob} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Share job link">
+          <Ionicons name="share-social-outline" size={22} color={Colors.blue} />
+        </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 140 }}>
         <Text style={s.title}>Tutor at {job.place}</Text>
@@ -136,7 +144,7 @@ export function TutorJobDetailScreen() {
           <DetailRow icon={<Ionicons name="book-outline" size={17} color={Colors.blue} />} label="Subjects" value={job.subjects?.join(', ')} />
           <DetailRow icon={<Ionicons name="time-outline" size={17} color={Colors.blue} />} label="Session" value={`${job.session_hours} hrs/day`} />
           <DetailRow icon={<Ionicons name="calendar-outline" size={17} color={Colors.blue} />} label="Days" value={`${job.days_per_week} days/week`} />
-          <DetailRow icon={<Ionicons name="alarm-outline" size={17} color={Colors.blue} />} label="Start Time" value={toEATDisplay(job.start_time)} />
+          <DetailRow icon={<Ionicons name="alarm-outline" size={17} color={Colors.blue} />} label="Start Time" value={formatJobStartTime(job.start_time)} />
           <DetailRow icon={<Ionicons name="cash-outline" size={17} color={Colors.goldDark} />} label="Hourly Rate" value={`${job.hourly_rate} ETB/hr`} highlight />
           <DetailRow 
             icon={<Ionicons name="people-outline" size={17} color="#7C3AED" />} 

@@ -4,6 +4,8 @@ import {
   calculateTutorLedgerSummary,
   getTutorActivationDisplayState,
   NEW_CLIENT_COMMISSION_RATE,
+  formatJobStartTime,
+  getTutorJobShareUrl,
 } from '@eagle-pathway/shared';
 import { resolveNotificationRoute } from '../utils/deepLink';
 
@@ -95,5 +97,24 @@ describe('Notification deep linking for tutor marketplace events', () => {
     expect(resolveNotificationRoute(null, 'tutor_hired')).toEqual({
       pathname: '/(tabs)/bookings',
     });
+  });
+});
+
+describe('Tutor job time formatting & public share links', () => {
+  it('formats Ethiopian LT strings without undefined bugs while converting bare HH:MM to EAT', () => {
+    expect(formatJobStartTime('11 LT')).toBe('11 LT');
+    expect(formatJobStartTime('4:00 PM (10:00 LT)')).toBe('4:00 PM (10:00 LT)');
+    expect(formatJobStartTime('14:30')).toBe('5:30 PM EAT');
+    expect(formatJobStartTime('06:15:00')).toBe('9:15 AM EAT');
+    expect(formatJobStartTime('')).toBe('Flexible');
+    expect(formatJobStartTime(null)).toBe('Flexible');
+  });
+
+  it('builds valid public share URLs for tutor jobs', () => {
+    expect(getTutorJobShareUrl('9f6bc929-d1d4-48ae-b3be-b516de939d16')).toBe(
+      'https://web.eaglespathway.com/jobs/9f6bc929-d1d4-48ae-b3be-b516de939d16'
+    );
+    expect(getTutorJobShareUrl('  abc-123  ')).toBe('https://web.eaglespathway.com/jobs/abc-123');
+    expect(getTutorJobShareUrl('')).toBe('https://web.eaglespathway.com/jobs');
   });
 });

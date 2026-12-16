@@ -40,6 +40,8 @@ export function JobApplicationScreen() {
     phoneNumber: '',
     telegramUsername: '',
     cgpa: '',
+    coverLetter: '',
+    proposedHourlyRate: '',
   });
 
   const [grade10, setGrade10] = useState<{ uri: string; name: string } | null>(null);
@@ -70,17 +72,26 @@ export function JobApplicationScreen() {
 
   useEffect(() => {
     if (user) {
-      setForm({
+      setForm(prev => ({
+        ...prev,
         educationStatus: user.academic_summary || '',
         livingAddress: (user as any).living_address || '',
         universityName: (user as any).university_name || '',
         phoneNumber: (user as any).phone_number || user.phone || '',
         telegramUsername: (user as any).telegram_username || '',
         cgpa: (user as any).cgpa || '',
-      });
+      }));
       loadTutorApplication(user.id);
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    if (tutorProfile?.hourly_rate) {
+      setForm(prev =>
+        prev.proposedHourlyRate ? prev : { ...prev, proposedHourlyRate: String(tutorProfile.hourly_rate) }
+      );
+    }
+  }, [tutorProfile?.hourly_rate]);
 
   useEffect(() => {
     if (user) {
@@ -145,6 +156,9 @@ export function JobApplicationScreen() {
       if (jobId) {
         // Applying for a specific job
         const existingApp = useTutorJobStore.getState().tutorApplication;
+        const parsedRate = form.proposedHourlyRate.trim()
+          ? Math.round(Number(form.proposedHourlyRate))
+          : tutorProfile?.hourly_rate || undefined;
         await applyForJob({
           jobPostId: jobId,
           applicantId: user.id,
@@ -154,6 +168,8 @@ export function JobApplicationScreen() {
           phoneNumber: form.phoneNumber,
           telegramUsername: form.telegramUsername,
           cgpa: form.cgpa,
+          coverLetter: form.coverLetter.trim() || undefined,
+          proposedHourlyRate: parsedRate && !Number.isNaN(parsedRate) && parsedRate > 0 ? parsedRate : undefined,
           grade10Uri: grade10?.uri,
           grade10Name: grade10?.name,
           grade12Uri: grade12?.uri,
@@ -284,6 +300,24 @@ export function JobApplicationScreen() {
             <InputField label="Phone Number" value={form.phoneNumber} onChange={v => setForm({ ...form, phoneNumber: v })} keyboardType="phone-pad" placeholder="e.g. +251911223344" />
             <InputField label="Telegram Username" value={form.telegramUsername} onChange={v => setForm({ ...form, telegramUsername: v })} placeholder="your_username (without @)" prefix="@" />
             <InputField label="CGPA" value={form.cgpa} onChange={v => setForm({ ...form, cgpa: v })} placeholder="e.g. 3.5" />
+            {jobId && (
+              <>
+                <InputField
+                  label="Proposed Hourly Rate (ETB/hr)"
+                  value={form.proposedHourlyRate}
+                  onChange={v => setForm({ ...form, proposedHourlyRate: v })}
+                  keyboardType="numeric"
+                  placeholder="e.g. 500"
+                />
+                <InputField
+                  label="Cover Note & Teaching Pitch (Optional)"
+                  value={form.coverLetter}
+                  onChange={v => setForm({ ...form, coverLetter: v })}
+                  multiline
+                  placeholder="Briefly introduce your teaching experience, subject mastery, and availability..."
+                />
+              </>
+            )}
           </View>
         )}
 

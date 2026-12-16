@@ -11,23 +11,14 @@ import { useAuthStore } from '@/store/authStore';
 import { useTutorJobStore } from '@/store/tutorJobStore';
 
 import { withTimeout } from '@/utils/asyncUtils';
+import { formatJobStartTime } from '@eagle-pathway/shared';
 
 const STATUS_CONFIG: Record<string, { iconName: keyof typeof Ionicons.glyphMap; label: string; color: string; bg: string }> = {
   pending: { iconName: 'time-outline', label: 'Pending', color: '#b45309', bg: '#fffbeb' },
-  contacted: { iconName: 'chatbubble-outline', label: 'Contacted', color: '#1d4ed8', bg: '#eff6ff' },
+  contacted: { iconName: 'chatbubble-outline', label: 'Shortlisted', color: '#1d4ed8', bg: '#eff6ff' },
   hired: { iconName: 'checkmark-circle-outline', label: 'Hired', color: '#15803d', bg: '#f0fdf4' },
   rejected: { iconName: 'close-circle-outline', label: 'Rejected', color: '#dc2626', bg: '#fef2f2' },
 };
-
-function toEATDisplay(utcTime: string): string {
-  if (!utcTime) return '';
-  const [h, m] = utcTime.split(':');
-  const hNum = parseInt(h, 10);
-  const eatH = (hNum + 3) % 24;
-  const period = eatH >= 12 ? 'PM' : 'AM';
-  const displayH = eatH % 12 || 12;
-  return `${displayH}:${m} ${period} EAT`;
-}
 
 export function MyApplicationsScreen() {
   const { user } = useAuthStore();
@@ -98,7 +89,7 @@ export function MyApplicationsScreen() {
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Ionicons name="time-outline" size={13} color={Colors.textSecondary} />
-                      <Text style={profStyles.appDetailText}>{toEATDisplay(job.start_time)}</Text>
+                      <Text style={profStyles.appDetailText}>{formatJobStartTime(job.start_time)}</Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Ionicons name="calendar-outline" size={13} color={Colors.textSecondary} />

@@ -11,23 +11,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Skeleton } from '@/components/common';
 import { tutorJobsService } from '@/services/tutorJobs';
 import type { TutorJobApplication } from '@/types';
+import { formatJobStartTime } from '@eagle-pathway/shared';
 
 const STATUS_CONFIG: Record<string, { iconName: keyof typeof Ionicons.glyphMap; label: string; color: string; bg: string }> = {
   pending: { iconName: 'time-outline', label: 'Pending Review', color: '#b45309', bg: '#fffbeb' },
-  contacted: { iconName: 'chatbubble-outline', label: 'Contacted', color: '#1d4ed8', bg: '#eff6ff' },
+  contacted: { iconName: 'chatbubble-outline', label: 'Shortlisted / Contacted', color: '#1d4ed8', bg: '#eff6ff' },
   hired: { iconName: 'checkmark-circle-outline', label: 'Hired', color: '#15803d', bg: '#f0fdf4' },
   rejected: { iconName: 'close-circle-outline', label: 'Not Selected', color: '#dc2626', bg: '#fef2f2' },
 };
-
-function toEATDisplay(utcTime: string): string {
-  if (!utcTime) return '';
-  const [h, m] = utcTime.split(':');
-  const hNum = parseInt(h, 10);
-  const eatH = (hNum + 3) % 24;
-  const period = eatH >= 12 ? 'PM' : 'AM';
-  const displayH = eatH % 12 || 12;
-  return `${displayH}:${m} ${period} EAT`;
-}
 
 export function ApplicationDetailScreen() {
   const { applicationId } = useLocalSearchParams<{ applicationId: string }>();
@@ -109,7 +100,7 @@ export function ApplicationDetailScreen() {
               <Row iconName="book-outline" label="Subjects" value={job.subjects?.join(', ')} />
               <Row iconName="hourglass-outline" label="Session" value={`${job.session_hours} hrs/day`} />
               <Row iconName="calendar-outline" label="Days" value={`${job.days_per_week} days/week`} />
-              <Row iconName="time-outline" label="Start" value={toEATDisplay(job.start_time)} />
+              <Row iconName="time-outline" label="Start" value={formatJobStartTime(job.start_time)} />
               <Row iconName="cash-outline" label="Rate" value={`${job.hourly_rate} ETB/hr`} />
             </View>
           </View>
@@ -124,6 +115,12 @@ export function ApplicationDetailScreen() {
             <Row iconName="call-outline" label="Phone" value={app.phone_number || '-'} />
             <Row iconName="send-outline" label="Telegram" value={app.telegram_username ? '@' + app.telegram_username : '-'} />
             <Row iconName="stats-chart-outline" label="CGPA" value={app.cgpa || '-'} />
+            {app.proposed_hourly_rate ? (
+              <Row iconName="cash-outline" label="Proposed Rate" value={`${app.proposed_hourly_rate} ETB/hr`} />
+            ) : null}
+            {app.cover_letter ? (
+              <Row iconName="document-text-outline" label="Cover Note" value={app.cover_letter} />
+            ) : null}
           </View>
         </View>
 

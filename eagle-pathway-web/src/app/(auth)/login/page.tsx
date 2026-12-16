@@ -1,13 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
-export default function LoginPage() {
+function getSafeRedirectTarget(rawRedirect: string | null): string {
+  if (!rawRedirect) return '/dashboard';
+  const trimmed = rawRedirect.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  return '/dashboard';
+}
+
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = getSafeRedirectTarget(searchParams.get('redirect'));
   const signIn = useAuthStore((state) => state.signIn);
   const signInWithGoogle = useAuthStore((state) => state.signInWithGoogle);
 
@@ -29,7 +40,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signIn(email, password);
-      router.push('/dashboard');
+      router.push(redirectTarget);
     } catch (err: any) {
       const msg = err?.message?.toLowerCase() || '';
       if (msg.includes('invalid login credentials') || msg.includes('invalid_grant')) {
@@ -195,6 +206,20 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-white rounded-3xl p-8 md:p-10 shadow-xl border border-gray-100 flex items-center justify-center min-h-[360px]">
+          <Loader2 size={24} className="animate-spin text-[#0B2A5B]" />
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }
 

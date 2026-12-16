@@ -30,6 +30,8 @@ interface TutorJobState {
     phoneNumber: string;
     telegramUsername: string;
     cgpa: string;
+    coverLetter?: string;
+    proposedHourlyRate?: number;
     grade10Uri?: string;
     grade10Name?: string;
     grade12Uri?: string;
@@ -46,6 +48,8 @@ interface TutorJobState {
     phoneNumber: string;
     telegramUsername: string;
     cgpa: string;
+    coverLetter?: string;
+    proposedHourlyRate?: number;
     grade10Uri?: string;
     grade10Name?: string;
     grade12Uri?: string;

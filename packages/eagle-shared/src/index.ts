@@ -478,3 +478,35 @@ export const calculateTutorLedgerSummary = (
     availableBalance: Math.max(0, netEarned - pledgedOrPaidPayouts),
   };
 };
+
+export const TUTOR_JOB_PUBLIC_BASE_URL = 'https://web.eaglespathway.com/jobs';
+
+export const getTutorJobShareUrl = (jobId: string): string => {
+  const cleanId = (jobId || '').trim();
+  return cleanId ? `${TUTOR_JOB_PUBLIC_BASE_URL}/${encodeURIComponent(cleanId)}` : TUTOR_JOB_PUBLIC_BASE_URL;
+};
+
+/**
+ * Safely formats a tutor job `start_time` value without crashing or emitting `undefined`
+ * on Ethiopian local time strings like `"11 LT"` or `"4:00 PM (10:00 LT)"`.
+ * Legacy bare `HH:MM` (UTC) strings are converted to East Africa Time (UTC+3).
+ */
+export const formatJobStartTime = (timeStr?: string | null): string => {
+  const trimmed = (timeStr || '').trim();
+  if (!trimmed) return 'Flexible';
+
+  const bare24hMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (bare24hMatch) {
+    const hNum = parseInt(bare24hMatch[1], 10);
+    const mins = bare24hMatch[2];
+    if (!Number.isNaN(hNum) && hNum >= 0 && hNum <= 23) {
+      const eatH = (hNum + 3) % 24;
+      const period = eatH >= 12 ? 'PM' : 'AM';
+      const displayH = eatH % 12 || 12;
+      return `${displayH}:${mins} ${period} EAT`;
+    }
+  }
+
+  return trimmed;
+};
+

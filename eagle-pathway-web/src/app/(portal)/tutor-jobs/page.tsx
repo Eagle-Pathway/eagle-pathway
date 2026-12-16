@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -10,6 +10,8 @@ import {
   getTutorActivationDisplayState,
   isTutorListingActive,
   TUTOR_LISTING_FEE_ETB,
+  formatJobStartTime,
+  getTutorJobShareUrl,
 } from '@eagle-pathway/shared';
 import {
   ClipboardList,
@@ -23,6 +25,8 @@ import {
   Briefcase,
   XCircle,
   MessageSquare,
+  Share2,
+  Check,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { TutorJobSkeleton } from '@/components/ui/Skeletons';
@@ -37,6 +41,9 @@ interface TutorJob {
   grade_level?: string;
   place?: string;
   location?: string;
+  session_hours?: number;
+  days_per_week?: number;
+  start_time?: string;
   schedule_details?: string;
   budget_range?: string;
   hourly_rate?: number;
@@ -98,6 +105,10 @@ function TutorJobsContent() {
   const [tutorApp, setTutorApp] = useState<any | null>(null);
   const [showProfileGateModal, setShowProfileGateModal] = useState(false);
   const [showPaymentGateModal, setShowPaymentGateModal] = useState(false);
+  const [copiedJobId, setCopiedJobId] = useState<string | null>(null);
+  const [highlightedJobId, setHighlightedJobId] = useState<string | null>(null);
+  const [missingSharedJobNotice, setMissingSharedJobNotice] = useState(false);
+  const handledDeepLinkJobId = useRef<string | null>(null);
 
   const loadJobsAndApplications = useCallback(async () => {
     try {
@@ -147,6 +158,18 @@ function TutorJobsContent() {
     if (t === 'applications') setActiveTab('applications');
   }, [searchParams]);
 
+  const targetJobIdParam = searchParams.get('jobId');
+
+  const handleCopyShareLink = async (jobId: string) => {
+    try {
+      await navigator.clipboard.writeText(getTutorJobShareUrl(jobId));
+      setCopiedJobId(jobId);
+      setTimeout(() => setCopiedJobId((prev) => (prev === jobId ? null : prev)), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
   const missingProfileFields = isTutor
     ? getTutorMissingFields(user as any, tutorApp, tutorProfile)
     : [];
@@ -182,6 +205,38 @@ function TutorJobsContent() {
     setApplyError(null);
     setApplyingJobId(job.id);
   };
+
+  useEffect(() => {
+    if (loading || !targetJobIdParam || handledDeepLinkJobId.current === targetJobIdParam) return;
+    handledDeepLinkJobId.current = targetJobIdParam;
+
+    const match = jobs.find((j) => j.id === targetJobIdParam);
+    if (!match) {
+      setMissingSharedJobNotice(true);
+      return;
+    }
+
+    setMissingSharedJobNotice(false);
+    setActiveTab('jobs');
+    setHighlightedJobId(match.id);
+    setTimeout(() => {
+      const el = document.getElementById(`job-${match.id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+
+    if (!myApplications.some((a) => a.job_post_id === match.id)) {
+      if (missingProfileFields.length > 0) {
+        setShowProfileGateModal(true);
+      } else if (!listingActive) {
+        setShowPaymentGateModal(true);
+      } else {
+        const defaultRate = tutorProfile?.hourly_rate || match.hourly_rate || '';
+        setProposedRate(defaultRate ? String(defaultRate) : '');
+        setApplyError(null);
+        setApplyingJobId(match.id);
+      }
+    }
+  }, [loading, targetJobIdParam, jobs, myApplications, missingProfileFields.length, listingActive, tutorProfile?.hourly_rate]);
 
   const handleApplyProposal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,6 +417,19 @@ function TutorJobsContent() {
         </div>
       )}
 
+      {missingSharedJobNotice && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-amber-900 text-xs font-medium">
+          <span>This shared tutoring job has already been filled or closed, and is no longer accepting applications.</span>
+          <button
+            type="button"
+            onClick={() => setMissingSharedJobNotice(false)}
+            className="text-amber-700 hover:text-amber-950 font-bold shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <TutorJobSkeleton />
       ) : activeTab === 'applications' ? (
@@ -453,7 +521,12 @@ function TutorJobsContent() {
             return (
               <div
                 key={job.id}
-                className="bg-white rounded-xl border border-slate-200/80 p-4 md:p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3.5"
+                id={`job-${job.id}`}
+                className={`bg-white rounded-xl p-4 md:p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3.5 ${
+                  highlightedJobId === job.id
+                    ? 'border-2 border-brand-blue ring-2 ring-brand-blue/20'
+                    : 'border border-slate-200/80'
+                }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -491,10 +564,13 @@ function TutorJobsContent() {
                   )}
 
                   <div className="p-2.5 rounded-lg bg-slate-50/60 border border-slate-200/60 text-xs text-slate-600 space-y-1">
-                    {job.schedule_details && (
+                    {(job.schedule_details || job.start_time || job.days_per_week || job.session_hours) && (
                       <div className="flex items-center gap-1.5 text-[11px]">
-                        <Clock size={12} className="text-slate-400" />
-                        <span>{job.schedule_details}</span>
+                        <Clock size={12} className="text-slate-400 shrink-0" />
+                        <span>
+                          {job.schedule_details ||
+                            `${job.days_per_week || 3}d/wk · ${job.session_hours || 2}h · ${formatJobStartTime(job.start_time)}`}
+                        </span>
                       </div>
                     )}
                     {rateLabel && (
@@ -505,10 +581,10 @@ function TutorJobsContent() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100">
+                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
                   <button
                     onClick={() => handleOpenApply(job)}
-                    className={`w-full py-2 px-3.5 rounded-lg text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 ${
+                    className={`flex-1 py-2 px-3.5 rounded-lg text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 ${
                       existingApp
                         ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
                         : 'bg-brand-blue hover:bg-brand-blue/90 text-white'
@@ -522,6 +598,21 @@ function TutorJobsContent() {
                         ? 'Complete Profile to Apply'
                         : 'Apply via Eagle Services'}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyShareLink(job.id)}
+                    title="Copy public share link"
+                    className="py-2 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold flex items-center gap-1 transition-colors shrink-0"
+                  >
+                    {copiedJobId === job.id ? (
+                      <>
+                        <Check size={13} className="text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <Share2 size={13} />
+                    )}
                   </button>
                 </div>
               </div>
