@@ -193,10 +193,14 @@ describe('Company activation state machine & deep linking', () => {
       })
     ).toBe('active');
     expect(resolveNotificationRoute(null, 'company_listing_activated')).toEqual({
-      pathname: '/(tabs)/home',
+      pathname: '/company-activation',
     });
     expect(resolveNotificationRoute(null, 'company_new_applicant')).toEqual({
-      pathname: '/(tabs)/home',
+      pathname: '/company-vacancies',
+    });
+    expect(resolveNotificationRoute({ job_post_id: 'vac-1' }, 'company_new_applicant')).toEqual({
+      pathname: '/company-applicants',
+      params: { jobId: 'vac-1' },
     });
   });
 

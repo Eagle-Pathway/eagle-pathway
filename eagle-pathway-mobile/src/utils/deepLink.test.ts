@@ -129,4 +129,30 @@ describe('resolveNotificationRoute', () => {
       expect(route).toEqual({ pathname: '/service-request' });
     });
   });
+
+  describe('Company Notifications', () => {
+    it('routes activation & verification updates natively to /company-activation', () => {
+      expect(resolveNotificationRoute({}, 'company_listing_activated')).toEqual({
+        pathname: '/company-activation',
+      });
+      expect(resolveNotificationRoute({}, 'company_verification_update')).toEqual({
+        pathname: '/company-activation',
+      });
+    });
+
+    it('routes approved vacancy notifications to /company-vacancies', () => {
+      expect(resolveNotificationRoute({}, 'company_vacancy_approved')).toEqual({
+        pathname: '/company-vacancies',
+      });
+    });
+
+    it('routes new applicant notifications directly to /company-applicants with jobId when present', () => {
+      expect(
+        resolveNotificationRoute({ job_post_id: 'vac-123' }, 'company_new_applicant')
+      ).toEqual({
+        pathname: '/company-applicants',
+        params: { jobId: 'vac-123' },
+      });
+    });
+  });
 });

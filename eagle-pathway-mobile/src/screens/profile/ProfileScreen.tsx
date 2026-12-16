@@ -115,7 +115,13 @@ export function ProfileScreen() {
     route?: string;
     onPress?: () => void;
   }> = [
-      ...(role === 'tutor'
+      ...(role === 'company'
+        ? [
+          { iconName: 'business-outline' as const, label: 'Company Profile', badge: null, bgColor: '#EFF6FF', iconColor: Colors.blue, route: '/company-profile' },
+          { iconName: 'shield-checkmark-outline' as const, label: 'Company Activation', badge: `${TUTOR_LISTING_FEE_ETB} ETB`, bgColor: '#FEF3C7', iconColor: Colors.goldDark, route: '/company-activation' },
+          { iconName: 'briefcase-outline' as const, label: 'Company Vacancies', badge: null, bgColor: '#ECFDF5', iconColor: '#059669', route: '/company-vacancies' },
+        ]
+        : role === 'tutor'
         ? [
           { iconName: 'shield-checkmark-outline' as const, label: 'Listing Activation', badge: `${TUTOR_LISTING_FEE_ETB} ETB`, bgColor: '#EFF6FF', iconColor: Colors.blue, route: '/tutor-activation' },
           { iconName: 'briefcase-outline' as const, label: 'Tutor Jobs', badge: openJobsCount > 0 ? `${openJobsCount} open` : null, bgColor: '#FFF7ED', iconColor: Colors.orange, route: '/tutor-jobs' },
@@ -169,14 +175,12 @@ export function ProfileScreen() {
         <TouchableOpacity
           style={profStyles.editProfileBtn}
           onPress={() =>
-            role === 'company'
-              ? Linking.openURL('https://web.eaglespathway.com/company-profile').catch(() => {})
-              : router.push('/profile/edit')
+            router.push((role === 'company' ? '/company-profile' : '/profile/edit') as any)
           }
           activeOpacity={0.8}
         >
           <Text style={{ color: Colors.white, fontWeight: 'bold', fontSize: 13 }}>
-            {role === 'company' ? 'Manage Company on Web' : 'Edit Profile'}
+            {role === 'company' ? 'Edit Company Profile' : 'Edit Profile'}
           </Text>
         </TouchableOpacity>
 
@@ -248,7 +252,16 @@ export function ProfileScreen() {
 
         <View style={profStyles.menuCard}>
           {(role === 'company'
-            ? MENU_ITEMS.filter(item => item.label === 'Settings' || item.label === 'Notifications' || item.label === 'Support & Help')
+            ? MENU_ITEMS.filter(item =>
+                [
+                  'Company Profile',
+                  'Company Activation',
+                  'Company Vacancies',
+                  'Settings',
+                  'Notifications',
+                  'Rate Eagle Pathway',
+                ].includes(item.label)
+              )
             : MENU_ITEMS
           ).map((item, i) => (
             <TouchableOpacity

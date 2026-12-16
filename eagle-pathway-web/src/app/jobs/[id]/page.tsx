@@ -17,6 +17,7 @@ import {
   formatJobStartTime,
   getTutorJobShareUrl,
 } from '@eagle-pathway/shared';
+import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicJobActions } from './PublicJobActions';
 
 export const dynamic = 'force-dynamic';
@@ -122,19 +123,7 @@ export default async function PublicTutorJobPage({
   if (!job) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col">
-        <header className="bg-white border-b border-slate-200 px-6 py-4">
-          <div className="max-w-3xl mx-auto flex items-center justify-between">
-            <Link href="/" className="text-lg font-extrabold text-[#0B2A5B] tracking-tight">
-              Eagle Pathway
-            </Link>
-            <Link
-              href="/login"
-              className="text-xs font-bold text-[#0B2A5B] hover:underline"
-            >
-              Tutor Sign In
-            </Link>
-          </div>
-        </header>
+        <PublicHeader signInRedirect="/tutor-jobs" />
 
         <main className="flex-1 flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-sm space-y-4">
@@ -170,24 +159,7 @@ export default async function PublicTutorJobPage({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="text-lg font-extrabold text-[#0B2A5B] tracking-tight">
-              Eagle Pathway
-            </span>
-            <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0B2A5B] border border-blue-200">
-              Eagle Tutorials Services
-            </span>
-          </Link>
-          <Link
-            href={`/login?redirect=${encodeURIComponent(`/tutor-jobs?jobId=${job.id}`)}`}
-            className="text-xs font-bold text-[#0B2A5B] hover:underline"
-          >
-            Tutor Portal Sign In
-          </Link>
-        </div>
-      </header>
+      <PublicHeader signInRedirect={`/tutor-jobs?jobId=${job.id}`} />
 
       <main className="flex-1 py-8 px-4 sm:px-6">
         <div className="max-w-3xl mx-auto space-y-5">

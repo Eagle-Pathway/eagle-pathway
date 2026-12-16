@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'react';
 import { supabase, getAuthHeaders } from '@/lib/supabase';
 import { roleOf } from '@/lib/role';
-import { Search, Mail, Phone, MapPin, MoreVertical, Download, ChevronLeft, ChevronRight, Filter, MessageSquare, Eye, Shield, Trash2, RotateCcw, Send } from 'lucide-react';
+import { Search, Mail, Phone, MapPin, MoreVertical, Download, ChevronLeft, ChevronRight, Filter, MessageSquare, Eye, Shield, Trash2, RotateCcw, Send, Building2 } from 'lucide-react';
+import Link from 'next/link';
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast, useConfirm } from '@/components/ui/Feedback';
@@ -370,7 +371,7 @@ export default function UsersPage() {
         <div>
           <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">User Directory</p>
           <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Registered Users</h1>
-          <p className="text-xs text-slate-500 mt-1">View, manage roles, and review accounts across students, tutors, and parents.</p>
+          <p className="text-xs text-slate-500 mt-1">View, manage roles, and review accounts across students, tutors, parents, and companies.</p>
         </div>
       </div>
 
@@ -616,17 +617,28 @@ export default function UsersPage() {
                         </div>
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
-                        <select
-                          value={user.is_deleted ? 'archived' : primaryRole}
-                          disabled={savingRole === user.id || user.is_deleted}
-                          onChange={(e) => changeRole(user, e.target.value)}
-                          className="text-xs font-semibold rounded-lg border border-slate-200 px-2 py-1 capitalize bg-white disabled:opacity-50 focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue focus:outline-none"
-                          title="Change role"
-                        >
-                          {['student', 'parent', 'tutor', 'admin', 'archived'].map((r) => (
-                            <option key={r} value={r}>{r}</option>
-                          ))}
-                        </select>
+                        {!user.is_deleted && primaryRole === 'company' ? (
+                          <Link
+                            href="/companies"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg border border-amber-200 bg-amber-50 text-amber-800 px-2.5 py-1 hover:bg-amber-100 transition-colors"
+                            title="Company accounts cannot be converted. Click to manage in Companies."
+                          >
+                            <Building2 className="w-3.5 h-3.5 text-amber-700" />
+                            <span>Company</span>
+                          </Link>
+                        ) : (
+                          <select
+                            value={user.is_deleted ? 'archived' : primaryRole}
+                            disabled={savingRole === user.id || user.is_deleted}
+                            onChange={(e) => changeRole(user, e.target.value)}
+                            className="text-xs font-semibold rounded-lg border border-slate-200 px-2 py-1 capitalize bg-white disabled:opacity-50 focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue focus:outline-none"
+                            title="Change role"
+                          >
+                            {['student', 'parent', 'tutor', 'admin', 'archived'].map((r) => (
+                              <option key={r} value={r}>{r}</option>
+                            ))}
+                          </select>
+                        )}
                         <div className="text-[11px] text-slate-500 mt-1 flex items-center">
                           <MapPin className="w-3.5 h-3.5 mr-1.5 text-slate-400" /> {user.city || 'Unknown'}
                         </div>

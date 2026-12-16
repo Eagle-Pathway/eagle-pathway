@@ -13,6 +13,7 @@ import { Pill, Avatar, Button, Skeleton } from '@/components/common';
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { tutorsService } from '@/services/tutors';
 import { Tutor, TutorReview } from '@/types';
+import { getUserRole } from '@/utils/role';
 
 export default function TutorProfileScreen() {
   const { tutorId } = useLocalSearchParams<{ tutorId: string }>();
@@ -23,13 +24,14 @@ export default function TutorProfileScreen() {
   const [editBio, setEditBio] = useState('');
   const [editRate, setEditRate] = useState('');
   const { user } = useAuthStore();
+  const isCompany = getUserRole(user).toLowerCase() === 'company';
 
   useEffect(() => {
     let isMounted = true;
     const load = async () => {
       try {
         const [t, r] = await Promise.all([
-          tutorsService.getTutorById(tutorId),
+          isCompany ? tutorsService.getPublicTutorById(tutorId) : tutorsService.getTutorById(tutorId),
           tutorsService.getTutorReviews(tutorId),
         ]);
         if (isMounted) {
@@ -42,7 +44,7 @@ export default function TutorProfileScreen() {
     };
     if (tutorId) load();
     return () => { isMounted = false; };
-  }, [tutorId]);
+  }, [tutorId, isCompany]);
 
   const handleSave = async () => {
     if (!tutor || !user) return;
@@ -281,20 +283,32 @@ export default function TutorProfileScreen() {
         >
           <Ionicons name="chatbubble-ellipses-outline" size={20} color="#2563EB" />
         </TouchableOpacity>
-        <Button
-          title="Direct Request"
-          variant="outline"
-          onPress={() => router.push({ pathname: '/request-tutor', params: { tutorId: tutor.id } } as any)}
-          style={{ flex: 1 }}
-          fullWidth={false}
-        />
-        <Button
-          title="Book Session"
-          variant="primary"
-          onPress={() => router.push({ pathname: '/booking', params: { tutorId: tutor.id } })}
-          style={{ flex: 1 }}
-          fullWidth={false}
-        />
+        {isCompany ? (
+          <Button
+            title="Publish / Manage Vacancies"
+            variant="primary"
+            onPress={() => router.push('/company-vacancies')}
+            style={{ flex: 1 }}
+            fullWidth={false}
+          />
+        ) : (
+          <>
+            <Button
+              title="Direct Request"
+              variant="outline"
+              onPress={() => router.push({ pathname: '/request-tutor', params: { tutorId: tutor.id } } as any)}
+              style={{ flex: 1 }}
+              fullWidth={false}
+            />
+            <Button
+              title="Book Session"
+              variant="primary"
+              onPress={() => router.push({ pathname: '/booking', params: { tutorId: tutor.id } })}
+              style={{ flex: 1 }}
+              fullWidth={false}
+            />
+          </>
+        )}
       </View>
     </SafeAreaView>
   );

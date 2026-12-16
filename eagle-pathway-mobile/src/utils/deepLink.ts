@@ -67,14 +67,24 @@ export function resolveNotificationRoute(
     return { pathname: '/(tabs)/scholarships' };
   }
 
-  // 4a. Company Notifications (Web-first summary on Mobile Home)
+  // 4a. Company Notifications (Native Mobile Company Portal)
   if (
     notifType === 'company_listing_activated' ||
-    notifType === 'company_verification_update' ||
-    notifType === 'company_vacancy_approved' ||
-    notifType === 'company_new_applicant'
+    notifType === 'company_verification_update'
   ) {
-    return { pathname: '/(tabs)/home' };
+    return { pathname: '/company-activation' };
+  }
+  if (notifType === 'company_vacancy_approved') {
+    return { pathname: '/company-vacancies' };
+  }
+  if (notifType === 'company_new_applicant') {
+    if (payload.job_post_id || payload.job_id) {
+      return {
+        pathname: '/company-applicants',
+        params: { jobId: String(payload.job_post_id || payload.job_id) },
+      };
+    }
+    return { pathname: '/company-vacancies' };
   }
 
   // 4. Tutor Jobs, Listing Activation & Applications (must run BEFORE generic application_update -> /tracker)

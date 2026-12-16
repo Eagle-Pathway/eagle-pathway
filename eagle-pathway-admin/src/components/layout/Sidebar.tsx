@@ -141,9 +141,9 @@ export default function Sidebar() {
           <Image
             src="/brand/icon-light.svg"
             alt="Eagle Pathway"
-            width={36}
-            height={36}
-            className="h-8 w-8 flex-shrink-0"
+            width={32}
+            height={35}
+            className="h-8 w-auto flex-shrink-0"
             unoptimized
             priority
           />
@@ -151,8 +151,8 @@ export default function Sidebar() {
           <Image
             src="/brand/logo-light-no-global.svg"
             alt="Eagle Pathway"
-            width={160}
-            height={40}
+            width={82}
+            height={36}
             className="h-9 w-auto flex-shrink-0 animate-in fade-in duration-200"
             unoptimized
             priority

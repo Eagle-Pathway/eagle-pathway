@@ -36,55 +36,55 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
   };
 
   return (
-    <header className="h-20 bg-white border-b border-gray-200/80 sticky top-0 z-20 px-6 md:px-10 flex items-center justify-between gap-4">
+    <header className="h-[74px] bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_16px_-8px_rgba(11,42,91,0.08)] sticky top-0 z-20 px-4 sm:px-6 md:px-10 flex items-center justify-between gap-4">
       {/* Left: Mobile Menu Toggle & Global Search */}
       <div className="flex items-center gap-3 flex-1 max-w-xl">
         <button
           onClick={onMobileMenuToggle}
-          className="md:hidden p-2 text-gray-600 hover:text-brand-blue hover:bg-gray-100 rounded-lg"
+          className="md:hidden p-2.5 text-slate-600 hover:text-[#0B2A5B] bg-slate-100/80 hover:bg-slate-100 border border-slate-200/70 rounded-full transition-colors"
           aria-label="Open navigation menu"
         >
-          <Menu size={22} />
+          <Menu size={20} />
         </button>
 
         <form onSubmit={handleSearch} className="relative w-full">
           <Search
-            size={18}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+            size={16}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
           />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search scholarships, tutors, countries, subjects..."
-            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue transition-all"
+            className="w-full pl-10 pr-4 py-2.5 bg-slate-50/90 hover:bg-slate-50 focus:bg-white border border-slate-200/80 rounded-full text-xs placeholder-slate-400 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/15 focus:border-[#0B2A5B]/40 transition-all shadow-2xs"
           />
         </form>
       </div>
 
       {/* Right: Quick Actions, Notifications & Profile */}
-      <div className="flex items-center gap-3 md:gap-4">
+      <div className="flex items-center gap-2.5 md:gap-3">
         {/* Quick Action Pill */}
         {isCompany ? (
           <Link
             href="/company-vacancies"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 transition-colors shadow-xs"
+            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] hover:from-[#081F44] hover:to-[#163B7A] text-white text-xs font-semibold transition-all shadow-xs"
           >
             <span>Manage Vacancies</span>
           </Link>
         ) : isTutor ? (
           <Link
             href="/tutor-jobs"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 transition-colors shadow-xs"
+            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] hover:from-[#081F44] hover:to-[#163B7A] text-white text-xs font-semibold transition-all shadow-xs"
           >
             <span>Browse Requests</span>
           </Link>
         ) : (
           <Link
             href="/tutors"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 transition-all shadow-xs"
+            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] hover:from-[#081F44] hover:to-[#163B7A] text-white text-xs font-semibold transition-all shadow-xs"
           >
-            <Sparkles size={14} className="text-brand-gold" />
+            <Sparkles size={14} className="text-[#C9A84C]" />
             <span>Book a Tutor</span>
           </Link>
         )}
@@ -92,12 +92,12 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
         {/* Notifications */}
         <Link
           href="/notifications"
-          className="relative p-2 rounded-xl text-gray-600 hover:text-brand-blue hover:bg-gray-100 transition-colors"
+          className="relative p-2.5 rounded-full text-slate-600 hover:text-[#0B2A5B] bg-slate-50/90 hover:bg-white border border-slate-200/80 transition-all shadow-2xs"
           title="Notifications"
         >
-          <Bell size={18} />
+          <Bell size={17} />
           {unreadNotifications > 0 && (
-            <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white rounded-full text-[10px] font-bold flex items-center justify-center animate-pulse">
+            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
               {unreadNotifications > 9 ? '9+' : unreadNotifications}
             </span>
           )}
@@ -107,7 +107,7 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
         <div className="relative">
           <button
             onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="flex items-center gap-2 p-1 rounded-xl hover:bg-gray-100 transition-colors"
+            className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white hover:bg-slate-50 border border-slate-200/80 shadow-2xs transition-all"
           >
             <Avatar
               src={user?.avatar_url}
@@ -116,14 +116,14 @@ export default function TopBar({ onMobileMenuToggle, unreadNotifications = 0 }: 
               size="sm"
             />
             <div className="hidden lg:flex flex-col text-left">
-              <span className="text-xs font-semibold text-gray-900 leading-tight">
+              <span className="text-xs font-semibold text-slate-900 leading-tight">
                 {user?.full_name || user?.email?.split('@')[0] || 'User'}
               </span>
-              <span className="text-[10px] text-gray-500 capitalize">
+              <span className="text-[10px] text-slate-500 capitalize">
                 {role}
               </span>
             </div>
-            <ChevronDown size={14} className="text-gray-400 hidden lg:block" />
+            <ChevronDown size={14} className="text-slate-400 hidden lg:block" />
           </button>
 
           {showProfileMenu && (

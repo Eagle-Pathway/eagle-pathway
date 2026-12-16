@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
   getCompanyActivationMeta,
+  getCompanyMissingFields,
   isCompanyActive,
   TUTOR_LISTING_FEE_ETB,
   type Company,
@@ -90,10 +90,7 @@ export function CompanyHome({
 
   const activation = getCompanyActivationMeta(company);
   const activeReady = isCompanyActive(company);
-
-  const openWebPortal = (path = '/dashboard') => {
-    Linking.openURL(`https://web.eaglespathway.com${path}`).catch(() => {});
-  };
+  const missingFields = getCompanyMissingFields(company);
 
   return (
     <SafeAreaView style={CommonStyles.screenBg} edges={['top']}>
@@ -172,19 +169,62 @@ export function CompanyHome({
           </View>
 
           <View style={s.webCard}>
-            <Ionicons name="globe-outline" size={24} color={Colors.blue} />
-            <Text style={s.webTitle}>Manage Your Organization on Web</Text>
+            <Text style={s.webTitle}>Company Management</Text>
             <Text style={s.webSub}>
-              Company onboarding, Telebirr/CBE 999 ETB activation instructions (@eagle_tutorials_services), vacancy publishing, and tutor applicant hiring are managed on the Eagle Pathway Web Portal.
+              {missingFields.length > 0
+                ? `Missing required profile details: ${missingFields.join(', ')}. Complete your profile and 999 ETB activation to start hiring.`
+                : 'Manage your organization profile, 999 ETB Telebirr/CBE verification, tutoring vacancies, and tutor applicants natively in the app.'}
             </Text>
-            <TouchableOpacity
-              style={s.primaryBtn}
-              onPress={() => openWebPortal('/dashboard')}
-              activeOpacity={0.85}
-            >
-              <Text style={s.primaryBtnText}>Open Web Company Portal</Text>
-              <Ionicons name="open-outline" size={16} color={Colors.white} />
-            </TouchableOpacity>
+
+            <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity
+                style={s.primaryBtn}
+                onPress={() => router.push('/company-profile')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="business-outline" size={17} color={Colors.white} />
+                <Text style={s.primaryBtnText}>
+                  {company ? 'Edit Company Profile' : 'Complete Company Profile'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[s.primaryBtn, { backgroundColor: Colors.blueDark, marginTop: 0 }]}
+                onPress={() => router.push('/company-activation')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="shield-checkmark-outline" size={17} color={Colors.gold} />
+                <Text style={s.primaryBtnText}>{TUTOR_LISTING_FEE_ETB} ETB Activation</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[s.primaryBtn, { backgroundColor: '#059669', marginTop: 0 }]}
+                onPress={() => router.push('/company-vacancies')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="briefcase-outline" size={17} color={Colors.white} />
+                <Text style={s.primaryBtnText}>Vacancies &amp; Applicants</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  s.primaryBtn,
+                  {
+                    backgroundColor: Colors.bg,
+                    borderWidth: 1,
+                    borderColor: Colors.border,
+                    marginTop: 0,
+                  },
+                ]}
+                onPress={() => router.push('/(tabs)/explore')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="people-outline" size={17} color={Colors.blue} />
+                <Text style={[s.primaryBtnText, { color: Colors.blue }]}>
+                  Browse Verified Tutors
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </ScrollView>

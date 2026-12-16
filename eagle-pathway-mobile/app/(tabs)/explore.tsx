@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, CommonStyles } from '../../src/utils/theme';
 import ScholarshipsScreen from '../../src/screens/scholarships/ScholarshipsScreen';
@@ -20,27 +20,7 @@ export default function ExploreScreen() {
   const [tutorTab, setTutorTab] = useState<TutorTab>('jobs');
 
   if (isCompany) {
-    return (
-      <SafeAreaView style={CommonStyles.screenBg} edges={['top']}>
-        <View style={{ flex: 1, justifyContent: 'center', padding: Spacing.xl, gap: 12 }}>
-          <Text style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text }}>
-            Company Tutor Directory
-          </Text>
-          <Text style={{ fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 }}>
-            Verified partner companies browse qualified tutors, publish vacancies, and shortlist applicants on the Eagle Pathway Web Portal.
-          </Text>
-          <TouchableOpacity
-            style={{ backgroundColor: Colors.blue, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', marginTop: 8 }}
-            onPress={() => Linking.openURL('https://web.eaglespathway.com/tutors').catch(() => {})}
-            activeOpacity={0.85}
-          >
-            <Text style={{ color: Colors.white, fontWeight: Typography.bold, fontSize: Typography.sm }}>
-              Open Web Tutor Directory
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
+    return <TutorsScreen />;
   }
 
   if (isTutor) {

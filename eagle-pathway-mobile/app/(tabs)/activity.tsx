@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, CommonStyles } from '../../src/utils/theme';
 import { BookingsScreen } from '../../src/screens/index';
 import { TrackerScreen } from '../../src/screens/index';
 import TutorEarningsScreen from '../../src/screens/tutors/TutorEarningsScreen';
+import CompanyVacanciesScreen from '../../src/screens/company/CompanyVacanciesScreen';
 import ServiceRequestScreen from '../service-request';
 import { useAuthStore } from '../../src/store/authStore';
 import { getUserRole } from '../../src/utils/role';
@@ -26,27 +27,7 @@ export default function ActivityScreen() {
   const [active, setActive] = useState<Segment>('bookings');
 
   if (isCompany) {
-    return (
-      <SafeAreaView style={CommonStyles.screenBg} edges={['top']}>
-        <View style={{ flex: 1, justifyContent: 'center', padding: Spacing.xl, gap: 12 }}>
-          <Text style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text }}>
-            Company Recruitment &amp; Activation
-          </Text>
-          <Text style={{ fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 }}>
-            Manage your 999 ETB activation, tutoring vacancies, and tutor hires on the Eagle Pathway Web Portal.
-          </Text>
-          <TouchableOpacity
-            style={{ backgroundColor: Colors.blue, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', marginTop: 8 }}
-            onPress={() => Linking.openURL('https://web.eaglespathway.com/company-vacancies').catch(() => {})}
-            activeOpacity={0.85}
-          >
-            <Text style={{ color: Colors.white, fontWeight: Typography.bold, fontSize: Typography.sm }}>
-              Manage Vacancies on Web
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
+    return <CompanyVacanciesScreen hideBack />;
   }
 
   // For tutors this tab is labelled "Earnings" — show payouts, not the student

@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
+import { PublicHeader } from '@/components/layout/PublicHeader';
 import {
   GraduationCap,
   Users,
@@ -18,9 +19,8 @@ import {
   Wallet,
   ShieldCheck,
   MapPin,
+  ChevronLeft,
   ChevronRight,
-  Menu,
-  X,
   Wand2,
   Smartphone,
   Download,
@@ -36,7 +36,6 @@ export default function LandingPage() {
   const router = useRouter();
   const { isAuthenticated } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'students' | 'tutors' | 'parents'>('students');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // If redirected from OAuth with ?code= or ?error= to root landing page, forward directly to /auth/callback
   useEffect(() => {
@@ -60,29 +59,50 @@ export default function LandingPage() {
   const [liveTutors, setLiveTutors] = useState<any[]>([]);
   const [tutorsLoaded, setTutorsLoaded] = useState(false);
 
+  // Live Listed Scholarships & Hero Auto-Scroll State
+  const [liveScholarships, setLiveScholarships] = useState<any[]>([]);
+  const [scholarshipSlide, setScholarshipSlide] = useState(0);
+  const [tutorSlide, setTutorSlide] = useState(0);
+  const [pauseScholarships, setPauseScholarships] = useState(false);
+  const [pauseTutors, setPauseTutors] = useState(false);
+
   useEffect(() => {
     let active = true;
-    async function loadLiveTutors() {
+    async function loadHeroDirectoryPreviews() {
       try {
-        const { data } = await supabase
-          .from('tutors')
-          .select('id, bio, subjects, hourly_rate, rating, total_reviews, is_online, is_in_person, location, education, is_verified, listing_payment_status, user:users(full_name, avatar_url, university_name, city, is_suspended, is_archived)')
-          .eq('is_verified', true)
-          .eq('listing_payment_status', 'paid')
-          .order('rating', { ascending: false })
-          .limit(12);
+        const [tutorsRes, scholarshipsRes] = await Promise.all([
+          supabase
+            .from('tutors')
+            .select('id, bio, subjects, hourly_rate, rating, total_reviews, is_online, is_in_person, location, education, is_verified, listing_payment_status, user:users(full_name, avatar_url, university_name, city, is_suspended, is_archived)')
+            .eq('is_verified', true)
+            .eq('listing_payment_status', 'paid')
+            .order('rating', { ascending: false })
+            .limit(12),
+          supabase
+            .from('scholarships')
+            .select('id, name, organization, country, funding_type, degree_level, deadline, description')
+            .eq('is_active', true)
+            .order('deadline', { ascending: true })
+            .limit(10),
+        ]);
         if (!active) return;
-        const rows = ((data as any[]) || []).filter(
+
+        const tutorRows = ((tutorsRes.data as any[]) || []).filter(
           (row) => !row?.user?.is_suspended && !row?.user?.is_archived
         );
-        setLiveTutors(rows);
+        setLiveTutors(tutorRows);
+
+        const scholarshipRows = ((scholarshipsRes.data as any[]) || []).filter(
+          (row) => Boolean(row?.id && row?.name)
+        );
+        setLiveScholarships(scholarshipRows);
       } catch {
         // Ignore network fetch error on initial SSR/offline render
       } finally {
         if (active) setTutorsLoaded(true);
       }
     }
-    loadLiveTutors();
+    loadHeroDirectoryPreviews();
     return () => {
       active = false;
     };
@@ -224,6 +244,61 @@ export default function LandingPage() {
       };
     });
   }, [liveTutors]);
+
+  const heroScholarships = useMemo(() => {
+    if (liveScholarships.length > 0) {
+      return liveScholarships.map((s) => ({
+        id: s.id,
+        href: `/scholarships/${s.id}`,
+        name: s.name,
+        organization: s.organization || s.country || 'International Scholarship',
+        country: s.country || 'Global',
+        funding: s.funding_type || 'Fully Funded',
+        degree: s.degree_level || 'Undergraduate & Graduate',
+        description:
+          s.description ||
+          'Verified international scholarship opportunity open to qualified applicants.',
+        deadline: s.deadline
+          ? new Date(s.deadline).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            })
+          : 'Open',
+      }));
+    }
+    return scholarships.map((s) => ({
+      id: s.id,
+      href: '/scholarships',
+      name: s.name,
+      organization: s.country,
+      country: s.country,
+      funding: s.funding,
+      degree: s.degrees,
+      description: s.coverage,
+      deadline: s.deadline,
+    }));
+  }, [liveScholarships]);
+
+  useEffect(() => {
+    if (pauseScholarships || heroScholarships.length <= 1) return;
+    const timer = setInterval(() => {
+      setScholarshipSlide((prev) => (prev + 1) % heroScholarships.length);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [pauseScholarships, heroScholarships.length]);
+
+  useEffect(() => {
+    if (pauseTutors || tutors.length <= 1) return;
+    const timer = setInterval(() => {
+      setTutorSlide((prev) => (prev + 1) % tutors.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [pauseTutors, tutors.length]);
+
+  const safeScholarshipIdx =
+    heroScholarships.length > 0 ? scholarshipSlide % heroScholarships.length : 0;
+  const safeTutorIdx = tutors.length > 0 ? tutorSlide % tutors.length : 0;
 
   const stories = [
     {
@@ -372,320 +447,470 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 1. STICKY NAVIGATION BAR */}
       {/* ========================================================= */}
-      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="relative w-9 h-9 flex-shrink-0">
-              <Image
-                src="/brand/icon-light.svg"
-                alt="Eagle Pathway"
-                width={36}
-                height={36}
-                className="w-9 h-9 object-contain group-hover:scale-105 transition-transform"
-                priority
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-black text-lg tracking-tight text-[#0B2A5B] leading-none">
-                Eagle Pathway
-              </span>
-              <span className="text-[10px] text-[#C9A84C] font-bold tracking-widest uppercase mt-0.5">
-                Scholarships &amp; Tutoring
-              </span>
-            </div>
-          </Link>
-
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-7 text-xs font-semibold text-slate-600">
-            <a href="#audiences" onClick={() => setActiveTab('students')} className="hover:text-slate-900 transition-colors">
-              For Students
-            </a>
-            <a href="#audiences" onClick={() => setActiveTab('tutors')} className="hover:text-slate-900 transition-colors">
-              For Tutors
-            </a>
-            <a href="#audiences" onClick={() => setActiveTab('parents')} className="hover:text-slate-900 transition-colors">
-              For Parents
-            </a>
-            <a href="#scholarships" className="hover:text-slate-900 transition-colors">
-              Scholarships
-            </a>
-            <a href="#tutors" className="hover:text-slate-900 transition-colors">
-              1-on-1 Tutors
-            </a>
-            <a href="#ai-suite" className="hover:text-slate-900 transition-colors flex items-center gap-1 text-[#9A7B2C] font-bold">
-              <Sparkles size={13} className="text-[#C9A84C]" />
-              <span>Eagle AI</span>
-            </a>
-            <Link href="/support-services" className="hover:text-slate-900 transition-colors">
-              Visa &amp; Support
-            </Link>
-            <a href="#faq" className="hover:text-slate-900 transition-colors">
-              FAQ
-            </a>
-          </nav>
-
-          {/* Desktop Auth Actions */}
-          <div className="hidden sm:flex items-center gap-3">
-            {isAuthenticated ? (
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-xs transition-all"
-              >
-                <span>Go to Dashboard</span>
-                <ArrowRight size={14} />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  href="/register"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-xs transition-all"
-                >
-                  <span>Get Started Free</span>
-                  <ArrowRight size={14} />
-                </Link>
-              </>
-            )}
-          </div>
-
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
-        </div>
-
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-slate-200 px-6 py-5 space-y-4 animate-in slide-in-from-top-2">
-            <nav className="flex flex-col space-y-3 text-xs font-semibold text-slate-800">
-              <a
-                href="#audiences"
-                onClick={() => {
-                  setActiveTab('students');
-                  setMobileMenuOpen(false);
-                }}
-              >
-                For Students
-              </a>
-              <a
-                href="#audiences"
-                onClick={() => {
-                  setActiveTab('tutors');
-                  setMobileMenuOpen(false);
-                }}
-              >
-                For Tutors
-              </a>
-              <a
-                href="#audiences"
-                onClick={() => {
-                  setActiveTab('parents');
-                  setMobileMenuOpen(false);
-                }}
-              >
-                For Parents
-              </a>
-              <a href="#scholarships" onClick={() => setMobileMenuOpen(false)}>
-                Scholarships Directory
-              </a>
-              <a href="#tutors" onClick={() => setMobileMenuOpen(false)}>
-                Verified Tutors
-              </a>
-              <a href="#ai-suite" onClick={() => setMobileMenuOpen(false)} className="text-[#9A7B2C] font-bold">
-                Eagle AI Engine
-              </a>
-              <Link href="/support-services" onClick={() => setMobileMenuOpen(false)}>
-                Visa &amp; Support Guides
-              </Link>
-              <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
-                Frequently Asked Questions
-              </a>
-            </nav>
-
-            <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
-              {isAuthenticated ? (
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-2.5 rounded-lg bg-slate-900 text-white text-center font-semibold text-xs shadow-xs"
-                >
-                  Open Dashboard
-                </Link>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="w-full py-2.5 rounded-lg border border-slate-200 text-slate-800 text-center font-semibold text-xs"
-                  >
-                    Sign In
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="w-full py-2.5 rounded-lg bg-slate-900 text-white text-center font-semibold text-xs shadow-xs"
-                  >
-                    Get Started Free
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
+      <PublicHeader isHomePage onAudienceSelect={setActiveTab} />
 
       {/* ========================================================= */}
-      {/* 2. HERO SECTION WITH INTERACTIVE LIVE SEARCH */}
+      {/* 2. HERO SECTION WITH INTERACTIVE LIVE SEARCH & SHOWCASE */}
       {/* ========================================================= */}
-      <section className="relative pt-10 pb-16 md:pt-16 md:pb-24 overflow-hidden bg-gradient-to-b from-white via-slate-50 to-slate-100/70 border-b border-slate-200/80">
-        <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-gradient-to-r from-[#0B2A5B]/5 via-[#C9A84C]/10 to-[#1E4D9B]/5 rounded-full blur-3xl pointer-events-none" />
+      <section className="relative pt-6 pb-12 md:pt-8 md:pb-16 xl:pt-10 xl:pb-16 overflow-hidden bg-gradient-to-b from-white via-slate-50/90 to-slate-100/70 border-b border-slate-200/80">
+        <div
+          className="absolute inset-0 opacity-[0.35] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+        <div className="absolute -top-24 left-1/4 w-[680px] h-[420px] bg-gradient-to-r from-[#0B2A5B]/8 via-[#1E4D9B]/8 to-[#C9A84C]/12 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 right-1/6 w-[520px] h-[360px] bg-gradient-to-tr from-[#C9A84C]/10 via-amber-100/20 to-[#0B2A5B]/5 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-6">
-          {/* Eyebrow Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-semibold shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Addis Ababa 🇪🇹 &amp; Worldwide • Verified Academic Gateway</span>
-          </div>
-
-          {/* Main Headline */}
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.15] max-w-4xl mx-auto">
-            Soar to World-Class Universities with{' '}
-            <span className="bg-gradient-to-r from-[#0B2A5B] via-[#1E4D9B] to-[#C9A84C] bg-clip-text text-transparent">
-              Expert Guidance
-            </span>{' '}
-            &amp; 1-on-1 Tutoring.
-          </h1>
-
-          {/* Subtitle */}
-          <p className="text-xs sm:text-sm md:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            Discover 100+ fully funded global scholarships, connect with verified educators across Addis Ababa and online, and master winning application essays with Eagle AI.
-          </p>
-
-          {/* INTERACTIVE UNIFIED HERO SEARCH BAR */}
-          <div className="max-w-2xl mx-auto pt-2">
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-md p-2 space-y-2">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 px-2">
-                <div className="flex items-center gap-1.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
-                  <button
-                    type="button"
-                    onClick={() => setHeroSearchType('scholarships')}
-                    className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                      heroSearchType === 'scholarships'
-                        ? 'bg-slate-900 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    🎓 Scholarships
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroSearchType('tutors')}
-                    className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                      heroSearchType === 'tutors'
-                        ? 'bg-slate-900 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    👨‍🏫 Tutors
-                  </button>
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 relative z-10 space-y-8 xl:space-y-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start lg:items-stretch">
+            {/* LEFT COLUMN: Editorial Headline, Value Props, Search & CTAs */}
+            <div className="lg:col-span-7 text-center lg:text-left flex flex-col justify-between space-y-5 lg:pr-4">
+              {/* Eyebrow Pill */}
+              <div>
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-slate-200/90 text-slate-700 text-xs font-semibold shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Addis Ababa 🇪🇹 &amp; Worldwide • Verified Academic Gateway</span>
                 </div>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">Press Enter to explore</span>
               </div>
 
-              <form onSubmit={handleHeroSearch} className="flex items-center gap-2 px-1">
-                <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
-                <input
-                  type="text"
-                  value={heroSearchQuery}
-                  onChange={(e) => setHeroSearchQuery(e.target.value)}
-                  placeholder={
-                    heroSearchType === 'scholarships'
-                      ? 'Search scholarships (e.g. Turkiye, DAAD, Hungary, Full Ride)...'
-                      : 'Search tutors (e.g. SAT Math, Physics, IELTS, Chemistry)...'
-                  }
-                  className="flex-1 bg-transparent border-0 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none py-2"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors shrink-0"
-                >
-                  Search Now
-                </button>
-              </form>
-            </div>
+              {/* Main Headline */}
+              <h1 className="text-3xl sm:text-5xl xl:text-[3.5rem] font-black text-slate-900 tracking-tight leading-[1.08] max-w-3xl mx-auto lg:max-w-none lg:mx-0">
+                Soar to World-Class Universities with{' '}
+                <span className="bg-gradient-to-r from-[#0B2A5B] via-[#1E4D9B] to-[#C9A84C] bg-clip-text text-transparent">
+                  Expert Guidance
+                </span>{' '}
+                &amp; 1-on-1 Tutoring.
+              </h1>
 
-            {/* Quick Keyword Chips */}
-            <div className="flex items-center justify-center gap-1.5 flex-wrap pt-2.5 text-[11px]">
-              <span className="text-slate-400 font-medium">Popular:</span>
-              {['Türkiye Bursları', 'DAAD Germany', 'SAT Math', 'IELTS Prep', 'Stipendium Hungaricum'].map((keyword) => (
-                <button
-                  key={keyword}
-                  type="button"
-                  onClick={() => {
-                    setHeroSearchQuery(keyword);
-                    if (keyword.includes('Math') || keyword.includes('IELTS')) {
-                      setHeroSearchType('tutors');
-                    } else {
-                      setHeroSearchType('scholarships');
-                    }
-                  }}
-                  className="px-2 py-0.5 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-700 font-medium transition-colors"
-                >
-                  {keyword}
-                </button>
-              ))}
-            </div>
-          </div>
+              {/* Subtitle */}
+              <p className="text-sm sm:text-base xl:text-[17px] text-slate-600 max-w-2xl mx-auto lg:max-w-none lg:mx-0 leading-relaxed">
+                Discover 100+ fully funded global scholarships, connect with verified educators across Addis Ababa and online, and master winning application essays with Eagle AI.
+              </p>
 
-          {/* Hero Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-            <Link
-              href="/register"
-              className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-xs transition-all flex items-center justify-center gap-2"
-            >
-              <span>Get Started on Web</span>
-              <ArrowRight size={14} />
-            </Link>
+              {/* INTERACTIVE UNIFIED HERO SEARCH BAR */}
+              <div className="pt-1 max-w-2xl mx-auto lg:max-w-none lg:mx-0 w-full">
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-lg shadow-slate-200/60 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 px-2">
+                    <div className="flex items-center gap-1.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+                      <button
+                        type="button"
+                        onClick={() => setHeroSearchType('scholarships')}
+                        className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                          heroSearchType === 'scholarships'
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        🎓 Scholarships
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroSearchType('tutors')}
+                        className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                          heroSearchType === 'tutors'
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        👨‍🏫 Tutors
+                      </button>
+                    </div>
+                  </div>
 
-            <a
-              href="https://play.google.com/store/apps/details?id=com.eaglepathway.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-50 transition-all shadow-xs flex items-center justify-center gap-2"
-            >
-              <Smartphone size={15} className="text-[#C9A84C]" />
-              <span>Get Android App (5.0★)</span>
-            </a>
-
-            <Link
-              href="/request-tutor"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold hover:bg-amber-100 transition-all flex items-center justify-center gap-2"
-            >
-              <Sparkles size={14} className="text-amber-600" />
-              <span>Request Home Tutor</span>
-            </Link>
-          </div>
-
-          {/* Social Proof Metric Counters */}
-          <div className="pt-8 max-w-4xl mx-auto">
-            <div className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-              {stats.map((s, idx) => (
-                <div key={idx} className="space-y-0.5">
-                  <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{s.value}</div>
-                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{s.label}</div>
+                  <form onSubmit={handleHeroSearch} className="flex items-center gap-2 px-1">
+                    <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
+                    <input
+                      type="text"
+                      value={heroSearchQuery}
+                      onChange={(e) => setHeroSearchQuery(e.target.value)}
+                      placeholder={
+                        heroSearchType === 'scholarships'
+                          ? 'Search scholarships (e.g. Turkiye, DAAD, Hungary, Full Ride)...'
+                          : 'Search tutors (e.g. SAT Math, Physics, IELTS, Chemistry)...'
+                      }
+                      className="flex-1 bg-transparent border-0 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none py-2.5"
+                    />
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0"
+                    >
+                      Search Now
+                    </button>
+                  </form>
                 </div>
-              ))}
+
+                {/* Quick Keyword Chips */}
+                <div className="flex items-center justify-center lg:justify-start gap-1.5 flex-wrap pt-2.5 text-[11px]">
+                  <span className="text-slate-400 font-medium">Popular:</span>
+                  {['Türkiye Bursları', 'DAAD Germany', 'SAT Math', 'IELTS Prep', 'Stipendium Hungaricum'].map((keyword) => (
+                    <button
+                      key={keyword}
+                      type="button"
+                      onClick={() => {
+                        setHeroSearchQuery(keyword);
+                        if (keyword.includes('Math') || keyword.includes('IELTS')) {
+                          setHeroSearchType('tutors');
+                        } else {
+                          setHeroSearchType('scholarships');
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-white border border-slate-200/80 hover:border-slate-300 hover:bg-slate-100 text-slate-700 font-medium transition-colors shadow-2xs"
+                    >
+                      {keyword}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Hero Action Buttons */}
+              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
+                <Link
+                  href="/register"
+                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 shadow-sm transition-all flex items-center justify-center gap-2"
+                >
+                  <span>Get Started on Web</span>
+                  <ArrowRight size={15} />
+                </Link>
+
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.eaglepathway.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition-all shadow-xs flex items-center justify-center gap-2"
+                >
+                  <Smartphone size={15} className="text-[#C9A84C]" />
+                  <span>Get Android App (5.0★)</span>
+                </a>
+
+                <Link
+                  href="/request-tutor"
+                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-semibold hover:bg-amber-100 transition-all flex items-center justify-center gap-2"
+                >
+                  <Sparkles size={15} className="text-amber-600" />
+                  <span>Request Home Tutor</span>
+                </Link>
+              </div>
             </div>
+
+            {/* RIGHT COLUMN: Auto-Scrolling Verified Scholarships & Tutors Showcase */}
+            <div className="lg:col-span-5 flex">
+              <div className="bg-white/85 backdrop-blur-md rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xl shadow-slate-200/70 flex flex-col justify-between gap-3.5 w-full min-w-0">
+                {/* 1. Auto-Scrolling Verified Scholarships Carousel */}
+                <div
+                  className="bg-gradient-to-br from-[#0B2A5B] via-slate-900 to-[#133875] text-white rounded-2xl p-5 shadow-md relative overflow-hidden"
+                  onMouseEnter={() => setPauseScholarships(true)}
+                  onMouseLeave={() => setPauseScholarships(false)}
+                >
+                  <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-[#C9A84C]/20 blur-2xl pointer-events-none" />
+
+                  <div className="flex items-center justify-between gap-2 mb-3 relative z-10">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[#F2D37A] text-[11px] font-bold">
+                      <Globe size={12} />
+                      <span>Listed Scholarships ({heroScholarships.length})</span>
+                    </span>
+
+                    {heroScholarships.length > 1 && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScholarshipSlide(
+                              (safeScholarshipIdx - 1 + heroScholarships.length) %
+                                heroScholarships.length
+                            )
+                          }
+                          className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                          aria-label="Previous scholarship"
+                        >
+                          <ChevronLeft size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScholarshipSlide((safeScholarshipIdx + 1) % heroScholarships.length)
+                          }
+                          className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                          aria-label="Next scholarship"
+                        >
+                          <ChevronRight size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="overflow-hidden relative z-10">
+                    <div
+                      className="flex transition-transform duration-500 ease-out"
+                      style={{ transform: `translateX(-${safeScholarshipIdx * 100}%)` }}
+                    >
+                      {heroScholarships.map((item) => (
+                        <div key={item.id} className="w-full shrink-0 pr-0.5">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/20 px-2 py-0.5 rounded-full truncate max-w-[160px]">
+                              {item.funding}
+                            </span>
+                            <span className="text-[11px] text-slate-300 truncate">
+                              {item.country}
+                            </span>
+                          </div>
+                          <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-white line-clamp-1">
+                            {item.name}
+                          </h3>
+                          <p className="text-xs text-slate-300 mt-1 leading-relaxed line-clamp-2 min-h-[38px]">
+                            {item.description}
+                          </p>
+                          <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-white/10">
+                            <span className="text-[11px] text-slate-300 truncate">
+                              {item.degree} • Deadline: <strong className="text-white">{item.deadline}</strong>
+                            </span>
+                            <Link
+                              href={item.href}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-[#F2D37A] hover:text-white shrink-0 transition-colors"
+                            >
+                              <span>Explore</span>
+                              <ArrowRight size={13} />
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {heroScholarships.length > 1 && (
+                    <div className="flex items-center justify-center gap-1.5 mt-3 relative z-10">
+                      {heroScholarships.map((item, idx) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setScholarshipSlide(idx)}
+                          aria-label={`View scholarship ${idx + 1}`}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === safeScholarshipIdx
+                              ? 'w-5 bg-[#F2D37A]'
+                              : 'w-1.5 bg-white/30 hover:bg-white/50'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Auto-Scrolling Verified Tutors Directory Carousel */}
+                <div
+                  className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3"
+                  onMouseEnter={() => setPauseTutors(true)}
+                  onMouseLeave={() => setPauseTutors(false)}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-emerald-600" />
+                      <span>Verified Tutors ({tutors.length > 0 ? tutors.length : '100+'})</span>
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold">
+                        Addis Ababa &amp; Online
+                      </span>
+                      {tutors.length > 1 && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTutorSlide((safeTutorIdx - 1 + tutors.length) % tutors.length)
+                            }
+                            className="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                            aria-label="Previous tutor"
+                          >
+                            <ChevronLeft size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTutorSlide((safeTutorIdx + 1) % tutors.length)}
+                            className="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                            aria-label="Next tutor"
+                          >
+                            <ChevronRight size={13} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {tutors.length > 0 ? (
+                    <>
+                      <div className="overflow-hidden">
+                        <div
+                          className="flex transition-transform duration-500 ease-out"
+                          style={{ transform: `translateX(-${safeTutorIdx * 100}%)` }}
+                        >
+                          {tutors.map((tutor) => (
+                            <div
+                              key={tutor.id}
+                              className="w-full shrink-0 flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                {tutor.avatarUrl ? (
+                                  <img
+                                    src={tutor.avatarUrl}
+                                    alt={tutor.name}
+                                    className="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0"
+                                  />
+                                ) : (
+                                  <div className="w-11 h-11 rounded-full bg-[#0B2A5B] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                    {tutor.name[0]}
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="font-bold text-sm text-slate-900 truncate">
+                                    {tutor.name}
+                                  </div>
+                                  <div className="text-xs text-slate-500 truncate">
+                                    {tutor.subject}
+                                  </div>
+                                  <div className="flex items-center gap-2 text-[11px] text-amber-500 font-bold mt-0.5 truncate">
+                                    <span className="inline-flex items-center gap-0.5 shrink-0">
+                                      <Star size={11} fill="currentColor" />
+                                      {tutor.rating}
+                                    </span>
+                                    <span className="text-slate-300">•</span>
+                                    <span className="text-slate-700 font-semibold truncate">
+                                      {tutor.rate}
+                                    </span>
+                                    <span className="text-slate-300 hidden sm:inline">•</span>
+                                    <span className="text-slate-500 font-medium truncate hidden sm:inline">
+                                      {tutor.mode}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <Link
+                                href={`/tutors/${tutor.id}`}
+                                className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 transition-colors"
+                              >
+                                View
+                              </Link>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {tutors.length > 1 && (
+                        <div className="flex items-center justify-between pt-1">
+                          <div className="flex items-center gap-1.5">
+                            {tutors.map((t, idx) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => setTutorSlide(idx)}
+                                aria-label={`View tutor ${idx + 1}`}
+                                className={`h-1.5 rounded-full transition-all ${
+                                  idx === safeTutorIdx
+                                    ? 'w-5 bg-[#0B2A5B]'
+                                    : 'w-1.5 bg-slate-200 hover:bg-slate-300'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <Link
+                            href="/tutors"
+                            className="text-[11px] font-semibold text-[#0B2A5B] hover:underline"
+                          >
+                            All Verified Tutors &rarr;
+                          </Link>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-slate-900">
+                          Screened Ethiopian Educators
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          SAT, Calculus, Physics, IELTS &amp; National Exam Specialists
+                        </div>
+                      </div>
+                      <Link
+                        href="/tutors"
+                        className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 transition-colors"
+                      >
+                        Browse
+                      </Link>
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Eagle AI + Visa & Docs Quick Access */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Link
+                    href="/tools/sop"
+                    className="group bg-slate-50 hover:bg-amber-50/60 rounded-xl border border-slate-200/80 hover:border-amber-200 p-3.5 transition-all"
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-900">
+                        <Wand2 size={14} className="text-[#C9A84C]" />
+                        <span>Eagle AI SOP</span>
+                      </span>
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        95/100
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Instant rubric scoring &amp; mock interview prep.
+                    </p>
+                  </Link>
+
+                  <Link
+                    href="/support-services"
+                    className="group bg-slate-50 hover:bg-blue-50/60 rounded-xl border border-slate-200/80 hover:border-blue-200 p-3.5 transition-all"
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-900">
+                        <BookOpen size={14} className="text-[#1E4D9B]" />
+                        <span>Visa &amp; Docs</span>
+                      </span>
+                      <ArrowRight size={13} className="text-slate-400 group-hover:text-[#1E4D9B] transition-colors" />
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Official travel, visa &amp; support service guides.
+                    </p>
+                  </Link>
+                </div>
+
+                {/* 4. Open Tutor Opportunities & Partner Agencies Footer Bar */}
+                <Link
+                  href="/register?role=company"
+                  className="group flex items-center justify-between gap-3 rounded-xl bg-slate-900/95 hover:bg-slate-900 px-4 py-3 text-white transition-all"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Users size={13} className="text-[#C9A84C]" />
+                      <span>Hiring Tutors or Tutoring Agencies?</span>
+                    </div>
+                    <div className="text-[11px] text-slate-300 truncate">
+                      Publish vacancies &amp; connect with 1,000+ tutor profiles
+                    </div>
+                  </div>
+                  <ArrowRight size={14} className="text-[#F2D37A] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Full-Width Anchored Social Proof Metric Counters */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 px-6 py-5 md:py-6 shadow-xs grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-slate-200/80 text-center">
+            {stats.map((s, idx) => (
+              <div key={idx} className="space-y-1 md:px-6">
+                <div className="text-2xl sm:text-3xl xl:text-4xl font-black text-slate-900 tracking-tight">
+                  {s.value}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  {s.label}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -693,8 +918,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 3. MULTI-ROLE SHOWCASE (STUDENTS • TUTORS • PARENTS) */}
       {/* ========================================================= */}
-      <section id="audiences" className="py-16 md:py-20 bg-white border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <section id="audiences" className="py-16 md:py-24 bg-white border-b border-slate-200/80">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-10">
           <div className="text-center space-y-2 max-w-2xl mx-auto">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               Tailored Ecosystem
@@ -961,10 +1186,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 4. INTERACTIVE "TRY EAGLE AI" LIVE DEMO WIDGET */}
       {/* ========================================================= */}
-      <section id="ai-suite" className="py-16 md:py-20 bg-slate-900 text-white relative overflow-hidden">
+      <section id="ai-suite" className="py-16 md:py-24 bg-slate-900 text-white relative overflow-hidden">
         <div className="absolute right-0 top-1/2 -translate-y-1/2 w-96 h-96 bg-[#C9A84C]/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-10">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 relative z-10 space-y-10">
           <div className="text-center space-y-2 max-w-2xl mx-auto">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[#C9A84C] text-xs font-bold border border-white/10">
               <Sparkles size={13} />
@@ -1114,8 +1339,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 5. INTERACTIVE LIVE SCHOLARSHIP DIRECTORY EXPLORER */}
       {/* ========================================================= */}
-      <section id="scholarships" className="py-16 md:py-20 bg-white border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <section id="scholarships" className="py-16 md:py-24 bg-white border-b border-slate-200/80">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -1205,8 +1430,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 6. INTERACTIVE 1-ON-1 TUTOR MATCHER SHOWCASE */}
       {/* ========================================================= */}
-      <section id="tutors" className="py-16 md:py-20 bg-slate-50/70 border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <section id="tutors" className="py-16 md:py-24 bg-slate-50/70 border-b border-slate-200/80">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -1347,8 +1572,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 7. VERIFIED SUCCESS STORIES & HALL OF FAME */}
       {/* ========================================================= */}
-      <section id="stories" className="py-16 md:py-20 bg-white border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <section id="stories" className="py-16 md:py-24 bg-white border-b border-slate-200/80">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-10">
           <div className="text-center space-y-2 max-w-2xl mx-auto">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               Hall of Fame
@@ -1401,8 +1626,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 8. SIMPLE 3-STEP JOURNEY */}
       {/* ========================================================= */}
-      <section className="py-16 md:py-20 bg-slate-50/70 border-b border-slate-200/80">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 text-center">
+      <section className="py-16 md:py-24 bg-slate-50/70 border-b border-slate-200/80">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-10 text-center">
           <div className="space-y-1.5">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               Simple 3-Step Process
@@ -1449,8 +1674,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 9. MOBILE & WEB MULTI-EXPERIENCE SHOWCASE */}
       {/* ========================================================= */}
-      <section className="py-16 md:py-20 bg-white border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="py-16 md:py-24 bg-white border-b border-slate-200/80">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12">
           <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-[#0B2A5B] text-white rounded-2xl p-6 sm:p-10 shadow-xl relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="absolute right-0 top-0 w-80 h-80 bg-[#C9A84C]/15 rounded-full blur-3xl pointer-events-none" />
 
@@ -1509,8 +1734,9 @@ export default function LandingPage() {
                     <Image
                       src="/brand/icon-light.svg"
                       alt="Eagle Pathway App"
-                      width={26}
+                      width={24}
                       height={26}
+                      className="h-[26px] w-auto object-contain"
                     />
                     <span className="font-bold text-xs text-white">Eagle Pathway Mobile</span>
                   </div>
@@ -1555,8 +1781,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 10. INTERACTIVE FAQ ACCORDION */}
       {/* ========================================================= */}
-      <section id="faq" className="py-16 md:py-20 bg-slate-50/70 border-b border-slate-200/80">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <section id="faq" className="py-16 md:py-24 bg-slate-50/70 border-b border-slate-200/80">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-8">
           <div className="text-center space-y-1.5">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               Frequently Asked Questions
@@ -1636,16 +1862,16 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 12. COMPREHENSIVE FOOTER */}
       {/* ========================================================= */}
-      <footer className="bg-slate-950 text-white/70 py-12 text-xs border-t border-slate-900">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+      <footer className="bg-slate-950 text-white/70 py-14 text-xs border-t border-slate-900">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
               <Image
                 src="/brand/icon-light.svg"
                 alt="Eagle Pathway"
-                width={28}
+                width={26}
                 height={28}
-                className="object-contain"
+                className="h-7 w-auto object-contain"
               />
               <span className="font-bold text-white text-sm">Eagle Pathway</span>
             </div>
@@ -1703,7 +1929,7 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px]">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px]">
           <div>&copy; {new Date().getFullYear()} Eagle Pathway Inc. All rights reserved.</div>
           <div className="flex gap-4">
             <Link href="/support-services" className="hover:text-slate-400">Visa &amp; Support Docs</Link>
@@ -1717,7 +1943,7 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 13. FLOATING MOBILE BOTTOM ACTION BAR */}
       {/* ========================================================= */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 py-2 flex items-center justify-around sm:hidden shadow-lg">
+      <div className="fixed bottom-3 inset-x-3 z-40 rounded-2xl bg-white/90 backdrop-blur-xl border border-slate-200/90 px-3 py-2 flex items-center justify-around sm:hidden shadow-xl shadow-slate-900/10">
         <a
           href="#scholarships"
           className="flex flex-col items-center gap-0.5 text-slate-600 hover:text-slate-900"

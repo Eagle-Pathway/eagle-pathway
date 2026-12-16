@@ -11,42 +11,64 @@ import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme
 import { tutorsService } from '@/services/tutors';
 import { Tutor } from '@/types';
 import { withTimeout } from '@/utils/asyncUtils';
+import { useAuthStore } from '@/store/authStore';
+import { getUserRole } from '@/utils/role';
 
 const MODES = ['All', 'Online', 'In-Person', 'Top Rated'];
 
 export default function TutorsScreen() {
+  const { user } = useAuthStore();
+  const isCompany = getUserRole(user).toLowerCase() === 'company';
   const [tutors, setTutors] = useState<Tutor[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeMode, setActiveMode] = useState('All');
   const [error, setError] = useState(false);
+  const [companyGateError, setCompanyGateError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
 
   const load = async () => {
     setLoading(true);
     setError(false);
+    setCompanyGateError(null);
     try {
-      const data = await withTimeout(tutorsService.getTutors({
+      const filters = {
         isOnline: activeMode === 'Online' ? true : undefined,
         isInPerson: activeMode === 'In-Person' ? true : undefined,
         search: search || undefined,
-      }), 4000);
+      };
+      const data = await withTimeout(
+        isCompany
+          ? tutorsService.getPublicTutorDirectory(filters)
+          : tutorsService.getTutors(filters),
+        4000
+      );
       setTutors(data);
       setIsOffline(false);
-    } catch (e) {
+    } catch (e: any) {
+      const msg = (e?.message || '').toLowerCase();
+      if (isCompany && (msg.includes('company profile verification') || e?.code === '42501')) {
+        setCompanyGateError(
+          'Complete your Company Profile verification and 999 ETB activation to browse the verified Tutor Directory.'
+        );
+        setTutors([]);
+        return;
+      }
       console.warn('[TutorsScreen] Network load failed, checking cached tutors:', e);
-      try {
-        const fallback = await tutorsService.getTutors({
-          isOnline: activeMode === 'Online' ? true : undefined,
-          isInPerson: activeMode === 'In-Person' ? true : undefined,
-          search: search || undefined,
-        });
-        if (fallback && fallback.length > 0) {
-          setTutors(fallback);
-          setIsOffline(true);
-          return;
-        }
-      } catch { }
+      if (!isCompany) {
+        try {
+          const fallback = await tutorsService.getTutors({
+            isOnline: activeMode === 'Online' ? true : undefined,
+            isInPerson: activeMode === 'In-Person' ? true : undefined,
+            search: search || undefined,
+          });
+          if (fallback && fallback.length > 0) {
+            setTutors(fallback);
+            setIsOffline(true);
+            return;
+          }
+        } catch { }
+      }
       setError(true);
     } finally {
       setLoading(false);
@@ -125,18 +147,25 @@ export default function TutorsScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Find a Tutor</Text>
+          <Text style={styles.title}>{isCompany ? 'Verified Tutors' : 'Find a Tutor'}</Text>
           <Text style={{ fontSize: Typography.xs, color: '#64748B', marginTop: 2 }}>
-            Browse verified tutors or request a custom match
+            {isCompany
+              ? 'Discover screened educators across Ethiopia for your vacancies'
+              : 'Browse verified tutors or request a custom match'}
           </Text>
         </View>
         <TouchableOpacity
-          onPress={() => router.push('/request-tutor' as any)}
+          onPress={() => router.push((isCompany ? '/company-vacancies' : '/request-tutor') as any)}
           style={styles.requestBtn}
           activeOpacity={0.85}
         >
-          <Ionicons name="person-add-outline" size={13} color={Colors.white} style={{ marginRight: 4 }} />
-          <Text style={styles.requestBtnText}>Hire a Tutor</Text>
+          <Ionicons
+            name={isCompany ? 'briefcase-outline' : 'person-add-outline'}
+            size={13}
+            color={Colors.white}
+            style={{ marginRight: 4 }}
+          />
+          <Text style={styles.requestBtnText}>{isCompany ? 'Post Vacancy' : 'Hire a Tutor'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -188,7 +217,8 @@ export default function TutorsScreen() {
         </View>
       )}
 
-      {/* Prominent Banners: Parent Hire & Educator Onboarding */}
+      {/* Prominent Banners: Parent Hire & Educator Onboarding (hidden for company accounts) */}
+      {!isCompany && (
       <View style={styles.bannersContainer}>
         {/* Parent Request 1-on-1 Banner */}
         <TouchableOpacity
@@ -228,23 +258,50 @@ export default function TutorsScreen() {
           </View>
         </TouchableOpacity>
       </View>
+      )}
 
-      {error && tutors.length === 0 ? (
+      {companyGateError ? (
+        <View style={{ margin: Spacing.xl, backgroundColor: '#FFFBEB', borderRadius: 18, borderWidth: 1, borderColor: '#FDE68A', padding: Spacing.xl, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="lock-closed-outline" size={20} color="#B45309" />
+            <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: '#92400E' }}>
+              Active Company Verification Required
+            </Text>
+          </View>
+          <Text style={{ fontSize: Typography.xs, color: '#78350F', lineHeight: 18 }}>
+            {companyGateError}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TouchableOpacity
+              style={{ flex: 1, backgroundColor: Colors.white, borderWidth: 1, borderColor: '#F59E0B', borderRadius: 12, paddingVertical: 11, alignItems: 'center' }}
+              onPress={() => router.push('/company-profile')}
+            >
+              <Text style={{ fontSize: 12, fontWeight: Typography.bold, color: '#B45309' }}>Company Profile</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{ flex: 1, backgroundColor: Colors.blueDark, borderRadius: 12, paddingVertical: 11, alignItems: 'center' }}
+              onPress={() => router.push('/company-activation')}
+            >
+              <Text style={{ fontSize: 12, fontWeight: Typography.bold, color: Colors.white }}>999 ETB Activation</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : error && tutors.length === 0 ? (
         <ErrorState subtitle="We couldn't load tutors. Check your connection and retry." onRetry={load} style={{ padding: Spacing.xl }} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon="school-outline"
           title="No tutors found"
-          subtitle="Try adjusting your search or post a custom 1-on-1 tutoring request."
-          actionLabel="Hire a Private Tutor"
-          onAction={() => router.push('/request-tutor' as any)}
+          subtitle={isCompany ? 'Try adjusting your search or post a vacancy to reach all verified tutors.' : 'Try adjusting your search or post a custom 1-on-1 tutoring request.'}
+          actionLabel={isCompany ? 'Manage Vacancies' : 'Hire a Private Tutor'}
+          onAction={() => router.push((isCompany ? '/company-vacancies' : '/request-tutor') as any)}
           style={{ padding: Spacing.xl }}
         />
       ) : (
         <FlatList
           data={filtered}
           keyExtractor={t => t.id}
-          renderItem={({ item }) => <TutorCard tutor={item} />}
+          renderItem={({ item }) => <TutorCard tutor={item} isCompany={isCompany} />}
           contentContainerStyle={{ paddingBottom: 120 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Colors.blue} />}
@@ -258,7 +315,7 @@ export default function TutorsScreen() {
   );
 }
 
-function TutorCard({ tutor }: { tutor: Tutor }) {
+function TutorCard({ tutor, isCompany }: { tutor: Tutor; isCompany?: boolean }) {
   const tutorName = tutor.user?.full_name || 'Verified Tutor';
   const initials = tutorName
     .split(' ')
@@ -348,10 +405,16 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
       <View style={styles.tutorActions}>
         <TouchableOpacity
           style={styles.btnBook}
-          onPress={() => router.push({ pathname: '/booking', params: { tutorId: tutor.id } })}
+          onPress={() =>
+            router.push(
+              isCompany
+                ? { pathname: '/tutor-profile', params: { tutorId: tutor.id } }
+                : { pathname: '/booking', params: { tutorId: tutor.id } }
+            )
+          }
           activeOpacity={0.85}
         >
-          <Text style={styles.btnBookText}>Book Session</Text>
+          <Text style={styles.btnBookText}>{isCompany ? 'View Profile' : 'Book Session'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.btnMsg}

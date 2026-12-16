@@ -172,9 +172,9 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
           <Image
             src="/brand/icon-light.svg"
             alt="Eagle Pathway"
-            width={40}
+            width={37}
             height={40}
-            className="h-10 w-10 flex-shrink-0"
+            className="h-10 w-auto flex-shrink-0"
             unoptimized
             priority
           />
@@ -182,7 +182,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
           <Image
             src="/brand/logo-light-no-global.svg"
             alt="Eagle Pathway"
-            width={180}
+            width={110}
             height={48}
             className="h-12 w-auto flex-shrink-0 animate-in fade-in duration-300"
             unoptimized

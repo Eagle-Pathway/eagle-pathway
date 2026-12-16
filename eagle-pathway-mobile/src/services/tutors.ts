@@ -146,6 +146,86 @@ export const tutorsService = {
     }
   },
 
+  async getPublicTutorDirectory(filters?: {
+    subject?: string;
+    isOnline?: boolean;
+    isInPerson?: boolean;
+    maxRate?: number;
+    search?: string;
+  }): Promise<Tutor[]> {
+    const { data, error } = await supabase.rpc('get_public_tutor_directory', {
+      p_tutor_id: null,
+    });
+    if (error) throw error;
+
+    let rows = ((data as any[]) || []).map((row) => ({
+      ...row,
+      user: {
+        id: row.user_id,
+        full_name: row.full_name,
+        avatar_url: row.avatar_url,
+        university_name: row.university_name,
+        city: row.city,
+        interested_subjects: row.interested_subjects,
+      },
+    })) as Tutor[];
+
+    if (filters?.isOnline) rows = rows.filter((t) => t.is_online);
+    if (filters?.isInPerson) rows = rows.filter((t) => t.is_in_person);
+    if (filters?.maxRate) rows = rows.filter((t) => (t.hourly_rate || 0) <= filters.maxRate!);
+    if (filters?.subject) {
+      const subLower = filters.subject.toLowerCase();
+      rows = rows.filter(
+        (t) =>
+          (t.subjects || []).some((s) => s.toLowerCase().includes(subLower)) ||
+          (t.user?.interested_subjects || []).some((s) => s.toLowerCase().includes(subLower))
+      );
+    }
+    if (filters?.search) {
+      const q = filters.search.trim().toLowerCase();
+      rows = rows.filter((t) => {
+        const fullName = t.user?.full_name?.toLowerCase() || '';
+        const uni = t.user?.university_name?.toLowerCase() || '';
+        const city = (t.user?.city || t.location || '').toLowerCase();
+        const bio = (t.bio || '').toLowerCase();
+        const allSubjects = (t.subjects || [])
+          .concat(t.user?.interested_subjects || [])
+          .map((sub) => sub.toLowerCase());
+        return (
+          fullName.includes(q) ||
+          uni.includes(q) ||
+          city.includes(q) ||
+          bio.includes(q) ||
+          allSubjects.some((sub) => sub.includes(q))
+        );
+      });
+    }
+
+    return rows;
+  },
+
+  async getPublicTutorById(tutorId: string): Promise<Tutor> {
+    const { data, error } = await supabase.rpc('get_public_tutor_directory', {
+      p_tutor_id: tutorId,
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) {
+      throw new Error('Tutor profile could not be found.');
+    }
+    return {
+      ...row,
+      user: {
+        id: row.user_id,
+        full_name: row.full_name,
+        avatar_url: row.avatar_url,
+        university_name: row.university_name,
+        city: row.city,
+        interested_subjects: row.interested_subjects,
+      },
+    } as Tutor;
+  },
+
   async getTutorUserId(tutorId: string): Promise<string | null> {
     const { data } = await supabase.from('tutors').select('user_id').eq('id', tutorId).single();
     return data?.user_id ?? null;

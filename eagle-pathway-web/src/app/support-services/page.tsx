@@ -191,9 +191,9 @@ function SupportServicesInner() {
             <Image
               src="/brand/icon-light.svg"
               alt="Eagle Pathway Global"
-              width={32}
+              width={29}
               height={32}
-              className="w-8 h-8 object-contain"
+              className="h-8 w-auto object-contain"
               priority
             />
             <div className="flex flex-col">

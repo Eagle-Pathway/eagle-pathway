@@ -210,6 +210,10 @@ export default function RootLayout() {
             <Stack.Screen name="apply-job" options={{ presentation: 'card' }} />
             <Stack.Screen name="my-applications" options={{ presentation: 'card' }} />
             <Stack.Screen name="application-detail" options={{ presentation: 'card' }} />
+            <Stack.Screen name="company-profile" options={{ presentation: 'card' }} />
+            <Stack.Screen name="company-activation" options={{ presentation: 'card' }} />
+            <Stack.Screen name="company-vacancies" options={{ presentation: 'card' }} />
+            <Stack.Screen name="company-applicants" options={{ presentation: 'card' }} />
             <Stack.Screen name="chat/[id]" options={{ presentation: 'card' }} />
           </Stack>
           <OfflineBanner />

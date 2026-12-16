@@ -861,8 +861,8 @@ export default function TutorsPage() {
 
       {/* Application Detail Panel */}
       {selectedApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-gray-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-gray-900">{selectedApp.tutor?.full_name}</h2>
               <button onClick={() => setSelectedApp(null)} className="text-gray-400 hover:text-gray-600">✕</button>
@@ -1015,28 +1015,36 @@ export default function TutorsPage() {
 
       {/* Reject Modal */}
       {showRejectModal && rejectApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md m-4">
-            <div className="p-6 border-b border-gray-100">
-              <h2 className="text-xl font-bold text-gray-900">Reject {rejectApp.tutor?.full_name}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-gray-900">Reject {rejectApp.tutor?.full_name}</h2>
+              <button
+                type="button"
+                onClick={() => setShowRejectModal(false)}
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors"
+                aria-label="Close reject modal"
+              >
+                ✕
+              </button>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="px-6 py-4 space-y-2.5 overflow-y-auto flex-1">
               <p className="text-sm text-gray-500">Select a reason for rejection:</p>
               {REJECTION_CATEGORIES.map(cat => (
-                <label key={cat} className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${rejectCategory === cat ? 'border-red-300 bg-red-50' : 'border-gray-200 hover:bg-gray-50'
+                <label key={cat} className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${rejectCategory === cat ? 'border-red-300 bg-red-50' : 'border-gray-200 hover:bg-gray-50'
                   }`}>
                   <input type="radio" name="rejectCategory" value={cat} checked={rejectCategory === cat}
-                    onChange={e => setRejectCategory(e.target.value)} className="accent-red-600" />
+                    onChange={e => setRejectCategory(e.target.value)} className="accent-red-600 shrink-0" />
                   <span className="text-sm">{cat}</span>
                 </label>
               ))}
               {rejectCategory === 'Other (write reason)' && (
                 <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)}
                   placeholder="Describe the reason..."
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-red-500 focus:border-red-500 mt-2" rows={3} />
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-red-500 focus:border-red-500 mt-1" rows={3} />
               )}
             </div>
-            <div className="p-6 border-t border-gray-100 flex justify-end gap-3">
+            <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3 shrink-0 bg-white">
               <button onClick={() => setShowRejectModal(false)}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100">Cancel</button>
               <button onClick={handleReject}
@@ -1136,7 +1144,7 @@ export default function TutorsPage() {
       {/* Fast-Activate Listing Fee Modal */}
       {fastActivateTutor && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-blue">
                 Telegram / Bank Verification

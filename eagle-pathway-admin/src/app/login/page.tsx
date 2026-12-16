@@ -78,7 +78,7 @@ export default function LoginPage() {
           <Image
             src="/brand/logo-light-no-global.svg"
             alt="Eagle Pathway"
-            width={280}
+            width={183}
             height={80}
             className="mx-auto h-20 w-auto mb-6 transform transition-transform hover:scale-105"
             unoptimized
