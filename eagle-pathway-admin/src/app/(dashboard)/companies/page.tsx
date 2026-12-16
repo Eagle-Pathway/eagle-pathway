@@ -413,7 +413,10 @@ export default function AdminCompaniesPage() {
                   <p className="text-[10px] font-bold uppercase text-slate-400">2. Finance 999 ETB Fee Verification</p>
                   <p className="text-sm font-bold text-slate-900 mt-0.5 capitalize">
                     {selected.listing_payment_status}{' '}
-                    <Link href="/finance" className="text-brand-blue text-[11px] underline ml-1">
+                    <Link
+                      href={`/finance?tab=receipts&search=${encodeURIComponent(selected.company_name)}`}
+                      className="text-brand-blue text-[11px] underline ml-1"
+                    >
                       Review in Finance
                     </Link>
                   </p>

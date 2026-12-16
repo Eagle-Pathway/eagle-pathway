@@ -27,6 +27,12 @@ export default function FinancePage() {
   const [providerFilter, setProviderFilter] = useState<'all' | 'telebirr' | 'cbe'>('all');
   const [selectedReceiptModal, setSelectedReceiptModal] = useState<any | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
+  const [companyFeeQueue, setCompanyFeeQueue] = useState<any[]>([]);
+  const [companyFeeModal, setCompanyFeeModal] = useState<any | null>(null);
+  const [companyFeeMethod, setCompanyFeeMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [companyFeeRef, setCompanyFeeRef] = useState('');
+  const [companyFeeNotes, setCompanyFeeNotes] = useState('');
+  const [processingCompanyFee, setProcessingCompanyFee] = useState(false);
   const [payoutRequests, setPayoutRequests] = useState<any[]>([]);
   const [notification, setNotification] = useState<{ type: 'error' | 'success' | 'info'; message: string } | null>(null);
 
@@ -73,10 +79,17 @@ export default function FinancePage() {
         .select('*, tutor:tutors(id, user_id, users(full_name, phone))')
         .order('created_at', { ascending: false });
 
+      const { data: companiesData } = await supabase
+        .from('companies')
+        .select('id, user_id, company_name, contact_phone, contact_email, verification_status, listing_payment_status, created_at')
+        .neq('listing_payment_status', 'paid')
+        .order('created_at', { ascending: false });
+
       if (tutorData) setTutors(tutorData as any[]);
       if (transData) setTransactions(transData);
       if (paymentsData) setPayments(await Promise.all(paymentsData.map(signReceiptUrl)));
       if (payRequests) setPayoutRequests(payRequests);
+      if (companiesData) setCompanyFeeQueue(companiesData);
     } catch (error: any) {
       showNotification('error', error?.message || 'Failed to load finance data.');
     } finally {
@@ -85,6 +98,17 @@ export default function FinancePage() {
   }
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam === 'balances' || tabParam === 'transactions' || tabParam === 'receipts' || tabParam === 'payouts') {
+        setActiveTab(tabParam);
+      }
+      const searchParam = params.get('search');
+      if (searchParam) {
+        setSearch(searchParam);
+      }
+    }
     fetchData();
 
     const paymentsChannel = supabase
@@ -215,6 +239,47 @@ export default function FinancePage() {
     await fetchData();
   };
 
+  const handleConfirmCompanyTelegramFee = async () => {
+    if (!companyFeeModal || processingCompanyFee) return;
+    setProcessingCompanyFee(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (sessionData.session?.access_token) {
+        headers['Authorization'] = `Bearer ${sessionData.session.access_token}`;
+      }
+
+      const res = await fetch('/api/admin/companies/fee', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          companyUserId: companyFeeModal.user_id,
+          action: 'approve',
+          method: companyFeeMethod,
+          transactionId: companyFeeRef.trim() || undefined,
+          notes: companyFeeNotes.trim() || 'Verified manually via Telegram (@eagle_tutorials_services).',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error || 'Failed to verify company 999 ETB payment.');
+      }
+
+      showNotification(
+        'success',
+        `999 ETB fee verified for ${companyFeeModal.company_name}!`
+      );
+      setCompanyFeeModal(null);
+      setCompanyFeeRef('');
+      setCompanyFeeNotes('');
+      await fetchData();
+    } catch (err: any) {
+      showNotification('error', err?.message || 'Failed to verify company payment.');
+    } finally {
+      setProcessingCompanyFee(false);
+    }
+  };
+
   // Zero-commission ledger: calculate payable balances directly from completed bookings
   // minus recorded historical fees (if any) and already pledged/completed payouts — no 15% cut.
   const tutorLedgersById = new Map<string, ReturnType<typeof calculateTutorLedgerSummary>>();
@@ -323,12 +388,17 @@ export default function FinancePage() {
                                       </button>
                                         <button
                                           onClick={() => setActiveTab('receipts')}
-                                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${activeTab === 'receipts'
+                                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${activeTab === 'receipts'
                                               ? 'bg-slate-900 text-white shadow-xs'
                                               : 'text-slate-600 hover:text-slate-900'
                                             }`}
                                         >
-                                          Receipts
+                                          <span>Receipts &amp; Fees</span>
+                                          {(payments.filter(p => p.status === 'pending').length + companyFeeQueue.length) > 0 && (
+                                            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">
+                                              {payments.filter(p => p.status === 'pending').length + companyFeeQueue.length}
+                                            </span>
+                                          )}
                                         </button>
                                           <button
                                             onClick={() => setActiveTab('payouts')}
@@ -527,7 +597,76 @@ export default function FinancePage() {
       )}
 
                                                                           {activeTab === 'receipts' && (
-                                                                              <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 overflow-hidden">
+                                                                              <div className="space-y-5">
+                                                                                {companyFeeQueue.length > 0 && (
+                                                                                  <div className="bg-white rounded-xl shadow-xs border border-indigo-200/80 overflow-hidden">
+                                                                                    <div className="p-4 border-b border-indigo-100 bg-indigo-50/50 flex flex-wrap items-center justify-between gap-3">
+                                                                                      <div>
+                                                                                        <h2 className="text-sm font-bold text-indigo-950 tracking-tight">
+                                                                                          Company 999 ETB Fees — Telegram Verification Queue ({companyFeeQueue.length})
+                                                                                        </h2>
+                                                                                        <p className="text-[11px] text-indigo-800">
+                                                                                          Companies pay via Telebirr (0932508910 - Genene) or CBE (1000272681353 - Genene Tise) and send screenshots on Telegram (@eagle_tutorials_services). Verify fee independently of Admin profile approval.
+                                                                                        </p>
+                                                                                      </div>
+                                                                                      <input
+                                                                                        type="text"
+                                                                                        placeholder="Filter by company / name / ref..."
+                                                                                        value={search}
+                                                                                        onChange={(e) => setSearch(e.target.value)}
+                                                                                        className="px-3 py-1.5 bg-white border border-indigo-200 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                                                                                      />
+                                                                                    </div>
+                                                                                    <div className="divide-y divide-slate-100">
+                                                                                      {companyFeeQueue
+                                                                                        .filter((c) => {
+                                                                                          const q = search.trim().toLowerCase();
+                                                                                          if (!q) return true;
+                                                                                          return (
+                                                                                            c.company_name?.toLowerCase().includes(q) ||
+                                                                                            c.contact_email?.toLowerCase().includes(q) ||
+                                                                                            c.contact_phone?.toLowerCase().includes(q)
+                                                                                          );
+                                                                                        })
+                                                                                        .map((c) => (
+                                                                                          <div key={c.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70">
+                                                                                            <div>
+                                                                                              <div className="flex flex-wrap items-center gap-2">
+                                                                                                <span className="text-xs font-bold text-slate-900">{c.company_name}</span>
+                                                                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 capitalize">
+                                                                                                  Fee: {c.listing_payment_status}
+                                                                                                </span>
+                                                                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border capitalize ${
+                                                                                                  c.verification_status === 'approved'
+                                                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                                                                                }`}>
+                                                                                                  Profile: {c.verification_status}
+                                                                                                </span>
+                                                                                              </div>
+                                                                                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                                                                                {c.contact_phone} · {c.contact_email}
+                                                                                              </p>
+                                                                                            </div>
+                                                                                            <button
+                                                                                              type="button"
+                                                                                              onClick={() => {
+                                                                                                setCompanyFeeModal(c);
+                                                                                                setCompanyFeeMethod('telebirr');
+                                                                                                setCompanyFeeRef('');
+                                                                                                setCompanyFeeNotes('');
+                                                                                              }}
+                                                                                              className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs"
+                                                                                            >
+                                                                                              Verify {TUTOR_LISTING_FEE_ETB} ETB (Telegram)
+                                                                                            </button>
+                                                                                          </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                  </div>
+                                                                                )}
+
+                                                                                <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 overflow-hidden">
                                                                                 {/* Receipts Filter Bar */}
                                                                                   <div className="p-4 border-b border-slate-200/80 flex flex-wrap justify-between items-center gap-4 bg-slate-50/40">
                                                                                     <div>
@@ -598,7 +737,7 @@ export default function FinancePage() {
                                                                                         <thead className="bg-slate-50/70 border-b border-slate-200/80">
                                                                                           <tr>
                                                                                             <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date & Provider</th>
-                                                                                            <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+                                                                                            <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Account / Payer</th>
                                                                                             <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Transaction Ref ID</th>
                                                                                             <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Amount</th>
                                                                                             <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Verification Status</th>
@@ -623,12 +762,19 @@ export default function FinancePage() {
                                                                                                       receiptFilter === 'verified' ? pVerified :
                                                                                                         pRejected;
 
-                                                                                                const matchesProvider =
-                                                                                                  providerFilter === 'all' ? true :
-                                                                                                    providerFilter === 'telebirr' ? (p.method?.toLowerCase().includes('telebirr')) :
-                                                                                                      (p.method?.toLowerCase().includes('cbe') || p.method?.toLowerCase().includes('bank'));
+                                                                                                  const matchesProvider =
+                                                                                                    providerFilter === 'all' ? true :
+                                                                                                      providerFilter === 'telebirr' ? (p.method?.toLowerCase().includes('telebirr')) :
+                                                                                                        (p.method?.toLowerCase().includes('cbe') || p.method?.toLowerCase().includes('bank'));
 
-                                                                                                return matchesStatus && matchesProvider;
+                                                                                                  const q = search.trim().toLowerCase();
+                                                                                                  const matchesSearch = !q ||
+                                                                                                    p.user?.full_name?.toLowerCase().includes(q) ||
+                                                                                                    p.user?.phone?.toLowerCase().includes(q) ||
+                                                                                                    p.transaction_id?.toLowerCase().includes(q) ||
+                                                                                                    p.payment_type?.toLowerCase().includes(q);
+
+                                                                                                  return matchesStatus && matchesProvider && matchesSearch;
                                                                                               })
                                                                                               .map((p) => {
                                                                                                 const isRefunded = p.status === 'refunded' || p.verification_status === 'refunded';
@@ -748,6 +894,80 @@ export default function FinancePage() {
                                                                                                             </tbody>
           </table>
                                                                                                       </div>
+                                                                              </div>
+      )}
+
+      {companyFeeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={() => setCompanyFeeModal(null)} />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Verify {TUTOR_LISTING_FEE_ETB} ETB Company Fee (Telegram)
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Recording fee approval for <strong>{companyFeeModal.company_name}</strong>. Profile verification in /companies remains separate.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['telebirr', 'cbe'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setCompanyFeeMethod(m)}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold ${
+                    companyFeeMethod === m
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {m === 'telebirr' ? 'Telebirr (0932508910)' : 'CBE (1000272681353)'}
+                </button>
+              ))}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Transaction Ref / FT ID (Optional)
+              </label>
+              <input
+                type="text"
+                value={companyFeeRef}
+                onChange={(e) => setCompanyFeeRef(e.target.value)}
+                placeholder="From @eagle_tutorials_services screenshot"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Finance Note (Optional)
+              </label>
+              <input
+                type="text"
+                value={companyFeeNotes}
+                onChange={(e) => setCompanyFeeNotes(e.target.value)}
+                placeholder="Verified on Telegram (@eagle_tutorials_services)"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCompanyFeeModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={processingCompanyFee}
+                onClick={handleConfirmCompanyTelegramFee}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {processingCompanyFee ? 'Verifying…' : `Confirm ${TUTOR_LISTING_FEE_ETB} ETB Paid`}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
                                                                                                       {/* Lightbox Receipt Image Modal */}
