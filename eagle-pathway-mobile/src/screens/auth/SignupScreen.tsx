@@ -61,6 +61,14 @@ const ROLES: {
     badgeColor: '#059669',
     bgColor: 'rgba(5, 150, 105, 0.08)'
   },
+  { 
+    key: 'company', 
+    label: 'Company', 
+    tagline: 'Post Vacancies',
+    icon: 'business-outline',
+    badgeColor: '#4338CA',
+    bgColor: 'rgba(67, 56, 202, 0.08)'
+  },
 ];
 
 export default function SignupScreen() {
@@ -107,7 +115,12 @@ export default function SignupScreen() {
   };
 
   const handleContinue = async () => {
-    if (!fullName.trim()) return toast.warning('Name Required', 'Please enter your full name');
+    if (!fullName.trim()) {
+      return toast.warning(
+        'Name Required',
+        role === 'company' ? 'Please enter your Company / Agency Name' : 'Please enter your full name'
+      );
+    }
     if (!email.trim()) return toast.warning('Email Required', 'Please enter your email');
     if (!EMAIL_RE.test(email.trim())) return toast.warning('Invalid Email', 'Please enter a valid email address');
     const emailTypo = detectEmailTypo(email);
@@ -131,7 +144,9 @@ export default function SignupScreen() {
     if (!strength.isValid) {
       return toast.warning(
         'Weak Password',
-        'Please enter a password with at least 8 characters, 1 uppercase letter, and 1 number.'
+        strength.errors[0]
+          ? `Password security requirement not met: ${strength.errors[0]}.`
+          : 'Please meet all password security requirements (8+ characters, upper & lowercase, number, and special character).'
       );
     }
 
@@ -318,6 +333,14 @@ export default function SignupScreen() {
                 );
               })}
             </View>
+            {role === 'company' && (
+              <View style={styles.companyNoticeBox}>
+                <Ionicons name="information-circle-outline" size={16} color="#4338CA" style={{ marginTop: 1 }} />
+                <Text style={styles.companyNoticeText}>
+                  Creates a dedicated Company / Agency login. Existing Student, Parent, or Tutor accounts stay unchanged. Organization profile setup &amp; vacancy management open on web.eaglespathway.com.
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* One-Tap Google Sign In */}
@@ -357,19 +380,24 @@ export default function SignupScreen() {
             <View style={styles.dividerLine} />
           </View>
 
-          {/* Full Name */}
+          {/* Full Name / Company Name */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Full Name</Text>
+            <Text style={styles.label}>{role === 'company' ? 'Company / Agency Name' : 'Full Name'}</Text>
             <View style={styles.inputContainer}>
-              <Ionicons name="person-outline" size={19} color={Colors.textSecondary} style={styles.inputIcon} />
+              <Ionicons
+                name={role === 'company' ? 'business-outline' : 'person-outline'}
+                size={19}
+                color={Colors.textSecondary}
+                style={styles.inputIcon}
+              />
               <TextInput
                 style={styles.textInput}
-                placeholder="e.g. Abebe Girma"
+                placeholder={role === 'company' ? 'e.g. Horizon Tutoring Agency' : 'e.g. Abebe Girma'}
                 value={fullName}
                 onChangeText={setFullName}
                 placeholderTextColor="#94A3B8"
                 autoCapitalize="words"
-                textContentType="name"
+                textContentType={role === 'company' ? 'organizationName' : 'name'}
                 autoComplete="name"
                 returnKeyType="next"
                 onSubmitEditing={() => emailRef.current?.focus()}
@@ -378,14 +406,14 @@ export default function SignupScreen() {
             </View>
           </View>
 
-          {/* Email */}
+          {/* Email / Company Email */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Email Address</Text>
+            <Text style={styles.label}>{role === 'company' ? 'Company Email Address' : 'Email Address'}</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="mail-outline" size={19} color={Colors.textSecondary} style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="yourname@gmail.com"
+                placeholder={role === 'company' ? 'company@gmail.com' : 'yourname@gmail.com'}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -403,7 +431,7 @@ export default function SignupScreen() {
 
           {/* Ethiopian Phone Number */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Phone Number</Text>
+            <Text style={styles.label}>{role === 'company' ? 'Company / Office Phone' : 'Phone Number'}</Text>
             <View style={styles.inputContainer}>
               <View style={styles.flagBadge}>
                 <Text style={styles.flagText}>🇪🇹 +251</Text>
@@ -604,18 +632,37 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   roleRow: { 
-    flexDirection: 'row', 
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: Spacing.sm,
   },
   roleCard: {
-    flex: 1,
+    width: '48.5%',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
     borderRadius: Radius.xl,
     paddingVertical: 12,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
+  },
+  companyNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 6,
+    padding: 10,
+    borderRadius: Radius.lg,
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  companyNoticeText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    color: '#312E81',
   },
   roleIconCircle: {
     width: 34,

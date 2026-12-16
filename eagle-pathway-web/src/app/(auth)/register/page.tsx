@@ -11,12 +11,16 @@ import {
   normalizeEthiopianPhone,
   validateEmail,
   detectEmailTypo,
+  validatePasswordStrength,
 } from '@eagle-pathway/shared';
+import { PasswordStrengthMeter } from '@/components/ui/PasswordStrengthMeter';
 import {
   User,
   Mail,
   Phone,
   Lock,
+  Eye,
+  EyeOff,
   ArrowRight,
   AlertCircle,
   Loader2,
@@ -45,6 +49,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -106,8 +111,13 @@ export default function RegisterPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+    const pwStrength = validatePasswordStrength(password);
+    if (!pwStrength.isValid) {
+      setErrorMsg(
+        pwStrength.errors[0]
+          ? `Password security requirement not met: ${pwStrength.errors[0]}.`
+          : 'Please meet all password security requirements (8+ chars, upper & lowercase, number, and special char).'
+      );
       return;
     }
 
@@ -393,22 +403,32 @@ export default function RegisterPage() {
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
-              Password (min 6 chars)
+              Password
             </label>
             <div className="relative">
               <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Min 8 chars, A-z, 0-9 & symbol"
                 required
-                minLength={6}
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
+                minLength={8}
+                className="w-full pl-9 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
             </div>
           </div>
         </div>
+
+        <PasswordStrengthMeter password={password} />
 
         <button
           type="submit"

@@ -9,6 +9,7 @@ import {
   getCompanyMissingFields,
   isCompanyActive,
   getCompanyActivationDisplayState,
+  validatePasswordStrength,
 } from '@eagle-pathway/shared';
 import { resolveNotificationRoute } from '../utils/deepLink';
 
@@ -197,5 +198,13 @@ describe('Company activation state machine & deep linking', () => {
     expect(resolveNotificationRoute(null, 'company_new_applicant')).toEqual({
       pathname: '/(tabs)/home',
     });
+  });
+
+  it('enforces shared password security requirements consistently across Web and Mobile', () => {
+    expect(validatePasswordStrength('short1!').isValid).toBe(false);
+    expect(validatePasswordStrength('lowercase1!').isValid).toBe(false);
+    expect(validatePasswordStrength('NoNumber!').isValid).toBe(false);
+    expect(validatePasswordStrength('NoSpecial1').isValid).toBe(false);
+    expect(validatePasswordStrength('Password1!').isValid).toBe(true);
   });
 });

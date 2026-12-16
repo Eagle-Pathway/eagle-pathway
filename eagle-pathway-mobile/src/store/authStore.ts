@@ -238,7 +238,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             await AsyncStorage.removeItem('eagle_oauth_role');
             const createdAtMs = profile.created_at ? new Date(profile.created_at).getTime() : 0;
             const isFreshAccount = createdAtMs > 0 && Date.now() - createdAtMs < 10 * 60 * 1000;
-            if (isFreshAccount && oauthRole !== profile.role && (oauthRole === 'tutor' || oauthRole === 'parent' || oauthRole === 'student')) {
+            if (isFreshAccount && oauthRole !== profile.role && (oauthRole === 'tutor' || oauthRole === 'parent' || oauthRole === 'student' || oauthRole === 'company')) {
               const updated = await authService.updateProfile(session.user.id, {
                 role: oauthRole,
                 active_role: oauthRole,
