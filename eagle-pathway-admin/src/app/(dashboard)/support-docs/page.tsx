@@ -21,7 +21,15 @@ import {
   X,
   Check,
   FileCheck2,
+  AlertTriangle,
 } from 'lucide-react';
+import {
+  findExistingDuplicate,
+  findLibraryDuplicates,
+  formatDuplicateReasonLabel,
+  normalizeDocKey,
+  type DuplicateMatchResult,
+} from '@/lib/supportDocsDuplicates';
 
 interface ServiceDocument {
   id: string;
@@ -72,10 +80,13 @@ const CATEGORIES = [
   'General Advisory',
 ];
 
+type BatchDuplicateAction = 'skip' | 'replace' | 'copy';
+
 interface QueuedUploadItem {
   key: string;
   file: File;
   title: string;
+  duplicateAction?: BatchDuplicateAction;
   error?: string;
 }
 
@@ -115,6 +126,7 @@ export default function SupportDocsAdminPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState('All');
+  const [showDuplicatesOnly, setShowDuplicatesOnly] = useState(false);
 
   // Modal state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -125,6 +137,7 @@ export default function SupportDocsAdminPage() {
   const [isPageDragActive, setIsPageDragActive] = useState(false);
   const [attachOriginalFile, setAttachOriginalFile] = useState(true);
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
+  const [allowDuplicateCopy, setAllowDuplicateCopy] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [extractNotice, setExtractNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -167,6 +180,7 @@ export default function SupportDocsAdminPage() {
     setBatchProgress(null);
     setAttachOriginalFile(true);
     setRemoveExistingFile(false);
+    setAllowDuplicateCopy(false);
     setExtractNotice('');
     setIsFormOpen(true);
   };
@@ -179,11 +193,28 @@ export default function SupportDocsAdminPage() {
     setBatchProgress(null);
     setAttachOriginalFile(true);
     setRemoveExistingFile(false);
+    setAllowDuplicateCopy(false);
     setExtractNotice('');
     setIsFormOpen(true);
   };
 
+  const switchToEditingExisting = (existingDoc: ServiceDocument) => {
+    setEditing((prev) => ({
+      ...existingDoc,
+      content_markdown:
+        pendingFile && prev?.content_markdown?.trim()
+          ? prev.content_markdown
+          : existingDoc.content_markdown,
+    }));
+    setRemoveExistingFile(false);
+    setAllowDuplicateCopy(false);
+    toast('info', `Switched to updating "${existingDoc.title}".`);
+  };
+
   const field = (key: keyof ServiceDocument, value: string | number | boolean) => {
+    if (key === 'title') {
+      setAllowDuplicateCopy(false);
+    }
     setEditing((prev) => ({ ...(prev || {}), [key]: value }));
   };
 
@@ -213,6 +244,7 @@ export default function SupportDocsAdminPage() {
     setPendingFile(file);
     setUploadQueue([]);
     setExtractNotice('');
+    setAllowDuplicateCopy(false);
     if (!file) return;
 
     setRemoveExistingFile(false);
@@ -286,10 +318,17 @@ export default function SupportDocsAdminPage() {
     for (const f of valid) {
       const k = fileKey(f);
       if (!existingMap.has(k)) {
+        const derivedTitle = deriveTitleFromFilename(f.name);
+        const libraryMatch = findExistingDuplicate(docs, {
+          title: derivedTitle,
+          fileName: f.name,
+          fileSize: f.size,
+        });
         existingMap.set(k, {
           key: k,
           file: f,
-          title: deriveTitleFromFilename(f.name),
+          title: derivedTitle,
+          duplicateAction: libraryMatch ? 'skip' : undefined,
         });
       }
     }
@@ -303,6 +342,7 @@ export default function SupportDocsAdminPage() {
     setPendingFile(null);
     setExtractNotice('');
     setAttachOriginalFile(true);
+    setAllowDuplicateCopy(false);
     setUploadQueue(merged);
   };
 
@@ -318,6 +358,25 @@ export default function SupportDocsAdminPage() {
     setUploadQueue(remaining);
   };
 
+  const getQueueItemMatch = (
+    item: QueuedUploadItem,
+    index: number
+  ): {
+    libraryMatch: DuplicateMatchResult<ServiceDocument> | null;
+    inQueueDuplicate: boolean;
+  } => {
+    const libraryMatch = findExistingDuplicate(docs, {
+      title: item.title,
+      fileName: item.file.name,
+      fileSize: item.file.size,
+    });
+    const normTitle = normalizeDocKey(item.title);
+    const inQueueDuplicate =
+      Boolean(normTitle) &&
+      uploadQueue.some((other, otherIdx) => otherIdx < index && normalizeDocKey(other.title) === normTitle);
+    return { libraryMatch, inQueueDuplicate };
+  };
+
   const handleBatchPublish = async () => {
     if (!editing || uploadQueue.length === 0) return;
     if (uploadQueue.some((item) => !item.title.trim())) {
@@ -325,17 +384,35 @@ export default function SupportDocsAdminPage() {
       return;
     }
 
+    const activeItems = uploadQueue
+      .map((item, idx) => ({ item, ...getQueueItemMatch(item, idx) }))
+      .filter(({ item, libraryMatch, inQueueDuplicate }) => {
+        const isDup = Boolean(libraryMatch) || inQueueDuplicate;
+        const action: BatchDuplicateAction = item.duplicateAction || (isDup ? 'skip' : 'copy');
+        return !isDup || action !== 'skip';
+      });
+
+    if (activeItems.length === 0) {
+      toast('info', 'All queued files are duplicates marked as Skip. Choose Replace/Copy or add new files.');
+      return;
+    }
+
     setSaving(true);
     const headers = await getBearerOnlyHeaders();
     const failedItems: QueuedUploadItem[] = [];
     let successCount = 0;
+    let replacedCount = 0;
+    const skippedDuplicates = uploadQueue.length - activeItems.length;
 
     try {
-      for (let i = 0; i < uploadQueue.length; i++) {
-        const item = uploadQueue[i];
+      for (let i = 0; i < activeItems.length; i++) {
+        const { item, libraryMatch, inQueueDuplicate } = activeItems[i];
+        const isDup = Boolean(libraryMatch) || inQueueDuplicate;
+        const action: BatchDuplicateAction = item.duplicateAction || (isDup ? 'skip' : 'copy');
+
         setBatchProgress({
           current: i + 1,
-          total: uploadQueue.length,
+          total: activeItems.length,
           fileName: item.file.name,
         });
 
@@ -351,24 +428,42 @@ export default function SupportDocsAdminPage() {
             }
           }
 
+          const shouldReplace = action === 'replace' && Boolean(libraryMatch?.existing.id);
           const formData = new FormData();
           formData.append('title', item.title.trim());
-          formData.append('subtitle', editing.subtitle?.trim() || '');
           formData.append('category', editing.category?.trim() || 'Visa Support');
-          formData.append('country_badge', editing.country_badge?.trim() || '');
-          formData.append('timeline_label', editing.timeline_label?.trim() || '');
-          formData.append('fee_summary', editing.fee_summary?.trim() || '');
-          formData.append('summary', editing.summary?.trim() || '');
-          formData.append('content_markdown', markdown);
           formData.append('is_published', String(editing.is_published ?? true));
-          formData.append('sort_order', '0');
+
+          if (shouldReplace && libraryMatch) {
+            if (editing.subtitle?.trim()) formData.append('subtitle', editing.subtitle.trim());
+            if (editing.country_badge?.trim()) formData.append('country_badge', editing.country_badge.trim());
+            if (editing.timeline_label?.trim()) formData.append('timeline_label', editing.timeline_label.trim());
+            if (editing.fee_summary?.trim()) formData.append('fee_summary', editing.fee_summary.trim());
+            if (editing.summary?.trim()) formData.append('summary', editing.summary.trim());
+            if (markdown) formData.append('content_markdown', markdown);
+          } else {
+            formData.append('subtitle', editing.subtitle?.trim() || '');
+            formData.append('country_badge', editing.country_badge?.trim() || '');
+            formData.append('timeline_label', editing.timeline_label?.trim() || '');
+            formData.append('fee_summary', editing.fee_summary?.trim() || '');
+            formData.append('summary', editing.summary?.trim() || '');
+            formData.append('content_markdown', markdown);
+            formData.append('sort_order', '0');
+            if (action === 'copy' && isDup) {
+              formData.append('allow_duplicate', 'true');
+            }
+          }
 
           if (attachOriginalFile || !markdown) {
             formData.append('file', item.file);
           }
 
-          const res = await fetch('/api/admin/support-docs', {
-            method: 'POST',
+          const targetUrl =
+            shouldReplace && libraryMatch
+              ? `/api/admin/support-docs/${libraryMatch.existing.id}`
+              : '/api/admin/support-docs';
+          const res = await fetch(targetUrl, {
+            method: shouldReplace ? 'PATCH' : 'POST',
             headers,
             body: formData,
           });
@@ -377,6 +472,7 @@ export default function SupportDocsAdminPage() {
             failedItems.push({ ...item, error: json.error || 'Upload failed' });
           } else {
             successCount++;
+            if (shouldReplace) replacedCount++;
           }
         } catch (err: any) {
           failedItems.push({ ...item, error: err?.message || 'Upload failed' });
@@ -386,7 +482,12 @@ export default function SupportDocsAdminPage() {
       await fetchDocs();
 
       if (failedItems.length === 0) {
-        toast('success', `Published all ${successCount} support documents.`);
+        const parts: string[] = [];
+        const createdCount = successCount - replacedCount;
+        if (createdCount > 0) parts.push(`published ${createdCount}`);
+        if (replacedCount > 0) parts.push(`updated ${replacedCount}`);
+        if (skippedDuplicates > 0) parts.push(`skipped ${skippedDuplicates} duplicate(s)`);
+        toast('success', `Completed batch: ${parts.join(', ')}.`);
         setIsFormOpen(false);
         setEditing(null);
         setUploadQueue([]);
@@ -394,7 +495,7 @@ export default function SupportDocsAdminPage() {
         setUploadQueue(failedItems);
         toast(
           'error',
-          `Published ${successCount} document(s); ${failedItems.length} failed — fix or retry below.`
+          `Completed ${successCount} document(s); ${failedItems.length} failed — fix or retry below.`
         );
       }
     } finally {
@@ -402,6 +503,19 @@ export default function SupportDocsAdminPage() {
       setSaving(false);
     }
   };
+
+  const singleDuplicateMatch =
+    isFormOpen && editing && uploadQueue.length <= 1
+      ? findExistingDuplicate(
+          docs,
+          {
+            title: editing.title,
+            fileName: pendingFile?.name || null,
+            fileSize: pendingFile?.size ?? null,
+          },
+          editing.id
+        )
+      : null;
 
   const handleSave = async () => {
     if (!editing) return;
@@ -415,6 +529,18 @@ export default function SupportDocsAdminPage() {
     if (!editing.content_markdown?.trim() && !willHaveFile && !editing.external_action_url?.trim()) {
       toast('error', 'Add readable Web Content, attach a file, or enter an external link.');
       return;
+    }
+
+    let allowDupFlag = allowDuplicateCopy;
+    if (singleDuplicateMatch && !allowDuplicateCopy) {
+      const reasonText = formatDuplicateReasonLabel(singleDuplicateMatch.reason);
+      const ok = await confirm({
+        title: 'Possible duplicate document',
+        message: `"${singleDuplicateMatch.existing.title}" already exists in Support Docs (${reasonText}). To avoid duplicate cards on the public page, cancel and click "Edit Existing Instead", or continue to save a separate copy.`,
+        confirmLabel: 'Save as Separate Copy',
+      });
+      if (!ok) return;
+      allowDupFlag = true;
     }
 
     setSaving(true);
@@ -433,6 +559,9 @@ export default function SupportDocsAdminPage() {
       formData.append('external_action_url', editing.external_action_url?.trim() || '');
       formData.append('is_published', String(editing.is_published ?? true));
       formData.append('sort_order', String(Number(editing.sort_order ?? 0) || 0));
+      if (!editing.id && allowDupFlag) {
+        formData.append('allow_duplicate', 'true');
+      }
 
       if (willUploadFile && pendingFile) {
         formData.append('file', pendingFile);
@@ -526,16 +655,19 @@ export default function SupportDocsAdminPage() {
     }
   };
 
+  const libraryDuplicates = findLibraryDuplicates(docs);
   const categories = ['All', ...Array.from(new Set(docs.map((d) => d.category).filter(Boolean)))];
   const filtered = docs.filter((d) => {
     const matchesCat = filterCat === 'All' || d.category === filterCat;
+    const matchesDup = !showDuplicatesOnly || libraryDuplicates.duplicateIds.has(d.id);
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
       d.title.toLowerCase().includes(q) ||
       (d.country_badge || '').toLowerCase().includes(q) ||
-      (d.summary || '').toLowerCase().includes(q);
-    return matchesCat && matchesSearch;
+      (d.summary || '').toLowerCase().includes(q) ||
+      (d.file_name || '').toLowerCase().includes(q);
+    return matchesCat && matchesDup && matchesSearch;
   });
 
   const publishedCount = docs.filter((d) => d.is_published).length;
@@ -562,6 +694,7 @@ export default function SupportDocsAdminPage() {
           setIsPageDragActive(false);
           const freshEditing = { ...EMPTY_DOC, sort_order: 0 };
           setEditing(freshEditing);
+          setAllowDuplicateCopy(false);
           setIsFormOpen(true);
           handleFilesSelected(e.dataTransfer.files, freshEditing);
         }
@@ -668,6 +801,40 @@ export default function SupportDocsAdminPage() {
         </div>
       </div>
 
+      {/* Duplicate Library Alert Banner */}
+      {libraryDuplicates.duplicateIds.size > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-900">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-bold">
+                {libraryDuplicates.duplicateIds.size} documents share a duplicate title or file name
+              </span>
+              {libraryDuplicates.sampleTitles.length > 0 && (
+                <span className="text-amber-800">
+                  {' '}
+                  (e.g. {libraryDuplicates.sampleTitles.map((t) => `"${t}"`).join(', ')})
+                </span>
+              )}
+              <span className="text-amber-800"> — review and delete extra copies to keep /support-services clean.</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowDuplicatesOnly((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-all ${
+              showDuplicatesOnly
+                ? 'bg-amber-900 text-white'
+                : 'bg-white border border-amber-300 text-amber-900 hover:bg-amber-100'
+            }`}
+          >
+            {showDuplicatesOnly
+              ? 'Show All Documents'
+              : `Show Duplicates Only (${libraryDuplicates.duplicateIds.size})`}
+          </button>
+        </div>
+      )}
+
       {/* Document Cards */}
       {loading ? (
         <div className="text-center text-slate-400 py-16 text-xs">Loading support documents…</div>
@@ -679,10 +846,14 @@ export default function SupportDocsAdminPage() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {filtered.map((doc) => (
+          {filtered.map((doc) => {
+            const dupKinds = libraryDuplicates.duplicateReasonsById.get(doc.id);
+            return (
             <div
               key={doc.id}
-              className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between gap-4"
+              className={`bg-white rounded-xl border p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between gap-4 ${
+                dupKinds?.length ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-slate-200/80'
+              }`}
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -705,6 +876,12 @@ export default function SupportDocsAdminPage() {
                     >
                       {doc.is_published ? 'Published' : 'Hidden'}
                     </span>
+                    {dupKinds?.length ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-300">
+                        <AlertTriangle className="w-3 h-3 text-amber-600" />
+                        Duplicate ({dupKinds.map((k) => (k === 'title' ? 'Same Title' : 'Same File')).join(' & ')})
+                      </span>
+                    ) : null}
                   </div>
                   <span className="text-[11px] text-slate-400 font-medium shrink-0">
                     #{doc.sort_order} · {doc.view_count ?? 0} views
@@ -793,7 +970,8 @@ export default function SupportDocsAdminPage() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -892,13 +1070,64 @@ export default function SupportDocsAdminPage() {
                   />
                 </div>
 
-                {uploadQueue.length > 1 && (
+                {uploadQueue.length > 1 && (() => {
+                  const queueMatchDetails = uploadQueue.map((item, idx) => ({
+                    item,
+                    idx,
+                    ...getQueueItemMatch(item, idx),
+                  }));
+                  const duplicateItemsCount = queueMatchDetails.filter(
+                    (d) => Boolean(d.libraryMatch) || d.inQueueDuplicate
+                  ).length;
+                  const existingDupCount = queueMatchDetails.filter((d) => Boolean(d.libraryMatch)).length;
+
+                  return (
                   <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-brand-blue">
-                        {uploadQueue.length} files queued for batch publish
-                      </span>
-                      <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-brand-blue">
+                          {uploadQueue.length} files queued for batch publish
+                        </span>
+                        {duplicateItemsCount > 0 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold">
+                            <AlertTriangle className="w-3 h-3 text-amber-700" />
+                            {duplicateItemsCount} duplicate{duplicateItemsCount === 1 ? '' : 's'} detected
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {existingDupCount > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setUploadQueue((prev) =>
+                                  prev.filter((q, qIdx) => {
+                                    const m = getQueueItemMatch(q, qIdx);
+                                    return !m.libraryMatch && !m.inQueueDuplicate;
+                                  })
+                                )
+                              }
+                              className="font-semibold text-amber-800 hover:underline"
+                            >
+                              Skip duplicates
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setUploadQueue((prev) =>
+                                  prev.map((q, qIdx) => {
+                                    const m = getQueueItemMatch(q, qIdx);
+                                    return m.libraryMatch ? { ...q, duplicateAction: 'replace' } : q;
+                                  })
+                                )
+                              }
+                              className="font-semibold text-brand-blue hover:underline"
+                            >
+                              Replace all existing
+                            </button>
+                          </>
+                        )}
                         <label className="inline-flex items-center gap-1.5 font-medium text-slate-600 cursor-pointer">
                           <input
                             type="checkbox"
@@ -918,15 +1147,24 @@ export default function SupportDocsAdminPage() {
                       </div>
                     </div>
 
-                    <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
-                      {uploadQueue.map((item, idx) => (
+                    <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                      {queueMatchDetails.map(({ item, idx, libraryMatch, inQueueDuplicate }) => {
+                        const isDup = Boolean(libraryMatch) || inQueueDuplicate;
+                        const activeAction: BatchDuplicateAction =
+                          item.duplicateAction || (isDup ? 'skip' : 'copy');
+
+                        return (
                         <div
                           key={item.key}
-                          className={`bg-white border rounded-lg p-2.5 flex items-center gap-2.5 ${
-                            item.error ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'
+                          className={`bg-white border rounded-lg p-2.5 flex items-start gap-2.5 ${
+                            item.error
+                              ? 'border-rose-300 bg-rose-50/40'
+                              : isDup
+                              ? 'border-amber-300 bg-amber-50/40'
+                              : 'border-slate-200'
                           }`}
                         >
-                          <FileText className="w-4 h-4 text-brand-blue shrink-0" />
+                          <FileText className="w-4 h-4 text-brand-blue shrink-0 mt-1.5" />
                           <div className="flex-1 min-w-0 space-y-1">
                             <input
                               type="text"
@@ -940,7 +1178,7 @@ export default function SupportDocsAdminPage() {
                               placeholder="Document title *"
                               className="w-full px-2 py-1 border border-slate-200 rounded text-xs font-semibold text-slate-900 focus:border-brand-blue focus:outline-none"
                             />
-                            <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                            <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
                               <span className="truncate">{item.file.name}</span>
                               <span>·</span>
                               <span className="shrink-0">{formatFileSize(item.file.size)}</span>
@@ -950,6 +1188,71 @@ export default function SupportDocsAdminPage() {
                                 </span>
                               )}
                             </div>
+                            {isDup && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <span className="text-[10px] font-semibold text-amber-800 inline-flex items-center gap-1">
+                                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                                  {libraryMatch
+                                    ? `Matches "${libraryMatch.existing.title}" (${formatDuplicateReasonLabel(libraryMatch.reason)})`
+                                    : 'Duplicate title inside this batch'}
+                                </span>
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setUploadQueue((prev) =>
+                                        prev.map((q, qIdx) =>
+                                          qIdx === idx ? { ...q, duplicateAction: 'skip' } : q
+                                        )
+                                      )
+                                    }
+                                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                                      activeAction === 'skip'
+                                        ? 'bg-slate-800 text-white border-slate-800'
+                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    Skip
+                                  </button>
+                                  {libraryMatch && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setUploadQueue((prev) =>
+                                          prev.map((q, qIdx) =>
+                                            qIdx === idx ? { ...q, duplicateAction: 'replace' } : q
+                                          )
+                                        )
+                                      }
+                                      className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                                        activeAction === 'replace'
+                                          ? 'bg-brand-blue text-white border-brand-blue'
+                                          : 'bg-white text-brand-blue border-blue-200 hover:bg-blue-50'
+                                      }`}
+                                    >
+                                      Replace existing
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setUploadQueue((prev) =>
+                                        prev.map((q, qIdx) =>
+                                          qIdx === idx ? { ...q, duplicateAction: 'copy' } : q
+                                        )
+                                      )
+                                    }
+                                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                                      activeAction === 'copy'
+                                        ? 'bg-amber-700 text-white border-amber-700'
+                                        : 'bg-white text-amber-800 border-amber-300 hover:bg-amber-50'
+                                    }`}
+                                  >
+                                    Save copy
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                           <button
                             type="button"
@@ -960,10 +1263,12 @@ export default function SupportDocsAdminPage() {
                             <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {uploadQueue.length === 0 && (pendingFile || (editing.file_name && !removeExistingFile)) && (
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
@@ -1001,6 +1306,49 @@ export default function SupportDocsAdminPage() {
                   <div className="flex items-start gap-2 rounded-lg bg-blue-50 border border-blue-200/70 px-3 py-2 text-[11px] text-brand-blue font-medium">
                     <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>{extractNotice}</span>
+                  </div>
+                )}
+
+                {singleDuplicateMatch && (
+                  <div className="rounded-lg bg-amber-50 border border-amber-300 px-3.5 py-2.5 space-y-2">
+                    <div className="flex items-start gap-2 text-xs text-amber-950">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <p className="font-bold">
+                          Possible duplicate detected ({formatDuplicateReasonLabel(singleDuplicateMatch.reason)})
+                        </p>
+                        <p className="text-[11px] text-amber-900">
+                          Matches existing{' '}
+                          <span className="font-semibold">
+                            {singleDuplicateMatch.existing.is_published ? 'Published' : 'Hidden'}
+                          </span>{' '}
+                          document:{' '}
+                          <span className="font-semibold">&ldquo;{singleDuplicateMatch.existing.title}&rdquo;</span>
+                          {singleDuplicateMatch.existing.file_name
+                            ? ` (${singleDuplicateMatch.existing.file_name})`
+                            : ''}
+                          .
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pl-6">
+                      <button
+                        type="button"
+                        onClick={() => switchToEditingExisting(singleDuplicateMatch.existing)}
+                        className="px-2.5 py-1 rounded-md bg-white border border-amber-400 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+                      >
+                        Edit Existing Instead
+                      </button>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-900 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={allowDuplicateCopy}
+                          onChange={(e) => setAllowDuplicateCopy(e.target.checked)}
+                          className="rounded border-amber-400 text-amber-700"
+                        />
+                        Save anyway as a separate copy
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>

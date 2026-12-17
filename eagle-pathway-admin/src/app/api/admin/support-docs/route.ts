@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminRequest, getStrictAdminClient } from '@/lib/adminAuthGuard';
 import { ensureUniqueSlug, uploadSupportDocFile } from '@/lib/supportDocsHelpers';
+import {
+  findExistingDuplicate,
+  formatDuplicateReasonLabel,
+} from '@/lib/supportDocsDuplicates';
 
 export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req);
@@ -50,6 +54,7 @@ export async function POST(req: NextRequest) {
     let externalActionUrl = '';
     let isPublished = true;
     let sortOrder = 0;
+    let allowDuplicate = false;
     let file: File | null = null;
 
     if (contentType.includes('multipart/form-data')) {
@@ -67,6 +72,7 @@ export async function POST(req: NextRequest) {
       externalActionUrl = String(formData.get('external_action_url') || '').trim();
       isPublished = String(formData.get('is_published') ?? 'true') !== 'false';
       sortOrder = Number(formData.get('sort_order') || 0) || 0;
+      allowDuplicate = String(formData.get('allow_duplicate') || 'false') === 'true';
       const uploaded = formData.get('file');
       if (uploaded instanceof File && uploaded.size > 0) {
         file = uploaded;
@@ -86,6 +92,7 @@ export async function POST(req: NextRequest) {
       externalActionUrl = String(body.external_action_url || '').trim();
       isPublished = body.is_published !== false;
       sortOrder = Number(body.sort_order || 0) || 0;
+      allowDuplicate = body.allow_duplicate === true || String(body.allow_duplicate || '') === 'true';
     }
 
     if (!title) {
@@ -97,6 +104,40 @@ export async function POST(req: NextRequest) {
         { error: 'Please provide readable web content, upload a PDF/DOCX file, or add an external link.' },
         { status: 400 }
       );
+    }
+
+    if (!allowDuplicate) {
+      const { data: existingDocs, error: existingErr } = await supabaseAdmin
+        .from('service_documents')
+        .select('id, title, slug, file_name, file_size, is_published');
+
+      if (!existingErr && existingDocs && existingDocs.length > 0) {
+        const match = findExistingDuplicate(existingDocs, {
+          title,
+          fileName: file?.name || null,
+          fileSize: file?.size ?? null,
+        });
+
+        if (match) {
+          const reasonLabel = formatDuplicateReasonLabel(match.reason);
+          return NextResponse.json(
+            {
+              error: `A support document titled "${match.existing.title}" already exists (${reasonLabel}).`,
+              code: 'DUPLICATE_SUPPORT_DOCUMENT',
+              duplicate: {
+                id: match.existing.id,
+                title: match.existing.title,
+                slug: match.existing.slug,
+                file_name: match.existing.file_name ?? null,
+                is_published: Boolean(match.existing.is_published),
+                reason: match.reason,
+                exact_file_size_match: match.exactFileSizeMatch,
+              },
+            },
+            { status: 409 }
+          );
+        }
+      }
     }
 
     const slug = await ensureUniqueSlug(supabaseAdmin, slugInput || title);
