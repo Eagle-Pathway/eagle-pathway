@@ -31,18 +31,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Preserve custom pricing and enforce 999 ETB payment gate before allowing verification
-    const [{ data: existingTutor }, { data: existingApp }] = await Promise.all([
-      adminSupabase
-        .from('tutors')
-        .select('id, hourly_rate, is_verified, listing_payment_status')
-        .eq('user_id', userId)
-        .maybeSingle(),
-      adminSupabase
-        .from('tutor_applications')
-        .select('id, status, rejection_reason')
-        .eq('tutor_id', userId)
-        .maybeSingle(),
-    ]);
+    const { data: existingTutor } = await adminSupabase
+      .from('tutors')
+      .select('id, hourly_rate, is_verified, listing_payment_status')
+      .eq('user_id', userId)
+      .maybeSingle();
 
     if (isVerified && existingTutor?.listing_payment_status !== 'paid') {
       return NextResponse.json(
@@ -61,13 +54,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, isVerified, unchanged: true });
     }
 
-    if (
-      !isVerified &&
-      !wasAlreadyVerified &&
-      existingApp?.status === 'rejected' &&
-      (!cleanReason || existingApp?.rejection_reason === cleanReason)
-    ) {
-      return NextResponse.json({ success: true, isVerified, unchanged: true });
+    if (!isVerified && !wasAlreadyVerified) {
+      const { data: existingApp } = await adminSupabase
+        .from('tutor_applications')
+        .select('id, status, rejection_reason')
+        .eq('tutor_id', userId)
+        .maybeSingle();
+
+      if (
+        existingApp?.status === 'rejected' &&
+        (!cleanReason || existingApp?.rejection_reason === cleanReason)
+      ) {
+        return NextResponse.json({ success: true, isVerified, unchanged: true });
+      }
     }
 
     let upsertErr = null;

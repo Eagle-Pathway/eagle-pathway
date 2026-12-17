@@ -75,6 +75,87 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
     expect(mockSendApproval).not.toHaveBeenCalled();
   });
 
+  it('saves rejection reason and notifies when rejecting a pending unpaid tutor', async () => {
+    const mockAppUpdateEq = vi.fn().mockResolvedValue({ error: null });
+    const mockAppUpdate = vi.fn().mockReturnValue({ eq: mockAppUpdateEq });
+    const mockNotifInsert = vi.fn().mockResolvedValue({ error: null });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { role: 'tutor' },
+              }),
+              single: vi.fn().mockResolvedValue({
+                data: { email: 'tutor@example.com', full_name: 'Unpaid Tutor' },
+              }),
+            }),
+          }),
+          update: vi.fn().mockReturnValue({
+            eq: vi.fn().mockResolvedValue({ error: null }),
+          }),
+        };
+      }
+      if (table === 'tutors') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: 't-1', hourly_rate: 500, is_verified: false, listing_payment_status: 'unpaid' },
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'tutor_applications') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: 'app-1', status: 'pending', rejection_reason: null },
+              }),
+            }),
+          }),
+          update: mockAppUpdate,
+        };
+      }
+      if (table === 'notifications') {
+        return {
+          insert: mockNotifInsert,
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const reasonText = 'No payment done (999 ETB listing fee not paid)';
+    const res = await tutorApprovalPost(
+      makeJsonReq({ userId: 'tutor-user-1', isVerified: false, reason: reasonText, category: reasonText })
+    );
+    expect(res.status).toBe(200);
+    expect(mockAppUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'rejected',
+        rejection_reason: reasonText,
+        rejection_reason_category: reasonText,
+      })
+    );
+    expect(mockNotifInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'tutor-user-1',
+        type: 'tutor_application_update',
+        body: expect.stringContaining(reasonText),
+      })
+    );
+    expect(mockSendRejection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'tutor@example.com',
+        reason: reasonText,
+      })
+    );
+  });
+
   it('does not send duplicate approval email when /tutors detects tutor already paid', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'users') {
