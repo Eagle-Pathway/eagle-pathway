@@ -115,6 +115,13 @@ export default function TutorActivationScreen() {
           loadState(true);
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tutor_applications', filter: `tutor_id=eq.${user.id}` },
+        () => {
+          loadState(true);
+        }
+      )
       .subscribe();
 
     return () => {
@@ -307,6 +314,20 @@ export default function TutorActivationScreen() {
             </View>
           </Card>
         ) : null}
+
+        {effectiveStatus !== 'paid' && tutorApp?.status === 'rejected' && (
+          <Card style={s.failedCard}>
+            <View style={s.statusRow}>
+              <Ionicons name="close-circle" size={24} color="#DC2626" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.failedTitle}>Tutor Application Not Approved</Text>
+                <Text style={s.failedSub}>
+                  Reason: {tutorApp.rejection_reason || tutorApp.rejection_reason_category || 'Your tutor application requires updates before approval.'}
+                </Text>
+              </View>
+            </View>
+          </Card>
+        )}
 
         {/* Profile Prerequisite Gate */}
         {missingProfileFields.length > 0 && effectiveStatus !== 'paid' && effectiveStatus !== 'revoked' && (

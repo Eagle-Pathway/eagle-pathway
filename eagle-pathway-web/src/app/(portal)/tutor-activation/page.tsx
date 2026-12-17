@@ -151,6 +151,13 @@ export default function TutorActivationPage() {
           fetchActivationState(true);
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tutor_applications', filter: `tutor_id=eq.${user.id}` },
+        () => {
+          fetchActivationState(true);
+        }
+      )
       .subscribe();
 
     return () => {
@@ -408,6 +415,39 @@ export default function TutorActivationPage() {
                     >
                       {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}
                     </a>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {effectiveStatus !== 'paid' && tutorApp?.status === 'rejected' && (
+            <div className="rounded-2xl bg-rose-50 border-2 border-rose-200 p-5 sm:p-6 space-y-2 shadow-xs">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-rose-100 text-rose-700 shrink-0">
+                  <XCircle size={20} />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-sm font-bold text-rose-950">
+                    Tutor Application Not Approved
+                  </h2>
+                  <p className="text-xs text-rose-900 leading-relaxed">
+                    <strong>Reason:</strong>{' '}
+                    {tutorApp.rejection_reason ||
+                      tutorApp.rejection_reason_category ||
+                      'Your tutor application requires updates before approval.'}
+                  </p>
+                  <p className="text-[11px] text-rose-700 leading-relaxed">
+                    Once resolved (including completing the {TUTOR_LISTING_FEE_ETB} ETB transfer and sending your screenshot to{' '}
+                    <a
+                      href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold underline"
+                    >
+                      {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}
+                    </a>
+                    ), our team will activate your profile.
                   </p>
                 </div>
               </div>

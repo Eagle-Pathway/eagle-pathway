@@ -41,6 +41,7 @@ interface TutorApplication {
 }
 
 const REJECTION_CATEGORIES = [
+  'No payment done (999 ETB listing fee not paid)',
   'Documents unclear or unreadable',
   'Incomplete information submitted',
   'CGPA does not meet requirements',
@@ -359,6 +360,7 @@ export default function TutorsPage() {
           userId: rejectApp.tutor_id,
           isVerified: false,
           reason,
+          category: rejectCategory,
         }),
       });
 

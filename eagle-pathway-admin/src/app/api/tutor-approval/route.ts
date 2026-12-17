@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
       return authResult.errorResponse!;
     }
 
-    const { userId, isVerified, userUpdates, reason } = await request.json();
+    const { userId, isVerified, userUpdates, reason, category } = await request.json();
 
     if (!userId) {
       return NextResponse.json({ error: 'Missing userId parameter' }, { status: 400 });
@@ -31,11 +31,18 @@ export async function POST(request: NextRequest) {
     }
 
     // Preserve custom pricing and enforce 999 ETB payment gate before allowing verification
-    const { data: existingTutor } = await adminSupabase
-      .from('tutors')
-      .select('id, hourly_rate, is_verified, listing_payment_status')
-      .eq('user_id', userId)
-      .maybeSingle();
+    const [{ data: existingTutor }, { data: existingApp }] = await Promise.all([
+      adminSupabase
+        .from('tutors')
+        .select('id, hourly_rate, is_verified, listing_payment_status')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      adminSupabase
+        .from('tutor_applications')
+        .select('id, status, rejection_reason')
+        .eq('tutor_id', userId)
+        .maybeSingle(),
+    ]);
 
     if (isVerified && existingTutor?.listing_payment_status !== 'paid') {
       return NextResponse.json(
@@ -47,24 +54,36 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (existingTutor && existingTutor.is_verified === isVerified) {
+    const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+    const wasAlreadyVerified = Boolean(existingTutor?.is_verified);
+
+    if (isVerified && wasAlreadyVerified) {
       return NextResponse.json({ success: true, isVerified, unchanged: true });
     }
 
-    let upsertErr;
-    if (existingTutor) {
-      const res = await adminSupabase
-        .from('tutors')
-        .update({ is_verified: isVerified })
-        .eq('user_id', userId);
-      upsertErr = res.error;
-    } else {
+    if (
+      !isVerified &&
+      !wasAlreadyVerified &&
+      existingApp?.status === 'rejected' &&
+      (!cleanReason || existingApp?.rejection_reason === cleanReason)
+    ) {
+      return NextResponse.json({ success: true, isVerified, unchanged: true });
+    }
+
+    let upsertErr = null;
+    if (!existingTutor) {
       const res = await adminSupabase
         .from('tutors')
         .insert({
           user_id: userId,
           is_verified: isVerified,
         });
+      upsertErr = res.error;
+    } else if (existingTutor.is_verified !== isVerified) {
+      const res = await adminSupabase
+        .from('tutors')
+        .update({ is_verified: isVerified })
+        .eq('user_id', userId);
       upsertErr = res.error;
     }
 
@@ -75,10 +94,17 @@ export async function POST(request: NextRequest) {
 
     const updatePayload: Record<string, any> = {
       status: isVerified ? 'approved' : 'rejected',
+      reviewed_by: authResult.userId,
       reviewed_at: new Date().toISOString(),
     };
-    if (!isVerified && reason) {
-      updatePayload.rejection_reason = reason;
+    if (isVerified) {
+      updatePayload.rejection_reason = null;
+      updatePayload.rejection_reason_category = null;
+    } else {
+      if (cleanReason) updatePayload.rejection_reason = cleanReason;
+      if (typeof category === 'string' && category.trim()) {
+        updatePayload.rejection_reason_category = category.trim();
+      }
     }
 
     await adminSupabase
@@ -112,8 +138,10 @@ export async function POST(request: NextRequest) {
         }
       : {
           user_id: userId,
-          title: 'Verification Status Revoked ⚠️',
-          body: reason ? `Your tutor verification was not approved. Reason: ${reason}` : 'Your tutor verification status has been revoked by an administrator. Contact @eagle_tutorials_services for review.',
+          title: wasAlreadyVerified ? 'Verification Status Revoked ⚠️' : 'Tutor Application Not Approved ⚠️',
+          body: cleanReason
+            ? `Your tutor application was not approved. Reason: ${cleanReason}`
+            : 'Your tutor verification status was not approved by an administrator. Contact @eagle_tutorials_services for review.',
           type: 'tutor_application_update',
           data: { url: '/tutor-activation' },
           is_read: false,
