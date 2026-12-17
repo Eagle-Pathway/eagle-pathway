@@ -72,6 +72,28 @@ const CATEGORIES = [
   'General Advisory',
 ];
 
+interface QueuedUploadItem {
+  key: string;
+  file: File;
+  title: string;
+  error?: string;
+}
+
+const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.png', '.jpg', '.jpeg'];
+
+function fileKey(file: File): string {
+  return `${file.name}-${file.size}-${file.lastModified}`;
+}
+
+function deriveTitleFromFilename(name: string): string {
+  return name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+}
+
+function isSupportedSupportFile(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
 function getPublicBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
     return 'http://localhost:3000';
@@ -98,11 +120,15 @@ export default function SupportDocsAdminPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<ServiceDocument> | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [uploadQueue, setUploadQueue] = useState<QueuedUploadItem[]>([]);
+  const [isDropActive, setIsDropActive] = useState(false);
+  const [isPageDragActive, setIsPageDragActive] = useState(false);
   const [attachOriginalFile, setAttachOriginalFile] = useState(true);
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [extractNotice, setExtractNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number; fileName: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -136,6 +162,9 @@ export default function SupportDocsAdminPage() {
   const openNew = () => {
     setEditing({ ...EMPTY_DOC, sort_order: 0 });
     setPendingFile(null);
+    setUploadQueue([]);
+    setIsDropActive(false);
+    setBatchProgress(null);
     setAttachOriginalFile(true);
     setRemoveExistingFile(false);
     setExtractNotice('');
@@ -145,6 +174,9 @@ export default function SupportDocsAdminPage() {
   const openEdit = (doc: ServiceDocument) => {
     setEditing({ ...doc });
     setPendingFile(null);
+    setUploadQueue([]);
+    setIsDropActive(false);
+    setBatchProgress(null);
     setAttachOriginalFile(true);
     setRemoveExistingFile(false);
     setExtractNotice('');
@@ -155,40 +187,53 @@ export default function SupportDocsAdminPage() {
     setEditing((prev) => ({ ...(prev || {}), [key]: value }));
   };
 
+  const extractDocumentMarkdown = async (
+    file: File
+  ): Promise<{ extracted: boolean; markdown: string; message?: string }> => {
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith('.docx') && !lower.endsWith('.txt') && !lower.endsWith('.md')) {
+      return { extracted: false, markdown: '' };
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    const headers = await getBearerOnlyHeaders();
+    const res = await fetch('/api/admin/support-docs/extract', {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    const json = await res.json();
+    if (res.ok && json.extracted && json.markdown) {
+      return { extracted: true, markdown: json.markdown };
+    }
+    return { extracted: false, markdown: '', message: json.message };
+  };
+
   const handleFilePicked = async (file: File | null) => {
     setPendingFile(file);
+    setUploadQueue([]);
     setExtractNotice('');
     if (!file) return;
 
     setRemoveExistingFile(false);
     const lower = file.name.toLowerCase();
 
-    // Auto-fill title if empty
     if (!editing?.title?.trim()) {
-      const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      field('title', cleanName);
+      field('title', deriveTitleFromFilename(file.name));
     }
 
     if (lower.endsWith('.docx') || lower.endsWith('.txt') || lower.endsWith('.md')) {
       setExtracting(true);
       try {
-        const formData = new FormData();
-        formData.append('file', file);
-        const headers = await getBearerOnlyHeaders();
-        const res = await fetch('/api/admin/support-docs/extract', {
-          method: 'POST',
-          headers,
-          body: formData,
-        });
-        const json = await res.json();
-        if (res.ok && json.extracted && json.markdown) {
-          field('content_markdown', json.markdown);
+        const result = await extractDocumentMarkdown(file);
+        if (result.extracted && result.markdown) {
+          field('content_markdown', result.markdown);
           setExtractNotice(
             `Extracted readable text & tables from "${file.name}". Review or remove any internal notes below before saving.`
           );
           toast('success', 'Document text extracted into Web Content.');
-        } else if (json.message) {
-          setExtractNotice(json.message);
+        } else if (result.message) {
+          setExtractNotice(result.message);
         }
       } catch {
         setExtractNotice('Could not auto-extract text, but you can still upload the file or type web content.');
@@ -200,6 +245,161 @@ export default function SupportDocsAdminPage() {
       setExtractNotice(
         'PDF selected — visitors will be able to read it in the embedded PDF viewer and download it. You can also add a short summary or text below.'
       );
+    }
+  };
+
+  const handleFilesSelected = async (
+    fileList: FileList | File[] | null,
+    targetEditing?: Partial<ServiceDocument> | null
+  ) => {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    const valid = incoming.filter(isSupportedSupportFile);
+    const skippedCount = incoming.length - valid.length;
+
+    if (skippedCount > 0) {
+      toast(
+        'info',
+        `Skipped ${skippedCount} unsupported file(s). Use PDF, DOCX, TXT, MD, PNG, or JPG.`
+      );
+    }
+    if (valid.length === 0) return;
+
+    const currentEditing = targetEditing ?? editing;
+    if (currentEditing?.id) {
+      await handleFilePicked(valid[0]);
+      return;
+    }
+
+    // Merge with any existing single file or queue items (deduplicated)
+    const existingMap = new Map<string, QueuedUploadItem>();
+    if (uploadQueue.length > 0 && !targetEditing) {
+      for (const item of uploadQueue) existingMap.set(item.key, item);
+    } else if (pendingFile && !targetEditing) {
+      existingMap.set(fileKey(pendingFile), {
+        key: fileKey(pendingFile),
+        file: pendingFile,
+        title: currentEditing?.title?.trim() || deriveTitleFromFilename(pendingFile.name),
+      });
+    }
+
+    for (const f of valid) {
+      const k = fileKey(f);
+      if (!existingMap.has(k)) {
+        existingMap.set(k, {
+          key: k,
+          file: f,
+          title: deriveTitleFromFilename(f.name),
+        });
+      }
+    }
+
+    const merged = Array.from(existingMap.values());
+    if (merged.length === 1) {
+      await handleFilePicked(merged[0].file);
+      return;
+    }
+
+    setPendingFile(null);
+    setExtractNotice('');
+    setAttachOriginalFile(true);
+    setUploadQueue(merged);
+  };
+
+  const handleRemoveQueuedItem = (key: string) => {
+    const remaining = uploadQueue.filter((item) => item.key !== key);
+    if (remaining.length === 1) {
+      const single = remaining[0];
+      setUploadQueue([]);
+      setEditing((prev) => ({ ...(prev || {}), title: single.title }));
+      handleFilePicked(single.file);
+      return;
+    }
+    setUploadQueue(remaining);
+  };
+
+  const handleBatchPublish = async () => {
+    if (!editing || uploadQueue.length === 0) return;
+    if (uploadQueue.some((item) => !item.title.trim())) {
+      toast('error', 'Every queued file needs a document title.');
+      return;
+    }
+
+    setSaving(true);
+    const headers = await getBearerOnlyHeaders();
+    const failedItems: QueuedUploadItem[] = [];
+    let successCount = 0;
+
+    try {
+      for (let i = 0; i < uploadQueue.length; i++) {
+        const item = uploadQueue[i];
+        setBatchProgress({
+          current: i + 1,
+          total: uploadQueue.length,
+          fileName: item.file.name,
+        });
+
+        try {
+          let markdown = '';
+          const lower = item.file.name.toLowerCase();
+          if (lower.endsWith('.docx') || lower.endsWith('.txt') || lower.endsWith('.md')) {
+            try {
+              const extracted = await extractDocumentMarkdown(item.file);
+              markdown = extracted.markdown || '';
+            } catch {
+              // Non-fatal: still attach file if extraction fails
+            }
+          }
+
+          const formData = new FormData();
+          formData.append('title', item.title.trim());
+          formData.append('subtitle', editing.subtitle?.trim() || '');
+          formData.append('category', editing.category?.trim() || 'Visa Support');
+          formData.append('country_badge', editing.country_badge?.trim() || '');
+          formData.append('timeline_label', editing.timeline_label?.trim() || '');
+          formData.append('fee_summary', editing.fee_summary?.trim() || '');
+          formData.append('summary', editing.summary?.trim() || '');
+          formData.append('content_markdown', markdown);
+          formData.append('is_published', String(editing.is_published ?? true));
+          formData.append('sort_order', '0');
+
+          if (attachOriginalFile || !markdown) {
+            formData.append('file', item.file);
+          }
+
+          const res = await fetch('/api/admin/support-docs', {
+            method: 'POST',
+            headers,
+            body: formData,
+          });
+          const json = await res.json();
+          if (!res.ok) {
+            failedItems.push({ ...item, error: json.error || 'Upload failed' });
+          } else {
+            successCount++;
+          }
+        } catch (err: any) {
+          failedItems.push({ ...item, error: err?.message || 'Upload failed' });
+        }
+      }
+
+      await fetchDocs();
+
+      if (failedItems.length === 0) {
+        toast('success', `Published all ${successCount} support documents.`);
+        setIsFormOpen(false);
+        setEditing(null);
+        setUploadQueue([]);
+      } else {
+        setUploadQueue(failedItems);
+        toast(
+          'error',
+          `Published ${successCount} document(s); ${failedItems.length} failed — fix or retry below.`
+        );
+      }
+    } finally {
+      setBatchProgress(null);
+      setSaving(false);
     }
   };
 
@@ -343,7 +543,39 @@ export default function SupportDocsAdminPage() {
   const totalViews = docs.reduce((sum, d) => sum + (d.view_count || 0), 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div
+      className="space-y-6 animate-in fade-in duration-200 relative"
+      onDragOver={(e) => {
+        if (!isFormOpen && e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          setIsPageDragActive(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!isFormOpen && e.currentTarget === e.target) {
+          setIsPageDragActive(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (!isFormOpen && e.dataTransfer?.files?.length) {
+          e.preventDefault();
+          setIsPageDragActive(false);
+          const freshEditing = { ...EMPTY_DOC, sort_order: 0 };
+          setEditing(freshEditing);
+          setIsFormOpen(true);
+          handleFilesSelected(e.dataTransfer.files, freshEditing);
+        }
+      }}
+    >
+      {isPageDragActive && !isFormOpen && (
+        <div className="fixed inset-0 z-40 bg-brand-blue/10 backdrop-blur-2xs border-4 border-dashed border-brand-blue flex items-center justify-center pointer-events-none">
+          <div className="bg-white rounded-2xl shadow-xl border border-blue-200 px-8 py-6 text-center space-y-2">
+            <Upload className="w-8 h-8 text-brand-blue mx-auto" />
+            <p className="text-sm font-bold text-slate-900">Drop PDF or Word files to upload</p>
+            <p className="text-xs text-slate-500">Drop one or multiple files at once</p>
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200/80 pb-4">
         <div>
@@ -587,16 +819,49 @@ export default function SupportDocsAdminPage() {
             </div>
 
             <div className="p-6 overflow-y-auto space-y-4">
-              {/* File Upload Box */}
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4 space-y-2.5">
+              {/* Drag & Drop + Multi-File Upload Box */}
+              <div
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDropActive(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!isDropActive) setIsDropActive(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsDropActive(false);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDropActive(false);
+                  if (e.dataTransfer?.files?.length) {
+                    handleFilesSelected(e.dataTransfer.files);
+                  }
+                }}
+                className={`rounded-xl border-2 border-dashed p-4 space-y-2.5 transition-all ${
+                  isDropActive
+                    ? 'border-brand-blue bg-blue-50/70'
+                    : 'border-slate-300 bg-slate-50/70 hover:border-slate-400'
+                }`}
+              >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                       <Upload className="w-4 h-4 text-brand-blue" />
-                      Upload PDF, Word (.docx), or Text File (Optional)
+                      {editing.id
+                        ? 'Drag & Drop or Choose File to Replace (Optional)'
+                        : 'Drag & Drop or Select Multiple Files (PDF, DOCX, TXT, Image)'}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Word (.docx) files automatically convert into readable web pages. PDFs display in an inline viewer.
+                      Drop one file for full single-page editing, or drop multiple files to batch-publish them together.
                     </p>
                   </div>
                   <button
@@ -604,18 +869,103 @@ export default function SupportDocsAdminPage() {
                     onClick={() => fileInputRef.current?.click()}
                     className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:border-brand-blue hover:text-brand-blue shrink-0"
                   >
-                    {extracting ? 'Reading file…' : pendingFile ? 'Change File' : 'Choose File'}
+                    {extracting
+                      ? 'Reading file…'
+                      : uploadQueue.length > 0
+                      ? 'Add More Files'
+                      : pendingFile
+                      ? 'Add / Change File'
+                      : editing.id
+                      ? 'Choose File'
+                      : 'Choose Files'}
                   </button>
                   <input
                     ref={fileInputRef}
                     type="file"
+                    multiple={!editing.id}
                     className="hidden"
                     accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"
-                    onChange={(e) => handleFilePicked(e.target.files?.[0] ?? null)}
+                    onChange={(e) => {
+                      handleFilesSelected(e.target.files);
+                      e.target.value = '';
+                    }}
                   />
                 </div>
 
-                {(pendingFile || (editing.file_name && !removeExistingFile)) && (
+                {uploadQueue.length > 1 && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-brand-blue">
+                        {uploadQueue.length} files queued for batch publish
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 font-medium text-slate-600 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={attachOriginalFile}
+                            onChange={(e) => setAttachOriginalFile(e.target.checked)}
+                            className="rounded border-slate-300 text-brand-blue"
+                          />
+                          Keep downloadable files
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setUploadQueue([])}
+                          className="font-semibold text-rose-600 hover:underline"
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
+                      {uploadQueue.map((item, idx) => (
+                        <div
+                          key={item.key}
+                          className={`bg-white border rounded-lg p-2.5 flex items-center gap-2.5 ${
+                            item.error ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'
+                          }`}
+                        >
+                          <FileText className="w-4 h-4 text-brand-blue shrink-0" />
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setUploadQueue((prev) =>
+                                  prev.map((q, qIdx) => (qIdx === idx ? { ...q, title: val } : q))
+                                );
+                              }}
+                              placeholder="Document title *"
+                              className="w-full px-2 py-1 border border-slate-200 rounded text-xs font-semibold text-slate-900 focus:border-brand-blue focus:outline-none"
+                            />
+                            <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                              <span className="truncate">{item.file.name}</span>
+                              <span>·</span>
+                              <span className="shrink-0">{formatFileSize(item.file.size)}</span>
+                              {item.error && (
+                                <span className="text-rose-600 font-semibold truncate">
+                                  — {item.error}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveQueuedItem(item.key)}
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {uploadQueue.length === 0 && (pendingFile || (editing.file_name && !removeExistingFile)) && (
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
                     <span className="font-medium text-slate-700 truncate">
                       Selected: {pendingFile ? pendingFile.name : editing.file_name}
@@ -655,7 +1005,65 @@ export default function SupportDocsAdminPage() {
                 )}
               </div>
 
-              {/* Metadata Grid */}
+              {/* Metadata Grid: Shared batch settings when 2+ files queued, full form otherwise */}
+              {uploadQueue.length > 1 ? (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Category (Applied to All)
+                    </label>
+                    <select
+                      value={editing.category || 'Visa Support'}
+                      onChange={(e) => field('category', e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-brand-blue/20 focus:outline-none"
+                    >
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Country / Destination Badge (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.country_badge || ''}
+                      onChange={(e) => field('country_badge', e.target.value)}
+                      placeholder="e.g. Germany, Romania, Albania"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-brand-blue/20 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Processing Timeline (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.timeline_label || ''}
+                      onChange={(e) => field('timeline_label', e.target.value)}
+                      placeholder="e.g. 3 Weeks / Up to 6 Months"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-brand-blue/20 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center pt-5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editing.is_published ?? true}
+                        onChange={(e) => field('is_published', e.target.checked)}
+                        className="rounded border-slate-300 text-brand-blue"
+                      />
+                      Publish All Live to Visitors Immediately
+                    </label>
+                  </div>
+                </div>
+              ) : (
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Title *</label>
@@ -806,24 +1214,41 @@ export default function SupportDocsAdminPage() {
                   </label>
                 </div>
               </div>
+              )}
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3 bg-slate-50/70">
-              <button
-                type="button"
-                onClick={() => setIsFormOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving || extracting}
-                className="px-5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 disabled:opacity-50"
-              >
-                {saving ? 'Saving…' : editing.id ? 'Save Changes' : 'Publish Document'}
-              </button>
+            <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70">
+              <div className="text-xs text-slate-500 truncate">
+                {batchProgress
+                  ? `Uploading ${batchProgress.current} of ${batchProgress.total}: ${batchProgress.fileName}`
+                  : ''}
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsFormOpen(false)}
+                  disabled={saving}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-white disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={uploadQueue.length > 1 ? handleBatchPublish : handleSave}
+                  disabled={saving || extracting}
+                  className="px-5 py-2 rounded-xl bg-brand-blue text-white text-xs font-semibold hover:bg-brand-blue/90 disabled:opacity-50"
+                >
+                  {batchProgress
+                    ? `Publishing ${batchProgress.current}/${batchProgress.total}…`
+                    : saving
+                    ? 'Saving…'
+                    : uploadQueue.length > 1
+                    ? `Publish ${uploadQueue.length} Documents`
+                    : editing.id
+                    ? 'Save Changes'
+                    : 'Publish Document'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
