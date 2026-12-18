@@ -11,6 +11,7 @@ import { isProfileIncomplete } from '../../src/utils/profile';
 import { getUserRole } from '../../src/utils/role';
 import { supabase } from '../../src/services/supabase';
 import { ONBOARDED_KEY } from '../../src/screens/onboarding/OnboardingScreen';
+import { useChatStore } from '../../src/store/ChatStore';
 
 function TabIcon({ icon, label, focused, dot }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; focused: boolean; dot?: boolean }) {
   // Scale the label down on narrow screens (e.g. 360px wide) so longer labels
@@ -81,6 +82,18 @@ export default function TabLayout() {
   }, [user?.id]);
 
   const [openJobsCount, setOpenJobsCount] = useState(0);
+  const { conversations, loadConversations, subscribeToMessages } = useChatStore();
+  const unreadChatCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    loadConversations(user.id);
+    const unsubscribe = subscribeToMessages(user.id);
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [user?.id, loadConversations, subscribeToMessages]);
+
   useEffect(() => {
     if (getUserRole(user).toLowerCase() !== 'tutor') return;
     let cancelled = false;
@@ -147,7 +160,14 @@ export default function TabLayout() {
       <Tabs.Screen
         name="chat"
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon icon="chatbubbles-outline" label="Chat" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              icon="chatbubbles-outline"
+              label="Chat"
+              focused={focused}
+              dot={unreadChatCount > 0}
+            />
+          ),
         }}
       />
       <Tabs.Screen

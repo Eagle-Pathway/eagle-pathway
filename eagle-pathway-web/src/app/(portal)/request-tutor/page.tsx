@@ -7,7 +7,9 @@ import { useAuthStore } from '@/store/useAuthStore';
 import {
   JOB_POST_APPROVAL_FEE_ETB,
   EAGLE_OFFICIAL_PAYMENT_CHANNELS,
+  getApplicationStatusMeta,
 } from '@eagle-pathway/shared';
+import type { JobApplicantDossier } from '@eagle-pathway/shared';
 import {
   Sparkles,
   MapPin,
@@ -30,6 +32,13 @@ import {
   RefreshCw,
   FileCheck2,
   XCircle,
+  Users,
+  MessageSquare,
+  UserCheck,
+  PauseCircle,
+  RotateCcw,
+  ExternalLink,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getErrorMessage } from '@/utils/errorHandler';
@@ -59,6 +68,7 @@ interface ActiveJobRequest {
   status: string;
   payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
   created_at: string;
+  applicant_count?: number;
 }
 
 const POPULAR_SUBJECTS = [
@@ -121,6 +131,161 @@ export default function RequestTutorPage() {
   const [refreshingJob, setRefreshingJob] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // My Posted Requests & Applicant Review / Discussion State
+  const [viewMode, setViewMode] = useState<'new' | 'my_requests'>('new');
+  const [myRequests, setMyRequests] = useState<ActiveJobRequest[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [reviewJob, setReviewJob] = useState<ActiveJobRequest | null>(null);
+  const [applicants, setApplicants] = useState<JobApplicantDossier[]>([]);
+  const [loadingApplicants, setLoadingApplicants] = useState(false);
+  const [applicantActionLoading, setApplicantActionLoading] = useState(false);
+  const [requestNotice, setRequestNotice] = useState<string | null>(null);
+  const handledJobParamRef = useRef(false);
+
+  const loadMyRequests = useCallback(async () => {
+    if (!user?.id) return;
+    setLoadingRequests(true);
+    try {
+      const { data: rows } = await supabase
+        .from('tutor_job_posts')
+        .select('id, requester_name, requester_phone, grade, mode, place, subjects, hourly_rate, status, payment_status, created_at')
+        .eq('posted_by', user.id)
+        .neq('poster_type', 'company')
+        .order('created_at', { ascending: false });
+
+      const jobsList = (rows as ActiveJobRequest[]) || [];
+      if (jobsList.length > 0) {
+        const countResults = await Promise.all(
+          jobsList
+            .filter((j) => j.status === 'open' || j.status === 'paused' || j.status === 'hired' || j.status === 'closed')
+            .map(async (j) => {
+              const { data: apps } = await supabase.rpc('get_job_applicants_for_poster', {
+                p_job_id: j.id,
+              });
+              return [j.id, Array.isArray(apps) ? apps.length : 0] as const;
+            })
+        );
+        const countMap = new Map(countResults);
+        setMyRequests(
+          jobsList.map((j) => ({
+            ...j,
+            applicant_count: countMap.get(j.id) || 0,
+          }))
+        );
+      } else {
+        setMyRequests([]);
+      }
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingRequests(false);
+    }
+  }, [user?.id]);
+
+  const handleOpenApplicants = useCallback(async (job: ActiveJobRequest) => {
+    setReviewJob(job);
+    setLoadingApplicants(true);
+    setErrorMsg('');
+    try {
+      const { data, error } = await supabase.rpc('get_job_applicants_for_poster', {
+        p_job_id: job.id,
+      });
+      if (error) throw error;
+      setApplicants((data as JobApplicantDossier[]) || []);
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'Could not load applicants for this request.'));
+      setApplicants([]);
+    } finally {
+      setLoadingApplicants(false);
+    }
+  }, []);
+
+  const handleOpenDiscussion = async (app: JobApplicantDossier) => {
+    setApplicantActionLoading(true);
+    setErrorMsg('');
+    try {
+      const { data, error } = await supabase.rpc('open_job_discussion', {
+        p_application_id: app.id,
+        p_shortlist_if_pending: true,
+      });
+      if (error) throw error;
+      const convId = (data as any)?.conversation_id;
+      if (convId) {
+        router.push(`/chat?conversationId=${encodeURIComponent(String(convId))}`);
+      } else {
+        router.push(`/chat?userId=${encodeURIComponent(app.applicant_id)}`);
+      }
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'Could not open chat discussion.'));
+    } finally {
+      setApplicantActionLoading(false);
+    }
+  };
+
+  const handleParentDecision = async (appId: string, nextStatus: 'contacted' | 'rejected') => {
+    if (!reviewJob) return;
+    setApplicantActionLoading(true);
+    setErrorMsg('');
+    try {
+      const { error } = await supabase.rpc('poster_update_application_status', {
+        p_application_id: appId,
+        p_next_status: nextStatus,
+      });
+      if (error) throw error;
+      setRequestNotice(
+        nextStatus === 'contacted'
+          ? 'Tutor shortlisted! You can now chat directly to confirm schedule and rate.'
+          : 'Application declined.'
+      );
+      await handleOpenApplicants(reviewJob);
+      await loadMyRequests();
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'Could not update application status.'));
+    } finally {
+      setApplicantActionLoading(false);
+    }
+  };
+
+  const handleParentHire = async (app: JobApplicantDossier) => {
+    if (!reviewJob) return;
+    if (!confirm(`Confirm hiring ${app.full_name} for Grade ${reviewJob.grade} (${reviewJob.place})?`)) {
+      return;
+    }
+    setApplicantActionLoading(true);
+    setErrorMsg('');
+    try {
+      const { error } = await supabase.rpc('poster_hire_applicant', {
+        p_job_id: reviewJob.id,
+        p_application_id: app.id,
+      });
+      if (error) throw error;
+      setRequestNotice(`Hired ${app.full_name}! Direct contact details are unlocked and you can coordinate in Messages.`);
+      setReviewJob((prev) => (prev ? { ...prev, status: 'hired' } : null));
+      await handleOpenApplicants({ ...reviewJob, status: 'hired' });
+      await loadMyRequests();
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'Unable to complete hire.'));
+    } finally {
+      setApplicantActionLoading(false);
+    }
+  };
+
+  const handleToggleParentJobStatus = async (job: ActiveJobRequest, nextStatus: 'open' | 'paused' | 'closed') => {
+    setErrorMsg('');
+    setRequestNotice(null);
+    try {
+      const { error } = await supabase.rpc('poster_update_job_status', {
+        p_job_id: job.id,
+        p_next_status: nextStatus,
+      });
+      if (error) throw error;
+      setRequestNotice(`Request moved to "${nextStatus}".`);
+      await loadMyRequests();
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'Could not update request status.'));
+    }
+  };
+
   const loadLatestJobRequest = useCallback(
     async (targetJobId?: string) => {
       if (!user?.id) return;
@@ -150,6 +315,30 @@ export default function RequestTutorPage() {
     },
     [user?.id, creatingNewRequest]
   );
+
+  useEffect(() => {
+    if (user?.id) {
+      loadMyRequests();
+    }
+  }, [user?.id, loadMyRequests]);
+
+  useEffect(() => {
+    if (handledJobParamRef.current || loadingRequests || myRequests.length === 0 || typeof window === 'undefined') {
+      return;
+    }
+    const jobIdParam = new URLSearchParams(window.location.search).get('jobId');
+    if (!jobIdParam) return;
+    const match = myRequests.find((r) => r.id === jobIdParam);
+    if (match) {
+      handledJobParamRef.current = true;
+      if (match.status === 'submitted' && match.payment_status !== 'paid') {
+        setActiveJob(match);
+      } else {
+        setViewMode('my_requests');
+        handleOpenApplicants(match);
+      }
+    }
+  }, [loadingRequests, myRequests, handleOpenApplicants]);
 
   useEffect(() => {
     if (user?.id && !activeJob && !creatingNewRequest) {
@@ -452,12 +641,22 @@ export default function RequestTutorPage() {
                 </p>
               </div>
             </div>
-            <Link
-              href="/dashboard"
+            <button
+              type="button"
+              onClick={() => {
+                const current = activeJob;
+                setActiveJob(null);
+                setCreatingNewRequest(true);
+                setViewMode('my_requests');
+                loadMyRequests();
+                if (current) {
+                  handleOpenApplicants(current);
+                }
+              }}
               className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 text-center"
             >
-              Go to Dashboard
-            </Link>
+              Review Applicants &amp; Manage Request
+            </button>
           </div>
         ) : payStatus === 'paid' ? (
           <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-5 flex items-start gap-3">
@@ -711,26 +910,365 @@ export default function RequestTutorPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-16">
-      <div className="flex items-center gap-2 border-b border-slate-200/80 pb-4">
-        <Link
-          href="/dashboard"
-          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
-        >
-          <ChevronLeft size={18} />
-        </Link>
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-blue mb-1">
-            <Sparkles size={14} className="text-brand-gold" />
-            <span>Academic Concierge</span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+          >
+            <ChevronLeft size={18} />
+          </Link>
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-blue mb-1">
+              <Sparkles size={14} className="text-brand-gold" />
+              <span>Parent &amp; Student Hiring Hub</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <span>Hire a Verified 1-on-1 Tutor</span>
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Post a tutoring request, chat with applicants directly, shortlist, and confirm hire inside Eagle Pathway.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <span>Hire a Verified 1-on-1 Tutor (Parents &amp; Students)</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Tell us your student's subject needs, grade level, and schedule. We match your student with top-rated STEM, English, and National Exam educators.
-          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('new')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              viewMode === 'new' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            + New Request
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('my_requests');
+              loadMyRequests();
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              viewMode === 'my_requests' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            My Requests ({myRequests.length})
+          </button>
         </div>
       </div>
+
+      {viewMode === 'my_requests' ? (
+        <div className="space-y-4">
+          {errorMsg && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+          {requestNotice && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+              <CheckCircle2 size={15} className="shrink-0 text-emerald-600" />
+              <span>{requestNotice}</span>
+            </div>
+          )}
+
+          {loadingRequests ? (
+            <div className="py-12 flex items-center justify-center text-slate-400 text-xs gap-2">
+              <Loader2 className="w-5 h-5 animate-spin text-brand-blue" />
+              <span>Loading your posted requests...</span>
+            </div>
+          ) : myRequests.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+              <BookOpen className="w-9 h-9 text-slate-300 mx-auto" />
+              <h3 className="text-sm font-bold text-slate-900">No Tutor Requests Yet</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Post your first request to let verified educators apply with their proposed hourly rates.
+              </p>
+              <button
+                type="button"
+                onClick={() => setViewMode('new')}
+                className="px-4 py-2 rounded-xl bg-brand-blue text-white text-xs font-bold"
+              >
+                + Post New Tutor Request
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {myRequests.map((req) => {
+                const isPaid = req.payment_status === 'paid';
+                const canReviewApps = req.status === 'open' || req.status === 'paused' || req.status === 'hired' || req.status === 'closed';
+                return (
+                  <div key={req.id} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase ${
+                            req.status === 'open'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : req.status === 'hired'
+                              ? 'bg-blue-50 text-brand-blue border-blue-200'
+                              : req.status === 'paused'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : req.status === 'closed'
+                              ? 'bg-slate-100 text-slate-600 border-slate-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {req.status === 'submitted'
+                            ? isPaid
+                              ? 'Paid · Pending Approval'
+                              : 'Payment Required (999 ETB)'
+                            : req.status}
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-mono">#{req.id.slice(0, 8)}</span>
+                      </div>
+                      <span className="text-xs font-bold text-slate-800">
+                        {req.hourly_rate || 500} ETB/hr
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {Array.isArray(req.subjects) && req.subjects.length > 0 ? req.subjects.join(', ') : 'Tutor Request'}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {req.grade} · {req.place} · {req.mode || 'Hybrid'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                      {!isPaid && req.status === 'submitted' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveJob(req);
+                            setCreatingNewRequest(false);
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <Wallet size={13} />
+                          <span>Complete {JOB_POST_APPROVAL_FEE_ETB} ETB Payment</span>
+                        </button>
+                      )}
+                      {canReviewApps && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenApplicants(req)}
+                          className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <Users size={13} />
+                          <span>Review Applicants ({req.applicant_count || 0})</span>
+                        </button>
+                      )}
+                      {req.status === 'open' && isPaid && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleParentJobStatus(req, 'paused')}
+                          className="px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          <PauseCircle size={13} />
+                          <span>Pause</span>
+                        </button>
+                      )}
+                      {(req.status === 'paused' || req.status === 'closed') && isPaid && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleParentJobStatus(req, 'open')}
+                          className="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          <RotateCcw size={13} />
+                          <span>Re-Open</span>
+                        </button>
+                      )}
+                      {(req.status === 'open' || req.status === 'paused') && isPaid && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleParentJobStatus(req, 'closed')}
+                          className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          <XCircle size={13} />
+                          <span>Close</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Parent Applicants & Discussion Modal */}
+          {reviewJob && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+              <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-100">
+                <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Tutor Applicants — {reviewJob.grade}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Shortlist candidates to open direct in-app chat and align on schedule &amp; rate before hiring.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReviewJob(null);
+                      setErrorMsg('');
+                    }}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                  {errorMsg && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                      <AlertCircle size={15} className="shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+                  {loadingApplicants ? (
+                    <div className="py-12 flex items-center justify-center">
+                      <Loader2 className="w-6 h-6 animate-spin text-brand-blue" />
+                    </div>
+                  ) : applicants.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-500">
+                      No verified tutors have applied yet. Approved tutors are notified as soon as your request goes live.
+                    </div>
+                  ) : (
+                    applicants.map((app) => {
+                      const statusMeta = getApplicationStatusMeta(app.status);
+                      const tg = (app.telegram_username || '').replace(/^@/, '').trim();
+                      return (
+                        <div key={app.id} className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="text-sm font-bold text-slate-900">{app.full_name}</h4>
+                                {app.is_verified && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                                    <ShieldCheck size={11} />
+                                    Verified Tutor
+                                  </span>
+                                )}
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    statusMeta.tone === 'emerald'
+                                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                      : statusMeta.tone === 'blue'
+                                      ? 'bg-blue-50 text-brand-blue border-blue-200'
+                                      : statusMeta.tone === 'rose'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  }`}
+                                >
+                                  {statusMeta.label}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                {app.university_name || 'University N/A'} · CGPA {app.cgpa || 'N/A'} · {app.city || 'Addis Ababa'}
+                              </p>
+                            </div>
+                            {app.proposed_hourly_rate && (
+                              <span className="text-xs font-bold text-emerald-700">
+                                Proposed: {app.proposed_hourly_rate} ETB/hr
+                              </span>
+                            )}
+                          </div>
+
+                          {app.subjects && app.subjects.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {app.subjects.map((s) => (
+                                <span key={s} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                                  {s}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {app.cover_letter && (
+                            <p className="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100 italic">
+                              &ldquo;{app.cover_letter}&rdquo;
+                            </p>
+                          )}
+
+                          {(app.phone_number || tg) && (
+                            <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
+                              {app.phone_number && (
+                                <a href={`tel:${app.phone_number}`} className="font-bold text-emerald-700 inline-flex items-center gap-1 hover:underline">
+                                  <Phone size={13} />
+                                  {app.phone_number}
+                                </a>
+                              )}
+                              {tg && (
+                                <a
+                                  href={`https://t.me/${tg}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-bold text-brand-blue inline-flex items-center gap-1 hover:underline"
+                                >
+                                  <ExternalLink size={13} />
+                                  @{tg}
+                                </a>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                            <button
+                              type="button"
+                              disabled={applicantActionLoading}
+                              onClick={() => handleOpenDiscussion(app)}
+                              className="px-3.5 py-2 rounded-xl bg-blue-50 text-brand-blue border border-blue-200 hover:bg-blue-100 text-xs font-bold inline-flex items-center gap-1.5"
+                            >
+                              <MessageSquare size={13} />
+                              <span>
+                                {app.status === 'pending'
+                                  ? 'Shortlist & Chat'
+                                  : app.conversation_id
+                                  ? `Open Discussion${app.unread_count ? ` (${app.unread_count})` : ''}`
+                                  : 'Open Discussion'}
+                              </span>
+                            </button>
+
+                            {app.status !== 'hired' &&
+                              app.status !== 'rejected' &&
+                              (reviewJob.status === 'open' || reviewJob.status === 'paused') && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={applicantActionLoading}
+                                    onClick={() => handleParentDecision(app.id, 'rejected')}
+                                    className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1"
+                                  >
+                                    <XCircle size={13} />
+                                    <span>Decline</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={applicantActionLoading}
+                                    onClick={() => handleParentHire(app)}
+                                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 ml-auto"
+                                  >
+                                    <UserCheck size={13} />
+                                    <span>Hire Tutor</span>
+                                  </button>
+                                </>
+                              )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
 
       {/* 999 ETB Job Request Approval Fee Disclosure */}
       <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-slate-800 flex items-start gap-2.5 shadow-xs">
@@ -1063,6 +1601,8 @@ export default function RequestTutorPage() {
           </button>
         </div>
       </form>
+        </>
+      )}
     </div>
   );
 }

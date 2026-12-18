@@ -155,7 +155,10 @@ export default function NotificationDetailPage() {
   let actionUrl: string | null = null;
   let actionLabel = 'Explore Opportunity';
 
-  if (notification.data?.url) {
+  if (notification.data?.conversation_id) {
+    actionUrl = `/chat?conversationId=${encodeURIComponent(String(notification.data.conversation_id))}`;
+    actionLabel = 'Open Discussion';
+  } else if (notification.data?.url) {
     let rawUrl = String(notification.data.url).trim();
     if (rawUrl.includes('/scholarship-detail')) {
       const match = rawUrl.match(/[?&](?:id|scholarshipId)=([^&]+)/);
@@ -163,17 +166,17 @@ export default function NotificationDetailPage() {
     } else if (rawUrl.includes('/application-detail')) {
       rawUrl = isTutor ? '/my-applications' : isCompany ? '/company-vacancies' : '/tracker';
     } else if (rawUrl.includes('/tutor-job-detail')) {
-      rawUrl = isTutor ? '/tutor-jobs' : isCompany ? '/company-vacancies' : '/tutors';
+      rawUrl = isTutor ? '/tutor-jobs' : isCompany ? '/company-vacancies' : '/request-tutor';
     } else if (rawUrl.startsWith('/(tabs)/')) {
       rawUrl = rawUrl.replace('/(tabs)/', '/');
     }
     if (!isTutor && !isCompany && (rawUrl === '/tutor-jobs' || rawUrl === '/my-applications')) {
-      rawUrl = '/tutors';
+      rawUrl = '/request-tutor';
     } else if (isCompany && (rawUrl === '/tutor-jobs' || rawUrl === '/my-applications' || rawUrl === '/tutor-activation')) {
       rawUrl = '/company-vacancies';
     }
     actionUrl = rawUrl;
-    actionLabel = 'Open Destination';
+    actionLabel = rawUrl.startsWith('/chat') ? 'Open Messages' : 'Open Destination';
   }
 
   if (

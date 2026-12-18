@@ -109,21 +109,47 @@ export default function ChatListScreen() {
 
   const renderItem = ({ item }: { item: any }) => {
     const initials = item.full_name?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || '?';
-    
+    const isRoom = item.kind === 'job_discussion' && Boolean(item.conversation_id);
+
     return (
       <TouchableOpacity 
         style={styles.convCard} 
-        onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.id, fullName: item.full_name } })}
+        onPress={() =>
+          router.push({
+            pathname: '/chat/[id]',
+            params: isRoom
+              ? {
+                  id: item.conversation_id,
+                  fullName: item.full_name,
+                  isRoom: '1',
+                  jobTitle: item.job_title || '',
+                }
+              : { id: item.other_user_id || item.id, fullName: item.full_name },
+          })
+        }
         activeOpacity={0.7}
       >
         <Avatar initials={initials} size={50} color={item.role === 'admin' ? Colors.blue : Colors.gold} />
         <View style={styles.convInfo}>
           <View style={styles.convHeader}>
-            <Text style={styles.convName}>{item.full_name}</Text>
+            <Text style={styles.convName} numberOfLines={1}>{item.full_name}</Text>
             <Text style={styles.convTime}>
               {formatConversationDate(item.last_time)}
             </Text>
           </View>
+          {isRoom && item.job_title ? (
+            <View style={styles.jobBadgeRow}>
+              <View style={styles.jobPill}>
+                <Ionicons name="briefcase-outline" size={10} color={Colors.blue} />
+                <Text style={styles.jobPillText} numberOfLines={1}>{item.job_title}</Text>
+              </View>
+              {item.admin_joined && (
+                <View style={styles.adminPill}>
+                  <Text style={styles.adminPillText}>Admin</Text>
+                </View>
+              )}
+            </View>
+          ) : null}
           <View style={styles.convFooter}>
             <Text style={[styles.lastMessage, item.unread_count > 0 && styles.unreadText]} numberOfLines={1}>
               {item.last_message}
@@ -134,9 +160,11 @@ export default function ChatListScreen() {
               </View>
             )}
           </View>
-          <View style={styles.roleBadge}>
-             <Text style={styles.roleText}>{item.role?.toUpperCase()}</Text>
-          </View>
+          {!isRoom && (
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>{item.role?.toUpperCase()}</Text>
+            </View>
+          )}
         </View>
       </TouchableOpacity>
     );
@@ -317,5 +345,10 @@ const styles = StyleSheet.create({
   unreadCount: { color: Colors.white, fontSize: 10, fontWeight: 'bold' },
   roleBadge: { marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, backgroundColor: Colors.grayLight, borderRadius: Radius.full },
   roleText: { fontSize: 8, fontWeight: 'bold', color: Colors.textSecondary, letterSpacing: 0.5 },
+  jobBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  jobPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EFF6FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, maxWidth: '78%' },
+  jobPillText: { fontSize: 10, fontWeight: 'bold', color: Colors.blue },
+  adminPill: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8 },
+  adminPillText: { fontSize: 9, fontWeight: 'bold', color: '#B45309' },
 });
 

@@ -12,6 +12,7 @@ import {
   TUTOR_LISTING_FEE_ETB,
   formatJobStartTime,
   getTutorJobShareUrl,
+  getApplicationStatusMeta,
 } from '@eagle-pathway/shared';
 import {
   ClipboardList,
@@ -77,10 +78,10 @@ interface MyJobApplication {
 }
 
 const APP_STATUS_STYLES: Record<string, { label: string; badgeClass: string }> = {
-  pending: { label: 'Pending Review', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' },
-  contacted: { label: 'Shortlisted / Contacted', badgeClass: 'bg-blue-50 text-brand-blue border-blue-200' },
-  hired: { label: 'Hired', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  rejected: { label: 'Not Selected', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' },
+  pending: { label: getApplicationStatusMeta('pending').label, badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' },
+  contacted: { label: getApplicationStatusMeta('contacted').label, badgeClass: 'bg-blue-50 text-brand-blue border-blue-200' },
+  hired: { label: getApplicationStatusMeta('hired').label, badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  rejected: { label: getApplicationStatusMeta('rejected').label, badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' },
 };
 
 function TutorJobsContent() {
@@ -141,7 +142,7 @@ function TutorJobsContent() {
               supabase.from('tutor_applications').select('*').eq('tutor_id', user.id).maybeSingle(),
               supabase
                 .from('tutor_job_applications')
-                .select('id, job_post_id, applicant_id, status, cover_letter, proposed_hourly_rate, created_at, job_post:tutor_job_posts(id, grade, place, subjects, hourly_rate, status, created_at)')
+                .select('id, job_post_id, applicant_id, status, cover_letter, proposed_hourly_rate, created_at, job_post:tutor_job_posts(id, grade, place, subjects, hourly_rate, status, created_at, poster_type, vacancy_title, company_id)')
                 .eq('applicant_id', user.id)
                 .order('created_at', { ascending: false }),
             ])
@@ -486,9 +487,13 @@ function TutorJobsContent() {
             {myApplications.map((app) => {
               const job = app.job_post;
               const statusMeta = APP_STATUS_STYLES[app.status] || APP_STATUS_STYLES.pending;
-              const subjectLabel = job
-                ? job.subject || (Array.isArray(job.subjects) ? job.subjects.join(', ') : 'Tutoring Request')
-                : 'Tutoring Request';
+              const subjectLabel =
+                job?.poster_type === 'company' && job.vacancy_title
+                  ? job.vacancy_title
+                  : job
+                  ? job.subject || (Array.isArray(job.subjects) ? job.subjects.join(', ') : 'Tutoring Request')
+                  : 'Tutoring Request';
+              const canOpenDiscussion = app.status === 'contacted' || app.status === 'hired';
               return (
                 <div
                   key={app.id}
@@ -503,6 +508,7 @@ function TutorJobsContent() {
                       {job && (
                         <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                           <MapPin size={12} /> {job.place || 'Addis Ababa'} • {job.grade || 'Grade Level'}
+                          {job.poster_type === 'company' ? ' • Organization Vacancy' : ''}
                         </p>
                       )}
                     </div>
@@ -528,6 +534,27 @@ function TutorJobsContent() {
                     <p className="text-xs text-slate-600 bg-blue-50/40 border border-blue-100 p-2.5 rounded-lg italic">
                       &ldquo;{app.cover_letter}&rdquo;
                     </p>
+                  )}
+
+                  {canOpenDiscussion && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { data, error } = await supabase.rpc('open_job_discussion', {
+                            p_application_id: app.id,
+                            p_shortlist_if_pending: false,
+                          });
+                          if (!error && (data as any)?.conversation_id) {
+                            router.push(`/chat?conversationId=${encodeURIComponent(String((data as any).conversation_id))}`);
+                          }
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-blue-50 text-brand-blue border border-blue-200 hover:bg-blue-100 text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <MessageSquare size={14} />
+                        <span>Open Job Discussion</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               );

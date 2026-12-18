@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getErrorMessage } from '@/utils/errorHandler';
 import {
   formatJobStartTime,
+  getApplicationStatusMeta,
   getCompanyActivationMeta,
   getTutorJobShareUrl,
   isCompanyActive,
@@ -73,6 +75,7 @@ interface CompanyVacancyRow {
 }
 
 export default function CompanyVacanciesPage() {
+  const router = useRouter();
   const { user } = useAuthStore();
   const role = (user?.role || '').toLowerCase();
   const isCompany = role === 'company';
@@ -400,11 +403,18 @@ export default function CompanyVacanciesPage() {
     setSelectedJob(job);
     setLoadingApplicants(true);
     try {
-      const { data, error } = await supabase.rpc('get_company_vacancy_applicants', {
+      const rpcPrimary = await supabase.rpc('get_job_applicants_for_poster', {
         p_job_id: job.id,
       });
-      if (error) throw error;
-      setApplicants((data as CompanyApplicantDossier[]) || []);
+      if (!rpcPrimary.error) {
+        setApplicants((rpcPrimary.data as CompanyApplicantDossier[]) || []);
+      } else {
+        const { data, error } = await supabase.rpc('get_company_vacancy_applicants', {
+          p_job_id: job.id,
+        });
+        if (error) throw error;
+        setApplicants((data as CompanyApplicantDossier[]) || []);
+      }
     } catch (err) {
       setErrorMsg(getErrorMessage(err));
       setApplicants([]);
@@ -423,19 +433,47 @@ export default function CompanyVacanciesPage() {
     }
   }, [loading, vacancies, selectedJob, handleOpenApplicants]);
 
+  const handleOpenDiscussion = async (app: CompanyApplicantDossier) => {
+    setApplicantActionLoading(true);
+    setErrorMsg(null);
+    try {
+      const { data, error } = await supabase.rpc('open_job_discussion', {
+        p_application_id: app.id,
+        p_shortlist_if_pending: true,
+      });
+      if (error) throw error;
+      const convId = (data as any)?.conversation_id;
+      if (convId) {
+        router.push(`/chat?conversationId=${encodeURIComponent(String(convId))}`);
+      } else {
+        router.push(`/chat?userId=${encodeURIComponent(app.applicant_id)}`);
+      }
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err));
+    } finally {
+      setApplicantActionLoading(false);
+    }
+  };
+
   const handleApplicantDecision = async (appId: string, nextStatus: 'contacted' | 'rejected') => {
     if (!selectedJob) return;
     setApplicantActionLoading(true);
     setErrorMsg(null);
     try {
-      const { error } = await supabase.rpc('company_update_application_status', {
+      const primary = await supabase.rpc('poster_update_application_status', {
         p_application_id: appId,
         p_next_status: nextStatus,
       });
-      if (error) throw error;
+      if (primary.error) {
+        const fallback = await supabase.rpc('company_update_application_status', {
+          p_application_id: appId,
+          p_next_status: nextStatus,
+        });
+        if (fallback.error) throw fallback.error;
+      }
       setSuccessMsg(
         nextStatus === 'contacted'
-          ? 'Tutor marked as Shortlisted / Contacted and notified.'
+          ? 'Tutor marked as Shortlisted · In Discussion and notified.'
           : 'Application declined and tutor notified.'
       );
       await handleOpenApplicants(selectedJob);
@@ -455,13 +493,19 @@ export default function CompanyVacanciesPage() {
     setApplicantActionLoading(true);
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc('company_hire_applicant', {
+      let rpcResult = await supabase.rpc('poster_hire_applicant', {
         p_job_id: selectedJob.id,
         p_application_id: app.id,
       });
-      if (error) throw error;
+      if (rpcResult.error) {
+        rpcResult = await supabase.rpc('company_hire_applicant', {
+          p_job_id: selectedJob.id,
+          p_application_id: app.id,
+        });
+      }
+      if (rpcResult.error) throw rpcResult.error;
 
-      const res = data as { hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean } | null;
+      const res = rpcResult.data as { hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean } | null;
       setSuccessMsg(
         res?.vacancyClosed
           ? `Hired ${app.full_name}! All ${res.positionsCount || 1} seats are now filled.`
@@ -1082,7 +1126,7 @@ export default function CompanyVacanciesPage() {
                               </span>
                             )}
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border capitalize ${
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                                 app.status === 'hired'
                                   ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                                   : app.status === 'contacted'
@@ -1092,7 +1136,7 @@ export default function CompanyVacanciesPage() {
                                   : 'bg-amber-50 text-amber-800 border-amber-200'
                               }`}
                             >
-                              {app.status === 'contacted' ? 'Shortlisted' : app.status}
+                              {getApplicationStatusMeta(app.status).label}
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">
@@ -1144,42 +1188,49 @@ export default function CompanyVacanciesPage() {
                           )}
                         </div>
 
-                        {app.status !== 'hired' &&
-                          app.status !== 'rejected' &&
-                          activeReady &&
-                          (selectedJob.status === 'open' || selectedJob.status === 'paused') && (
-                          <div className="flex items-center gap-2">
-                            {app.status !== 'contacted' && (
-                              <button
-                                type="button"
-                                disabled={applicantActionLoading}
-                                onClick={() => handleApplicantDecision(app.id, 'contacted')}
-                                className="px-3 py-1.5 rounded-xl bg-blue-50 text-brand-blue border border-blue-200 text-xs font-bold inline-flex items-center gap-1"
-                              >
-                                <MessageSquare size={12} />
-                                Shortlist
-                              </button>
-                            )}
+                        {activeReady && (
+                          <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
                               disabled={applicantActionLoading}
-                              onClick={() => handleApplicantDecision(app.id, 'rejected')}
-                              className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1"
+                              onClick={() => handleOpenDiscussion(app)}
+                              className="px-3 py-1.5 rounded-xl bg-blue-50 text-brand-blue border border-blue-200 text-xs font-bold inline-flex items-center gap-1 hover:bg-blue-100"
                             >
-                              <XCircle size={12} />
-                              Decline
+                              <MessageSquare size={12} />
+                              <span>
+                                {app.status === 'pending'
+                                  ? 'Shortlist & Chat'
+                                  : app.conversation_id
+                                  ? `Open Chat${app.unread_count ? ` (${app.unread_count})` : ''}`
+                                  : 'Open Chat'}
+                              </span>
                             </button>
-                            {canHireMore && (
-                              <button
-                                type="button"
-                                disabled={applicantActionLoading}
-                                onClick={() => handleHireApplicant(app)}
-                                className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 inline-flex items-center gap-1"
-                              >
-                                <UserCheck size={12} />
-                                Hire
-                              </button>
-                            )}
+                            {app.status !== 'hired' &&
+                              app.status !== 'rejected' &&
+                              (selectedJob.status === 'open' || selectedJob.status === 'paused') && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={applicantActionLoading}
+                                    onClick={() => handleApplicantDecision(app.id, 'rejected')}
+                                    className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1"
+                                  >
+                                    <XCircle size={12} />
+                                    Decline
+                                  </button>
+                                  {canHireMore && (
+                                    <button
+                                      type="button"
+                                      disabled={applicantActionLoading}
+                                      onClick={() => handleHireApplicant(app)}
+                                      className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 inline-flex items-center gap-1"
+                                    >
+                                      <UserCheck size={12} />
+                                      Hire
+                                    </button>
+                                  )}
+                                </>
+                              )}
                           </div>
                         )}
                       </div>

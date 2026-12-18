@@ -11,13 +11,13 @@ import { useAuthStore } from '@/store/authStore';
 import { useTutorJobStore } from '@/store/tutorJobStore';
 
 import { withTimeout } from '@/utils/asyncUtils';
-import { formatJobStartTime } from '@eagle-pathway/shared';
+import { formatJobStartTime, getApplicationStatusMeta } from '@eagle-pathway/shared';
 
 const STATUS_CONFIG: Record<string, { iconName: keyof typeof Ionicons.glyphMap; label: string; color: string; bg: string }> = {
-  pending: { iconName: 'time-outline', label: 'Pending', color: '#b45309', bg: '#fffbeb' },
-  contacted: { iconName: 'chatbubble-outline', label: 'Shortlisted', color: '#1d4ed8', bg: '#eff6ff' },
-  hired: { iconName: 'checkmark-circle-outline', label: 'Hired', color: '#15803d', bg: '#f0fdf4' },
-  rejected: { iconName: 'close-circle-outline', label: 'Rejected', color: '#dc2626', bg: '#fef2f2' },
+  pending: { iconName: 'time-outline', label: getApplicationStatusMeta('pending').shortLabel, color: '#b45309', bg: '#fffbeb' },
+  contacted: { iconName: 'chatbubble-outline', label: getApplicationStatusMeta('contacted').shortLabel, color: '#1d4ed8', bg: '#eff6ff' },
+  hired: { iconName: 'checkmark-circle-outline', label: getApplicationStatusMeta('hired').shortLabel, color: '#15803d', bg: '#f0fdf4' },
+  rejected: { iconName: 'close-circle-outline', label: getApplicationStatusMeta('rejected').shortLabel, color: '#dc2626', bg: '#fef2f2' },
 };
 
 export function MyApplicationsScreen() {
@@ -67,8 +67,12 @@ export function MyApplicationsScreen() {
                   <View style={{ flex: 1 }}>
                     {job && (
                       <>
-                        <Text style={profStyles.appTitle}>{job.place}</Text>
-                        <Text style={profStyles.appSubtitle}>{job.grade} — {job.subjects?.slice(0, 3).join(', ')}{(job.subjects?.length || 0) > 3 ? '...' : ''}</Text>
+                        <Text style={profStyles.appTitle}>
+                          {job.poster_type === 'company' && job.vacancy_title ? job.vacancy_title : job.place}
+                        </Text>
+                        <Text style={profStyles.appSubtitle}>
+                          {job.place} · {job.grade} — {job.subjects?.slice(0, 3).join(', ')}{(job.subjects?.length || 0) > 3 ? '...' : ''}
+                        </Text>
                       </>
                     )}
                     {!job && <Text style={profStyles.appTitle}>Job Post</Text>}

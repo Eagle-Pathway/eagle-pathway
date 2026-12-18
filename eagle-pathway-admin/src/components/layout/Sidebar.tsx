@@ -35,6 +35,7 @@ export default function Sidebar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [pendingFinanceCount, setPendingFinanceCount] = useState(0);
   const [pendingTutorCount, setPendingTutorCount] = useState(0);
+  const [pendingTutorJobCount, setPendingTutorJobCount] = useState(0);
   const [pendingDocCount, setPendingDocCount] = useState(0);
   const [pendingCareerAppCount, setPendingCareerAppCount] = useState(0);
   const [pendingCompanyCount, setPendingCompanyCount] = useState(0);
@@ -44,26 +45,38 @@ export default function Sidebar() {
     try {
       const [
         { count: msgCount },
+        { data: unifiedConvs, error: unifiedErr },
         { count: financeCount },
         { count: pendingTutorTotal },
         { count: docCount },
         { count: careerAppsCount },
-        { count: companyPendingTotal },
+        { count: companyPendingProfiles },
+        { count: companyPendingVacancies },
+        { count: parentPendingJobs },
       ] = await Promise.all([
         supabase.from('messages').select('*', { count: 'exact', head: true }).eq('recipient_id', user.id).eq('is_read', false),
+        supabase.rpc('get_user_conversations', { p_user_id: user.id }),
         supabase.from('payments').select('*', { count: 'exact', head: true }).in('verification_status', ['manual_review', 'pending_verification']),
         supabase.from('tutors').select('*', { count: 'exact', head: true }).eq('is_verified', false),
         supabase.from('documents').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('job_applications').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('companies').select('*', { count: 'exact', head: true }).eq('verification_status', 'pending'),
+        supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).eq('poster_type', 'company').in('status', ['submitted', 'verified']),
+        supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).or('poster_type.is.null,poster_type.neq.company').in('status', ['submitted', 'verified']),
       ]);
 
-      setUnreadCount(msgCount || 0);
+      const totalUnread =
+        !unifiedErr && Array.isArray(unifiedConvs)
+          ? unifiedConvs.reduce((acc: number, row: any) => acc + Number(row.unread_count || 0), 0)
+          : msgCount || 0;
+
+      setUnreadCount(totalUnread);
       setPendingFinanceCount(financeCount || 0);
       setPendingTutorCount(pendingTutorTotal || 0);
+      setPendingTutorJobCount(parentPendingJobs || 0);
       setPendingDocCount(docCount || 0);
       setPendingCareerAppCount(careerAppsCount || 0);
-      setPendingCompanyCount(companyPendingTotal || 0);
+      setPendingCompanyCount((companyPendingProfiles || 0) + (companyPendingVacancies || 0));
     } catch (e) {
       console.warn('Sidebar operational counts fetch fallback:', e);
     }
@@ -76,23 +89,29 @@ export default function Sidebar() {
       const channel = supabase
         .channel('sidebar-ops-counts')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => fetchOperationalCounts())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => fetchOperationalCounts())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tutor_applications' }, () => fetchOperationalCounts())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tutor_job_posts' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tutors' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'companies' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'documents' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'job_applications' }, () => fetchOperationalCounts())
         .subscribe();
 
-      const handleChatRead = () => fetchOperationalCounts();
-      const handleTutorUpdate = () => fetchOperationalCounts();
-      window.addEventListener('chat_read_event', handleChatRead);
-      window.addEventListener('tutor_count_updated', handleTutorUpdate);
+      const handleRefresh = () => fetchOperationalCounts();
+      window.addEventListener('chat_read_event', handleRefresh);
+      window.addEventListener('tutor_count_updated', handleRefresh);
+      window.addEventListener('company_count_updated', handleRefresh);
+      window.addEventListener('tutor_jobs_count_updated', handleRefresh);
 
       return () => {
         supabase.removeChannel(channel);
-        window.removeEventListener('chat_read_event', handleChatRead);
-        window.removeEventListener('tutor_count_updated', handleTutorUpdate);
+        window.removeEventListener('chat_read_event', handleRefresh);
+        window.removeEventListener('tutor_count_updated', handleRefresh);
+        window.removeEventListener('company_count_updated', handleRefresh);
+        window.removeEventListener('tutor_jobs_count_updated', handleRefresh);
       };
     }
   }, [user]);
@@ -101,7 +120,7 @@ export default function Sidebar() {
     { name: 'Overview', href: '/overview', icon: LayoutDashboard },
     { name: 'Users', href: '/users', icon: Users },
     { name: 'Tutor Approvals', href: '/tutors', icon: UserCheck, badge: pendingTutorCount, badgeColor: 'bg-amber-500' },
-    { name: 'Tutor Jobs', href: '/tutor-jobs', icon: ClipboardList },
+    { name: 'Tutor Jobs', href: '/tutor-jobs', icon: ClipboardList, badge: pendingTutorJobCount, badgeColor: 'bg-amber-500' },
     { name: 'Companies', href: '/companies', icon: Building2, badge: pendingCompanyCount, badgeColor: 'bg-indigo-600' },
     { name: 'Careers & Hiring', href: '/careers', icon: Building2, badge: pendingCareerAppCount, badgeColor: 'bg-indigo-500' },
     { name: 'Documents', href: '/documents', icon: FileText, badge: pendingDocCount, badgeColor: 'bg-blue-500' },

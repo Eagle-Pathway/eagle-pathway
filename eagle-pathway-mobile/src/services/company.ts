@@ -383,6 +383,12 @@ export const companyService = {
   },
 
   async getVacancyApplicants(jobId: string): Promise<CompanyApplicantDossier[]> {
+    const primary = await supabase.rpc('get_job_applicants_for_poster', {
+      p_job_id: jobId,
+    });
+    if (!primary.error) {
+      return (primary.data as CompanyApplicantDossier[]) || [];
+    }
     const { data, error } = await supabase.rpc('get_company_vacancy_applicants', {
       p_job_id: jobId,
     });
@@ -390,10 +396,27 @@ export const companyService = {
     return (data as CompanyApplicantDossier[]) || [];
   },
 
+  async openJobDiscussion(
+    applicationId: string,
+    shortlistIfPending = true
+  ): Promise<{ conversation_id: string; job_post_id: string; application_id: string; status: string }> {
+    const { data, error } = await supabase.rpc('open_job_discussion', {
+      p_application_id: applicationId,
+      p_shortlist_if_pending: shortlistIfPending,
+    });
+    if (error) throw error;
+    return data as { conversation_id: string; job_post_id: string; application_id: string; status: string };
+  },
+
   async updateApplicantStatus(
     applicationId: string,
     nextStatus: 'contacted' | 'rejected'
   ): Promise<void> {
+    const primary = await supabase.rpc('poster_update_application_status', {
+      p_application_id: applicationId,
+      p_next_status: nextStatus,
+    });
+    if (!primary.error) return;
     const { error } = await supabase.rpc('company_update_application_status', {
       p_application_id: applicationId,
       p_next_status: nextStatus,
@@ -405,6 +428,13 @@ export const companyService = {
     jobId: string,
     applicationId: string
   ): Promise<{ hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean } | null> {
+    const primary = await supabase.rpc('poster_hire_applicant', {
+      p_job_id: jobId,
+      p_application_id: applicationId,
+    });
+    if (!primary.error) {
+      return (primary.data as { hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean }) || null;
+    }
     const { data, error } = await supabase.rpc('company_hire_applicant', {
       p_job_id: jobId,
       p_application_id: applicationId,

@@ -11,13 +11,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Skeleton } from '@/components/common';
 import { tutorJobsService } from '@/services/tutorJobs';
 import type { TutorJobApplication } from '@/types';
-import { formatJobStartTime } from '@eagle-pathway/shared';
+import { formatJobStartTime, getApplicationStatusMeta } from '@eagle-pathway/shared';
+import { companyService } from '@/services/company';
 
 const STATUS_CONFIG: Record<string, { iconName: keyof typeof Ionicons.glyphMap; label: string; color: string; bg: string }> = {
-  pending: { iconName: 'time-outline', label: 'Pending Review', color: '#b45309', bg: '#fffbeb' },
-  contacted: { iconName: 'chatbubble-outline', label: 'Shortlisted / Contacted', color: '#1d4ed8', bg: '#eff6ff' },
-  hired: { iconName: 'checkmark-circle-outline', label: 'Hired', color: '#15803d', bg: '#f0fdf4' },
-  rejected: { iconName: 'close-circle-outline', label: 'Not Selected', color: '#dc2626', bg: '#fef2f2' },
+  pending: { iconName: 'time-outline', label: getApplicationStatusMeta('pending').label, color: '#b45309', bg: '#fffbeb' },
+  contacted: { iconName: 'chatbubble-outline', label: getApplicationStatusMeta('contacted').label, color: '#1d4ed8', bg: '#eff6ff' },
+  hired: { iconName: 'checkmark-circle-outline', label: getApplicationStatusMeta('hired').label, color: '#15803d', bg: '#f0fdf4' },
+  rejected: { iconName: 'close-circle-outline', label: getApplicationStatusMeta('rejected').label, color: '#dc2626', bg: '#fef2f2' },
 };
 
 export function ApplicationDetailScreen() {
@@ -90,6 +91,42 @@ export function ApplicationDetailScreen() {
             <Text style={profStyles.statusDate}>Applied {new Date(app.created_at).toLocaleDateString()}</Text>
           </View>
         </View>
+
+        {(app.status === 'contacted' || app.status === 'hired') && (
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: Colors.blue,
+              borderRadius: Radius.xl,
+              paddingVertical: 14,
+              marginBottom: Spacing.lg,
+            }}
+            onPress={async () => {
+              try {
+                const res = await companyService.openJobDiscussion(app.id, false);
+                router.push({
+                  pathname: '/chat/[id]',
+                  params: {
+                    id: res.conversation_id,
+                    fullName: job?.vacancy_title || `${job?.grade || 'Tutoring'} Discussion`,
+                    isRoom: '1',
+                    jobTitle: job?.vacancy_title || `${job?.grade || ''} · ${job?.place || ''}`,
+                  },
+                });
+              } catch (e: any) {
+                toast.error('Unavailable', e?.message || 'Could not open discussion yet.');
+              }
+            }}
+          >
+            <Ionicons name="chatbubbles-outline" size={18} color={Colors.white} />
+            <Text style={{ color: Colors.white, fontWeight: Typography.bold, fontSize: Typography.sm }}>
+              Open Job Discussion
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {job && (
           <View style={profStyles.section}>

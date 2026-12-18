@@ -336,7 +336,7 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
         {/* Eagle AI Academic Advisor for Parents */}
         <TouchableOpacity 
           style={styles.aiBanner}
-          onPress={() => router.push('/(tabs)/chat')}
+          onPress={() => router.push('/(tabs)/assistant')}
           activeOpacity={0.9}
         >
           <View style={styles.aiIconCircle}>

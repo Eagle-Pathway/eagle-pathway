@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   Plus,
@@ -43,6 +45,7 @@ import {
   JOB_POST_APPROVAL_FEE_ETB,
   getTutorJobShareUrl,
   formatJobStartTime,
+  getApplicationStatusMeta,
 } from '@eagle-pathway/shared';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast } from '@/components/ui/Feedback';
@@ -161,11 +164,12 @@ const DAYS_LIST = [
 
 export default function TutorJobsPage() {
   const showToast = useToast();
+  const router = useRouter();
   const [jobs, setJobs] = useState<JobPost[]>([]);
   const [allApplications, setAllApplications] = useState<JobApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<'open' | 'inbox' | 'submitted' | 'companies' | 'direct' | 'closed'>('open');
+  const [activeTab, setActiveTab] = useState<'open' | 'inbox' | 'submitted' | 'direct' | 'closed'>('open');
 
   // Modals & Panels
   const [showNewModal, setShowNewModal] = useState(false);
@@ -230,10 +234,10 @@ export default function TutorJobsPage() {
           .from('tutor_job_posts')
           .select(`
             *,
-            company:companies(id, company_name, organization_type, contact_phone, is_verified, listing_payment_status),
             requested_tutor:tutors!tutor_job_posts_tutor_id_fkey(id, user:users(full_name, email, phone)),
             hired_tutor:tutors!tutor_job_posts_hired_tutor_id_fkey(id, hourly_rate, user:users(full_name, email, phone))
           `)
+          .or('poster_type.is.null,poster_type.neq.company')
           .order('created_at', { ascending: false }),
         supabase
           .from('tutor_job_applications')
@@ -246,14 +250,18 @@ export default function TutorJobsPage() {
         const { data: fallbackData } = await supabase
           .from('tutor_job_posts')
           .select('*')
+          .or('poster_type.is.null,poster_type.neq.company')
           .order('created_at', { ascending: false });
         loadedJobs = (fallbackData as JobPost[]) || [];
       } else {
-        loadedJobs = (jobsRes.data as unknown as JobPost[]) || [];
+        loadedJobs = ((jobsRes.data as unknown as JobPost[]) || []).filter(j => j.poster_type !== 'company');
       }
 
       if (!appsRes.error && appsRes.data) {
-        const enriched = await enrichApplicationsWithTutors(appsRes.data as unknown as JobApplication[]);
+        const parentApps = (appsRes.data as unknown as JobApplication[]).filter(
+          a => a.job_post?.poster_type !== 'company'
+        );
+        const enriched = await enrichApplicationsWithTutors(parentApps);
         setAllApplications(enriched);
         const countByJob = new Map<string, number>();
         const hiredByJob = new Map<string, number>();
@@ -411,6 +419,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
       showToast('success', 'Job published to open jobs board! 🚀');
       fetchJobs();
+      window.dispatchEvent(new Event('tutor_jobs_count_updated'));
 
       // Trigger push notifications to approved tutors in background
       const session = await supabase.auth.getSession();
@@ -456,6 +465,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       setFastApproveJob(null);
       setFastApproveRef('');
       fetchJobs();
+      window.dispatchEvent(new Event('tutor_jobs_count_updated'));
 
       if (token) {
         fetch('/api/notify-new-job', {
@@ -633,9 +643,9 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
     }
   }
 
-  async function handleModerateCompanyVacancy(job: JobPost, nextStatus: 'paused' | 'closed' | 'open') {
-    const label = nextStatus === 'paused' ? 'Pause' : nextStatus === 'closed' ? 'Close' : 'Publish';
-    if (!confirm(`${label} this company vacancy (${job.vacancy_title || `Grade ${job.grade}`})?`)) return;
+  async function handleModerateJobStatus(job: JobPost, nextStatus: 'paused' | 'closed' | 'open') {
+    const label = nextStatus === 'paused' ? 'Pause' : nextStatus === 'closed' ? 'Close' : 'Resume';
+    if (!confirm(`${label} this tutoring request (Grade ${job.grade} · ${job.place})?`)) return;
     setActionLoading(true);
     try {
       const { error } = await supabase
@@ -643,134 +653,83 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
         .update({ status: nextStatus })
         .eq('id', job.id);
       if (error) throw error;
-      showToast('success', `Vacancy status updated to ${nextStatus}.`);
+      showToast('success', `Job status updated to ${nextStatus}.`);
       await fetchJobs();
+      window.dispatchEvent(new Event('tutor_jobs_count_updated'));
     } catch (err: any) {
-      showToast('error', err?.message || 'Failed to update vacancy status.');
+      showToast('error', err?.message || 'Failed to update job status.');
     } finally {
       setActionLoading(false);
     }
   }
 
-  // Hire Tutor & Exchange Contacts (resolves tutors.id FK cleanly)
-  async function handleHireTutor(job: JobPost, application: JobApplication) {
-    if (job.poster_type === 'company') {
-      if (!confirm(`Hire ${application.applicant?.full_name || 'this tutor'} for "${job.vacancy_title || `Grade ${job.grade}`}"?`)) return;
-      setActionLoading(true);
-      try {
-        const { data, error } = await supabase.rpc('company_hire_applicant', {
-          p_job_id: job.id,
-          p_application_id: application.id,
-        });
-        if (error) throw error;
-        const res = data as { hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean } | null;
-        showToast(
-          'success',
-          res?.vacancyClosed
-            ? `Hired ${application.applicant?.full_name || 'Tutor'}! All ${res.positionsCount || 1} seats filled.`
-            : `Hired ${application.applicant?.full_name || 'Tutor'}! Seat ${res?.hiredCount || 1} of ${res?.positionsCount || 1} filled.`
-        );
-        await fetchJobs();
-        if (selectedJob?.id === job.id) {
-          await fetchApplicants(job.id);
-        }
-      } catch (err: any) {
-        showToast('error', err?.message || 'Failed to complete company hire.');
-      } finally {
-        setActionLoading(false);
-      }
-      return;
-    }
-
-    if (!confirm(`Are you sure you want to hire ${application.applicant?.full_name || 'this tutor'} for Grade ${job.grade} (${job.place})? Competing open applications will be closed.`)) return;
-
+  async function handleJoinDiscussion(application: JobApplication) {
     setActionLoading(true);
     try {
-      // 1. Resolve public.tutors(id) because tutor_job_posts.hired_tutor_id references tutors(id), NOT users(id)
-      const { data: tutorRow, error: tutorLookupErr } = await supabase
-        .from('tutors')
-        .select('id')
-        .eq('user_id', application.applicant_id)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc('open_job_discussion', {
+        p_application_id: application.id,
+        p_shortlist_if_pending: application.status === 'pending',
+      });
+      if (error) throw error;
+      const convId = (data as { conversation_id?: string } | null)?.conversation_id;
+      if (!convId) throw new Error('Could not resolve conversation thread.');
+      router.push(`/chat?conversationId=${encodeURIComponent(convId)}`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to open job discussion.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
 
-      if (tutorLookupErr) throw tutorLookupErr;
-      if (!tutorRow?.id) {
-        throw new Error('This applicant does not have a tutor profile record yet. Ask them to complete their tutor profile before hiring.');
-      }
-
-      // 2. Mark job hired with tutors.id
-      const { error: jobUpdateErr } = await supabase
+  async function handleRejectPendingJob(job: JobPost) {
+    if (!confirm(`Reject and close pending Grade ${job.grade} (${job.place}) request?`)) return;
+    setActionLoading(true);
+    try {
+      const { error } = await supabase
         .from('tutor_job_posts')
-        .update({
-          status: 'hired',
-          hired_tutor_id: tutorRow.id,
-        })
+        .update({ status: 'closed' })
         .eq('id', job.id);
-      if (jobUpdateErr) throw jobUpdateErr;
-
-      // 3. Mark winning application hired
-      const { error: appUpdateErr } = await supabase
-        .from('tutor_job_applications')
-        .update({ status: 'hired' })
-        .eq('id', application.id);
-      if (appUpdateErr) throw appUpdateErr;
-
-      // 4. Close competing pending/contacted applicants on this job
-      const { data: competingApps } = await supabase
-        .from('tutor_job_applications')
-        .select('id, applicant_id')
-        .eq('job_post_id', job.id)
-        .neq('id', application.id)
-        .in('status', ['pending', 'contacted', 'applied', 'shortlisted']);
-
-      if (competingApps && competingApps.length > 0) {
-        await supabase
-          .from('tutor_job_applications')
-          .update({ status: 'rejected' })
-          .eq('job_post_id', job.id)
-          .neq('id', application.id)
-          .in('status', ['pending', 'contacted', 'applied', 'shortlisted']);
-
-        await supabase.from('notifications').insert(
-          competingApps.map((comp) => ({
-            user_id: comp.applicant_id,
-            title: 'Position Filled',
-            body: `Another tutor was selected for Grade ${job.grade} (${job.place}). Browse other open opportunities in Tutor Jobs.`,
-            type: 'tutor_application_update',
-            data: { url: '/my-applications', job_post_id: job.id, application_id: comp.id },
-            is_read: false,
-          }))
-        );
-      }
-
-      const tutorPhone = application.phone_number || application.applicant?.phone || 'Contact via Admin';
-      const tutorTg = application.telegram_username ? `@${application.telegram_username.replace('@', '')}` : 'N/A';
-      const parentPhone = job.requester_phone || 'Parent Phone on File';
+      if (error) throw error;
 
       if (job.posted_by) {
         await supabase.from('notifications').insert({
           user_id: job.posted_by,
-          title: 'Tutor Assigned! 🎓',
-          body: `We have hired ${application.applicant?.full_name || 'a verified tutor'} for your ${job.grade} request. Tutor Contact: ${tutorPhone} (Telegram: ${tutorTg}).`,
-          type: 'tutor_hired',
+          title: 'Tutor Request Closed',
+          body: `Your tutoring request for Grade ${job.grade} (${job.place}) was not approved or has been closed. Contact @eagle_tutorials_services for assistance.`,
+          type: 'tutor_job_status',
           data: { url: '/request-tutor', job_post_id: job.id },
           is_read: false,
         });
       }
 
-      await supabase.from('notifications').insert({
-        user_id: application.applicant_id,
-        title: 'You are Hired! 🎉',
-        body: `Congratulations! You have been selected for the ${job.grade} tutoring job in ${job.place}. Parent Phone: ${parentPhone}.`,
-        type: 'tutor_hired',
-        data: { url: '/my-applications', job_post_id: job.id, application_id: application.id },
-        is_read: false,
+      showToast('success', 'Pending tutor request closed.');
+      await fetchJobs();
+      window.dispatchEvent(new Event('tutor_jobs_count_updated'));
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to reject request.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  // Hire Tutor & Exchange Contacts (uses atomic poster_hire_applicant RPC)
+  async function handleHireTutor(job: JobPost, application: JobApplication) {
+    if (!confirm(`Are you sure you want to hire ${application.applicant?.full_name || 'this tutor'} for Grade ${job.grade} (${job.place})? Competing open applications will be closed.`)) return;
+
+    setActionLoading(true);
+    try {
+      const { error: rpcError } = await supabase.rpc('poster_hire_applicant', {
+        p_job_id: job.id,
+        p_application_id: application.id,
       });
+
+      if (rpcError) throw rpcError;
 
       showToast('success', `Hired ${application.applicant?.full_name || 'Tutor'} and moved job to Hired! 🤝`);
       await fetchJobs();
+      window.dispatchEvent(new Event('tutor_jobs_count_updated'));
       if (selectedJob?.id === job.id) {
-        setSelectedJob((prev) => (prev ? { ...prev, status: 'hired', hired_tutor_id: tutorRow.id } : null));
+        setSelectedJob((prev) => (prev ? { ...prev, status: 'hired' } : null));
         await fetchApplicants(job.id);
       }
     } catch (err: any) {
@@ -828,7 +787,6 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       if (activeTab === 'open') return j.status === 'open' && !j.tutor_id;
       if (activeTab === 'inbox') return false;
       if (activeTab === 'submitted') return j.status === 'submitted' || j.status === 'verified';
-      if (activeTab === 'companies') return j.poster_type === 'company';
       if (activeTab === 'direct') return !!j.tutor_id && j.status !== 'hired' && j.status !== 'closed';
       if (activeTab === 'closed') return j.status === 'hired' || j.status === 'closed';
       return false;
@@ -839,7 +797,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
   const inboxApplications = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allApplications.filter(app => {
-      const appActive = ['pending', 'contacted', 'applied', 'shortlisted'].includes((app.status || '').toLowerCase());
+      const appActive = ['pending', 'contacted'].includes((app.status || '').toLowerCase());
       const jobOpen = !app.job_post || app.job_post.status === 'open';
       if (!appActive || !jobOpen) return false;
       if (!q) return true;
@@ -858,14 +816,13 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
   const counts = useMemo(() => {
     const open = jobs.filter(j => j.status === 'open' && !j.tutor_id).length;
     const inbox = allApplications.filter(a =>
-      ['pending', 'contacted', 'applied', 'shortlisted'].includes((a.status || '').toLowerCase()) &&
+      ['pending', 'contacted'].includes((a.status || '').toLowerCase()) &&
       (!a.job_post || a.job_post.status === 'open')
     ).length;
     const submitted = jobs.filter(j => j.status === 'submitted' || j.status === 'verified').length;
-    const companies = jobs.filter(j => j.poster_type === 'company').length;
     const direct = jobs.filter(j => !!j.tutor_id && j.status !== 'hired' && j.status !== 'closed').length;
     const closed = jobs.filter(j => j.status === 'hired' || j.status === 'closed').length;
-    return { open, inbox, submitted, companies, direct, closed };
+    return { open, inbox, submitted, direct, closed };
   }, [jobs, allApplications]);
 
   return (
@@ -875,10 +832,18 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
         <div>
           <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tutoring Opportunities</p>
           <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Tutor Job Board &amp; Matching</h1>
-          <p className="text-xs text-slate-500 mt-1">Verify parent requests, broadcast jobs, review tutor applications, and hire instructors.</p>
+          <p className="text-xs text-slate-500 mt-1">Verify parent requests, broadcast jobs, review tutor applications, and coordinate discussions.</p>
         </div>
 
-        <button
+        <div className="flex items-center gap-2">
+          <Link
+            href="/companies?view=vacancies"
+            className="flex items-center px-3.5 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-all text-xs font-semibold"
+          >
+            <Building2 className="w-4 h-4 mr-1.5" />
+            Company Vacancies
+          </Link>
+          <button
           onClick={() => {
             setEditingJob(null);
             setFormData({
@@ -904,6 +869,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
           <Plus className="w-4 h-4 mr-1.5" />
           Post New Request
         </button>
+        </div>
       </div>
 
       {/* Overview-style KPI Metric Summary Cards */}
@@ -1009,17 +975,6 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
           </button>
 
           <button
-            onClick={() => setActiveTab('companies')}
-          className={`flex items-center px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${activeTab === 'companies'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-              }`}
-          >
-            <Building2 className="w-3.5 h-3.5 mr-1.5" />
-            Company Vacancies ({counts.companies})
-          </button>
-
-          <button
             onClick={() => setActiveTab('direct')}
           className={`flex items-center px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${activeTab === 'direct'
               ? 'bg-slate-900 text-white shadow-xs'
@@ -1097,7 +1052,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                                 ? 'bg-blue-50 text-brand-blue border-blue-200'
                                 : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}>
-                              {app.status === 'contacted' ? 'Shortlisted / Contacted' : app.status}
+                              {getApplicationStatusMeta(app.status).label}
                             </span>
                             {app.tutor_profile?.is_verified && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -1128,6 +1083,15 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                             >
                               <Eye className="w-3.5 h-3.5" />
                               Inspect Dossier
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleJoinDiscussion(app)}
+                              className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              {app.status === 'pending' ? 'Shortlist & Chat' : 'Join Discussion'}
                             </button>
                             {app.status !== 'contacted' && (
                               <button
@@ -1479,15 +1443,13 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                             Call Requester
                           </a>
                         ) : null}
-                        {job.poster_type === 'company' && (
-                          <button
-                            onClick={() => handleModerateCompanyVacancy(job, 'closed')}
-                            disabled={actionLoading}
-                            className="px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors disabled:opacity-50"
-                          >
-                            Reject
-                          </button>
-                        )}
+                        <button
+                          onClick={() => handleRejectPendingJob(job)}
+                          disabled={actionLoading}
+                          className="px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
                         <button
                           onClick={() => handleApproveAndPublish(job)}
                           disabled={actionLoading}
@@ -1526,45 +1488,43 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                             ? `Review ${job.applicant_count} Applicant${job.applicant_count === 1 ? '' : 's'}`
                             : 'View Applicants (0)'}
                         </button>
-                        {isCompanyPost && (
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              disabled={actionLoading}
-                              onClick={() => handleModerateCompanyVacancy(job, 'paused')}
-                              className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center justify-center gap-1"
-                            >
-                              <PauseCircle className="w-3.5 h-3.5" />
-                              Pause
-                            </button>
-                            <button
-                              type="button"
-                              disabled={actionLoading}
-                              onClick={() => handleModerateCompanyVacancy(job, 'closed')}
-                              className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg inline-flex items-center justify-center gap-1"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              Close
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleModerateJobStatus(job, 'paused')}
+                            className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center justify-center gap-1"
+                          >
+                            <PauseCircle className="w-3.5 h-3.5" />
+                            Pause
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleModerateJobStatus(job, 'closed')}
+                            className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg inline-flex items-center justify-center gap-1"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Close
+                          </button>
+                        </div>
                       </div>
                     )}
 
-                    {isPaused && isCompanyPost && (
+                    {isPaused && (
                       <div className="flex gap-2">
                         <button
                           type="button"
                           disabled={actionLoading}
-                          onClick={() => handleModerateCompanyVacancy(job, 'open')}
+                          onClick={() => handleModerateJobStatus(job, 'open')}
                           className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold"
                         >
-                          Resume Vacancy
+                          Resume Request
                         </button>
                         <button
                           type="button"
                           disabled={actionLoading}
-                          onClick={() => handleModerateCompanyVacancy(job, 'closed')}
+                          onClick={() => handleModerateJobStatus(job, 'closed')}
                           className="py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold border border-rose-200"
                         >
                           Close
@@ -1680,8 +1640,17 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                                 ? 'bg-blue-50 text-brand-blue border-blue-200'
                                 : 'bg-slate-100 text-slate-700 border-slate-200'
                             }`}>
-                              {app.status === 'contacted' ? 'Shortlisted' : app.status}
+                              {getApplicationStatusMeta(app.status).label}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => handleJoinDiscussion(app)}
+                              disabled={actionLoading}
+                              className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold flex items-center gap-1 transition-all"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              {app.status === 'pending' ? 'Shortlist & Chat' : 'Join Discussion'}
+                            </button>
                             {app.status !== 'contacted' && selectedJob.status === 'open' && (
                               <button
                                 type="button"

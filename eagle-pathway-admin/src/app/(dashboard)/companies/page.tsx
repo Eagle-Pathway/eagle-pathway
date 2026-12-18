@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   Building2,
@@ -21,24 +22,78 @@ import {
   X,
   Download,
   Sparkles,
+  Briefcase,
+  PauseCircle,
+  Users,
+  MessageSquare,
+  Link2,
+  Check,
+  Copy,
+  UserCheck,
+  MapPin,
+  Clock,
+  Loader2,
 } from 'lucide-react';
 import {
   COMPANY_LISTING_FEE_ETB,
   COMPANY_ORGANIZATION_TYPE_LABELS,
   getCompanyActivationDisplayState,
   isCompanyActive,
+  getTutorJobShareUrl,
+  formatJobStartTime,
+  getApplicationStatusMeta,
   type Company,
   type CompanyAuditLog,
+  type JobApplicantDossier,
 } from '@eagle-pathway/shared';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast } from '@/components/ui/Feedback';
 
-export default function AdminCompaniesPage() {
+interface CompanyVacancyRow {
+  id: string;
+  created_at: string;
+  place: string;
+  grade: string;
+  mode?: string;
+  subjects: string[];
+  session_hours: number;
+  days_per_week: number;
+  start_time: string;
+  hourly_rate: number;
+  gender_preference?: string;
+  status: 'submitted' | 'verified' | 'open' | 'paused' | 'hired' | 'closed';
+  company_id?: string | null;
+  posted_by?: string | null;
+  poster_type?: string | null;
+  vacancy_title?: string | null;
+  employment_type?: string | null;
+  positions_count?: number | null;
+  application_deadline?: string | null;
+  notes?: string | null;
+  verified_at?: string | null;
+  applicant_count?: number;
+  hired_count?: number;
+  company?: Company | null;
+}
+
+function AdminCompaniesContent() {
   const showToast = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [mainView, setMainView] = useState<'profiles' | 'vacancies'>(
+    searchParams.get('view') === 'vacancies' ? 'vacancies' : 'profiles'
+  );
+  const [companyFilterId, setCompanyFilterId] = useState<string>(
+    searchParams.get('companyId') || ''
+  );
+
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [vacancies, setVacancies] = useState<CompanyVacancyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'pending' | 'active' | 'rejected' | 'all'>('pending');
+  const [vacancyTab, setVacancyTab] = useState<'pending' | 'open' | 'paused' | 'closed' | 'all'>('pending');
 
   const [selected, setSelected] = useState<Company | null>(null);
   const [auditLogs, setAuditLogs] = useState<CompanyAuditLog[]>([]);
@@ -47,22 +102,64 @@ export default function AdminCompaniesPage() {
   const [reasonInput, setReasonInput] = useState('');
   const [docViewer, setDocViewer] = useState<{ url: string; label: string; isPdf: boolean } | null>(null);
 
+  // Company Vacancy Applicants Modal
+  const [selectedVacancy, setSelectedVacancy] = useState<CompanyVacancyRow | null>(null);
+  const [vacancyApplicants, setVacancyApplicants] = useState<JobApplicantDossier[]>([]);
+  const [loadingApplicants, setLoadingApplicants] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const viewParam = searchParams.get('view');
+    const cidParam = searchParams.get('companyId');
+    if (viewParam === 'vacancies') setMainView('vacancies');
+    else if (viewParam === 'profiles') setMainView('profiles');
+    if (cidParam !== null) setCompanyFilterId(cidParam);
+  }, [searchParams]);
+
   async function fetchCompanies() {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('companies')
-        .select('*, user:users!companies_user_id_fkey(id, full_name, email, phone, is_suspended, is_archived)')
-        .order('created_at', { ascending: false });
+      const [compRes, vacRes, appsRes] = await Promise.all([
+        supabase
+          .from('companies')
+          .select('*, user:users!companies_user_id_fkey(id, full_name, email, phone, is_suspended, is_archived)')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('tutor_job_posts')
+          .select('*, company:companies(*)')
+          .eq('poster_type', 'company')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('tutor_job_applications')
+          .select('job_post_id, status'),
+      ]);
 
-      if (error) {
+      if (compRes.error) {
         const { data: fallback } = await supabase
           .from('companies')
           .select('*')
           .order('created_at', { ascending: false });
         setCompanies((fallback as Company[]) || []);
       } else {
-        setCompanies((data as unknown as Company[]) || []);
+        setCompanies((compRes.data as unknown as Company[]) || []);
+      }
+
+      if (!vacRes.error && vacRes.data) {
+        const countByJob = new Map<string, number>();
+        const hiredByJob = new Map<string, number>();
+        for (const app of (appsRes.data || []) as { job_post_id: string; status: string }[]) {
+          countByJob.set(app.job_post_id, (countByJob.get(app.job_post_id) || 0) + 1);
+          if (app.status === 'hired') {
+            hiredByJob.set(app.job_post_id, (hiredByJob.get(app.job_post_id) || 0) + 1);
+          }
+        }
+        const enrichedVacancies = (vacRes.data as unknown as CompanyVacancyRow[]).map((v) => ({
+          ...v,
+          applicant_count: countByJob.get(v.id) || 0,
+          hired_count: hiredByJob.get(v.id) || 0,
+        }));
+        setVacancies(enrichedVacancies);
       }
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to load companies.');
@@ -139,6 +236,7 @@ export default function AdminCompaniesPage() {
       }
 
       await fetchCompanies();
+      window.dispatchEvent(new Event('company_count_updated'));
       const { data: refreshed } = await supabase
         .from('companies')
         .select('*, user:users!companies_user_id_fkey(id, full_name, email, phone, is_suspended, is_archived)')
@@ -207,27 +305,615 @@ export default function AdminCompaniesPage() {
     });
   }, [companies, search, tab]);
 
+  const vacancyStatsByCompany = useMemo(() => {
+    const map = new Map<string, { total: number; pending: number; open: number }>();
+    for (const v of vacancies) {
+      if (!v.company_id) continue;
+      const cur = map.get(v.company_id) || { total: 0, pending: 0, open: 0 };
+      cur.total += 1;
+      if (v.status === 'submitted' || v.status === 'verified') cur.pending += 1;
+      if (v.status === 'open') cur.open += 1;
+      map.set(v.company_id, cur);
+    }
+    return map;
+  }, [vacancies]);
+
+  const vacancyCounts = useMemo(() => {
+    const scoped = companyFilterId
+      ? vacancies.filter((v) => v.company_id === companyFilterId)
+      : vacancies;
+    const pending = scoped.filter((v) => v.status === 'submitted' || v.status === 'verified').length;
+    const open = scoped.filter((v) => v.status === 'open').length;
+    const paused = scoped.filter((v) => v.status === 'paused').length;
+    const closed = scoped.filter((v) => v.status === 'hired' || v.status === 'closed').length;
+    return { pending, open, paused, closed, all: scoped.length };
+  }, [vacancies, companyFilterId]);
+
+  const filteredVacancies = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return vacancies.filter((v) => {
+      if (companyFilterId && v.company_id !== companyFilterId) return false;
+      const matchesTab =
+        vacancyTab === 'all' ||
+        (vacancyTab === 'pending' && (v.status === 'submitted' || v.status === 'verified')) ||
+        (vacancyTab === 'open' && v.status === 'open') ||
+        (vacancyTab === 'paused' && v.status === 'paused') ||
+        (vacancyTab === 'closed' && (v.status === 'hired' || v.status === 'closed'));
+      if (!matchesTab) return false;
+      if (!q) return true;
+      return (
+        (v.vacancy_title || '').toLowerCase().includes(q) ||
+        (v.company?.company_name || '').toLowerCase().includes(q) ||
+        (v.place || '').toLowerCase().includes(q) ||
+        (v.grade || '').toLowerCase().includes(q) ||
+        (v.subjects || []).some((s) => s.toLowerCase().includes(q))
+      );
+    });
+  }, [vacancies, companyFilterId, vacancyTab, search]);
+
+  async function fetchVacancyApplicants(vacancy: CompanyVacancyRow) {
+    setSelectedVacancy(vacancy);
+    setLoadingApplicants(true);
+    try {
+      const { data, error } = await supabase.rpc('get_job_applicants_for_poster', {
+        p_job_id: vacancy.id,
+      });
+      if (error) throw error;
+      setVacancyApplicants((data as JobApplicantDossier[]) || []);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not load applicants for this vacancy.');
+      setVacancyApplicants([]);
+    } finally {
+      setLoadingApplicants(false);
+    }
+  }
+
+  function generateTelegramBlock(job: CompanyVacancyRow): string {
+    const isClosed = job.status === 'hired' || job.status === 'closed';
+    const headerTag = isClosed ? '#Closed' : '#Open';
+    const modeTag = job.mode ? `[${job.mode.toUpperCase()}]` : '[HYBRID]';
+    const subjectsStr = (job.subjects || []).join(', ') || 'General Subjects';
+    const genderStr =
+      job.gender_preference === 'female'
+        ? 'Female tutors only'
+        : job.gender_preference === 'male'
+        ? 'Male tutors only'
+        : 'Both Female and Male can apply';
+    const shareUrl = getTutorJobShareUrl(job.id);
+
+    return `${headerTag}${job.vacancy_title ? ` — ${job.vacancy_title}` : ''}
+
+  🏫 Organization: ${job.company?.company_name || 'Verified Education Organization'}
+  ✅ Place: ${job.place || 'Addis Ababa'}
+  ✅ Grade : ${job.grade || 'Any'} Level
+  ✅ 📍 Online or in-person ${modeTag}
+  ✅ Subject : ${subjectsStr}
+  ✅ Session : ${job.session_hours || 2}hr/day
+  ✅ Days : ${job.days_per_week || 3} days/week
+  ✅ Start Time : ${formatJobStartTime(job.start_time)}
+  ✅ Hourly amount : ${job.hourly_rate || 500} birr / hr
+  ✅ Positions : ${job.positions_count || 1}
+  ✅ Who can apply : ${genderStr}
+
+🗓 Available to start immediately
+
+  🔗 View & Apply: ${shareUrl}
+  To Apply, Contact 👉@eagle_tutorials_services
+Join Our Channel: https://t.me/EagleTutorialsServices`;
+  }
+
+  async function handleCopyTelegram(job: CompanyVacancyRow) {
+    try {
+      await navigator.clipboard.writeText(generateTelegramBlock(job));
+      setCopiedId(job.id);
+      showToast('success', 'Telegram vacancy post & link copied!');
+      setTimeout(() => setCopiedId((prev) => (prev === job.id ? null : prev)), 2500);
+    } catch {
+      showToast('error', 'Could not copy to clipboard.');
+    }
+  }
+
+  async function handleCopyShareLink(jobId: string) {
+    try {
+      await navigator.clipboard.writeText(getTutorJobShareUrl(jobId));
+      setCopiedLinkId(jobId);
+      showToast('success', 'Public vacancy link copied!');
+      setTimeout(() => setCopiedLinkId((prev) => (prev === jobId ? null : prev)), 2500);
+    } catch {
+      showToast('error', 'Could not copy link.');
+    }
+  }
+
+  async function handleApproveVacancy(job: CompanyVacancyRow) {
+    if (job.company && !isCompanyActive(job.company, job.company.user)) {
+      showToast('error', 'Cannot publish this vacancy while the company is unverified, suspended, or unpaid.');
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const { error } = await supabase
+        .from('tutor_job_posts')
+        .update({ status: 'open', verified_at: new Date().toISOString() })
+        .eq('id', job.id);
+      if (error) throw error;
+
+      if (job.posted_by) {
+        await supabase.from('notifications').insert({
+          user_id: job.posted_by,
+          title: 'Vacancy Approved & Published',
+          body: `Your vacancy "${job.vacancy_title || `Grade ${job.grade}`}" is now live for verified tutors.`,
+          type: 'company_vacancy_approved',
+          data: { url: '/company-vacancies', job_post_id: job.id, company_id: job.company_id },
+          is_read: false,
+        });
+      }
+
+      const headers = await getAuthHeaders();
+      fetch('/api/notify-new-job', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ job_post_id: job.id }),
+      }).catch(console.error);
+
+      showToast('success', 'Company vacancy approved & published!');
+      await fetchCompanies();
+      window.dispatchEvent(new Event('company_count_updated'));
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to publish vacancy.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleModerateVacancy(job: CompanyVacancyRow, nextStatus: 'paused' | 'closed' | 'open') {
+    const label = nextStatus === 'paused' ? 'Pause' : nextStatus === 'closed' ? 'Close' : 'Re-open';
+    if (!confirm(`${label} this vacancy (${job.vacancy_title || `Grade ${job.grade}`})?`)) return;
+    setActionLoading(true);
+    try {
+      const { error } = await supabase
+        .from('tutor_job_posts')
+        .update({ status: nextStatus })
+        .eq('id', job.id);
+      if (error) throw error;
+      showToast('success', `Vacancy updated to ${nextStatus}.`);
+      await fetchCompanies();
+      window.dispatchEvent(new Event('company_count_updated'));
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to update vacancy.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleVacancyApplicantAction(
+    app: JobApplicantDossier,
+    action: 'chat' | 'shortlist' | 'reject' | 'hire'
+  ) {
+    if (!selectedVacancy) return;
+    if (action === 'reject' && !confirm(`Decline application from ${app.full_name}?`)) return;
+    if (action === 'hire' && !confirm(`Hire ${app.full_name} for "${selectedVacancy.vacancy_title || `Grade ${selectedVacancy.grade}`}"?`)) return;
+
+    setActionLoading(true);
+    try {
+      if (action === 'chat') {
+        const { data: convData, error } = await supabase.rpc('open_job_discussion', {
+          p_application_id: app.id,
+          p_shortlist_if_pending: app.status === 'pending',
+        });
+        if (error) throw error;
+        const convId = (convData as { conversation_id?: string } | null)?.conversation_id;
+        if (convId) {
+          router.push(`/chat?conversationId=${encodeURIComponent(convId)}`);
+          return;
+        }
+      } else if (action === 'shortlist' || action === 'reject') {
+        const nextStatus = action === 'shortlist' ? 'contacted' : 'rejected';
+        const { error } = await supabase.rpc('poster_update_application_status', {
+          p_application_id: app.id,
+          p_next_status: nextStatus,
+        });
+        if (error) throw error;
+        showToast('success', action === 'shortlist' ? `${app.full_name} shortlisted.` : 'Application declined.');
+      } else if (action === 'hire') {
+        const { data, error } = await supabase.rpc('company_hire_applicant', {
+          p_job_id: selectedVacancy.id,
+          p_application_id: app.id,
+        });
+        if (error) throw error;
+        const res = data as { hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean } | null;
+        showToast(
+          'success',
+          res?.vacancyClosed
+            ? `Hired ${app.full_name}! All ${res.positionsCount || 1} seats filled.`
+            : `Hired ${app.full_name}! Seat ${res?.hiredCount || 1} of ${res?.positionsCount || 1} filled.`
+        );
+      }
+
+      await fetchCompanies();
+      await fetchVacancyApplicants(selectedVacancy);
+      window.dispatchEvent(new Event('company_count_updated'));
+    } catch (err: any) {
+      showToast('error', err?.message || 'Action failed.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200/80 pb-4">
         <div>
           <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Organization Network</p>
           <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
-            Company Verification &amp; Governance
+            Companies, Verification &amp; Vacancies
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Admin verifies company profiles independently while Finance verifies the {COMPANY_LISTING_FEE_ETB} ETB fee on Receipts. Activation requires both.
+            Verify company profiles, moderate company vacancies, oversee applicants, and join recruitment discussions in one place.
           </p>
         </div>
 
-        <Link
-          href="/finance"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs"
-        >
-          <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Go to Finance Receipts</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/70">
+            <button
+              type="button"
+              onClick={() => setMainView('profiles')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+                mainView === 'profiles' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              Profiles ({companies.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMainView('vacancies')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+                mainView === 'vacancies' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5" />
+              Vacancies ({vacancies.length})
+              {vacancyCounts.pending > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+                  {vacancyCounts.pending}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <Link
+            href="/finance"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs"
+          >
+            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Finance Receipts</span>
+          </Link>
+        </div>
       </div>
+
+      {mainView === 'vacancies' ? (
+        <div className="space-y-5">
+          {/* Vacancy KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pending Approval</p>
+              <p className="text-2xl font-bold text-amber-700 mt-1">{vacancyCounts.pending}</p>
+            </div>
+            <div className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Open Live</p>
+              <p className="text-2xl font-bold text-emerald-700 mt-1">{vacancyCounts.open}</p>
+            </div>
+            <div className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Paused</p>
+              <p className="text-2xl font-bold text-slate-700 mt-1">{vacancyCounts.paused}</p>
+            </div>
+            <div className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hired &amp; Closed</p>
+              <p className="text-2xl font-bold text-brand-blue mt-1">{vacancyCounts.closed}</p>
+            </div>
+          </div>
+
+          {/* Sub-tabs + Company filter + Search */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/70 w-max">
+                {([
+                  ['pending', `Needs Approval (${vacancyCounts.pending})`],
+                  ['open', `Open (${vacancyCounts.open})`],
+                  ['paused', `Paused (${vacancyCounts.paused})`],
+                  ['closed', `Closed (${vacancyCounts.closed})`],
+                  ['all', `All (${vacancyCounts.all})`],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setVacancyTab(key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      vacancyTab === key ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {companyFilterId && (
+                <button
+                  type="button"
+                  onClick={() => setCompanyFilterId('')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold"
+                >
+                  <span>
+                    Filtered: {companies.find((c) => c.id === companyFilterId)?.company_name || 'Company'}
+                  </span>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="relative w-full lg:max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search role, company, location..."
+                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
+              />
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="bg-white rounded-xl border border-slate-200/80 p-12 text-center text-xs text-slate-500">
+              Loading company vacancies...
+            </div>
+          ) : filteredVacancies.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200/80 p-12 text-center text-xs text-slate-500">
+              <Briefcase className="w-9 h-9 text-slate-300 mx-auto mb-2" />
+              No company vacancies found in this tab.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredVacancies.map((job) => {
+                const isPending = job.status === 'submitted' || job.status === 'verified';
+                const isOpen = job.status === 'open';
+                const isPaused = job.status === 'paused';
+                const isClosed = job.status === 'hired' || job.status === 'closed';
+                const compActive = job.company ? isCompanyActive(job.company, job.company.user) : true;
+                const canReopen = (job.hired_count || 0) < (job.positions_count || 1);
+
+                return (
+                  <div
+                    key={job.id}
+                    className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                              isPending
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : isOpen
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : isPaused
+                                ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                                : 'bg-gray-100 text-gray-600 border border-gray-200'
+                            }`}
+                          >
+                            {isPending ? 'Needs Approval' : job.status}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                            {job.hired_count || 0}/{job.positions_count || 1} Hired
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(job.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+
+                      <h3 className="text-base font-bold text-slate-900">
+                        {job.vacancy_title || `Grade ${job.grade} Tutor`}
+                      </h3>
+
+                      {job.company && (
+                        <button
+                          type="button"
+                          onClick={() => openCompanyDossier(job.company!)}
+                          className="mt-1 text-xs font-bold text-indigo-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <Building2 className="w-3.5 h-3.5" />
+                          <span>{job.company.company_name}</span>
+                          {!compActive && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px]">
+                              Unverified/Unpaid
+                            </span>
+                          )}
+                        </button>
+                      )}
+
+                      <p className="text-xs text-slate-600 mt-1 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                        {job.place} · Grade {job.grade} ({job.mode || 'Hybrid'})
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-1">
+                        {(job.subjects || []).map((subj) => (
+                          <span
+                            key={subj}
+                            className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-brand-blue"
+                          >
+                            {subj}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs text-slate-600">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block font-semibold">Schedule</span>
+                          <span className="font-bold">
+                            {job.session_hours}h · {job.days_per_week}d/wk
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 block font-semibold">Rate</span>
+                          <span className="font-bold text-emerald-600">{job.hourly_rate} ETB/hr</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 block font-semibold">Applicants</span>
+                          <span className="font-bold text-brand-blue">{job.applicant_count || 0} Applied</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyTelegram(job)}
+                          className="flex-1 flex items-center justify-center px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                        >
+                          {copiedId === job.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+                              Copied!
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5 mr-1.5" />
+                              Telegram Post
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyShareLink(job.id)}
+                          title="Copy public share link"
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+                        >
+                          {copiedLinkId === job.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Link2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      {isPending && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleModerateVacancy(job, 'closed')}
+                            className="px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleApproveVacancy(job)}
+                            className="flex-1 py-2 px-3 text-xs font-bold text-white bg-brand-blue hover:bg-blue-800 rounded-xl inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Approve &amp; Publish
+                          </button>
+                        </div>
+                      )}
+
+                      {isOpen && (
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => fetchVacancyApplicants(job)}
+                            className="w-full py-2 px-3 text-xs font-bold rounded-xl bg-brand-blue text-white hover:bg-blue-800 inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            Review Applicants ({job.applicant_count || 0})
+                          </button>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateVacancy(job, 'paused')}
+                              className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center justify-center gap-1"
+                            >
+                              <PauseCircle className="w-3.5 h-3.5" /> Pause
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateVacancy(job, 'closed')}
+                              className="flex-1 py-1.5 px-2.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg inline-flex items-center justify-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" /> Close
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {isPaused && (
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => fetchVacancyApplicants(job)}
+                            className="w-full py-2 px-3 text-xs font-bold rounded-xl bg-blue-50 text-brand-blue hover:bg-blue-100 inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            Applicants ({job.applicant_count || 0})
+                          </button>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateVacancy(job, 'open')}
+                              className="flex-1 py-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold"
+                            >
+                              Resume
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateVacancy(job, 'closed')}
+                              className="flex-1 py-1.5 px-2.5 bg-rose-50 text-rose-700 rounded-lg text-[11px] font-bold"
+                            >
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {isClosed && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => fetchVacancyApplicants(job)}
+                            className="flex-1 py-2 px-3 text-xs font-bold rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            View Applicants ({job.applicant_count || 0})
+                          </button>
+                          {canReopen && (
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleModerateVacancy(job, 'open')}
+                              className="px-3 py-2 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                            >
+                              Re-open
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -365,13 +1051,28 @@ export default function AdminCompaniesPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openCompanyDossier(c)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold"
-                        >
-                          Inspect &amp; Verify
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {(vacancyStatsByCompany.get(c.id)?.total || 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCompanyFilterId(c.id);
+                                setMainView('vacancies');
+                                setVacancyTab('all');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold"
+                            >
+                              {vacancyStatsByCompany.get(c.id)?.total} Vacancies
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openCompanyDossier(c)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold"
+                          >
+                            Inspect &amp; Verify
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -380,6 +1081,8 @@ export default function AdminCompaniesPage() {
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* Company Inspection & Verification Modal */}
@@ -639,6 +1342,145 @@ export default function AdminCompaniesPage() {
         </div>
       )}
 
+      {/* Vacancy Applicants Modal */}
+      {selectedVacancy && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                  {selectedVacancy.company?.company_name || 'Company Vacancy'} · {selectedVacancy.hired_count || 0}/{selectedVacancy.positions_count || 1} Hired
+                </p>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {selectedVacancy.vacancy_title || `Grade ${selectedVacancy.grade}`} ({vacancyApplicants.length} Applicants)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedVacancy(null)}
+                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+              {loadingApplicants ? (
+                <div className="py-12 flex items-center justify-center">
+                  <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+                </div>
+              ) : vacancyApplicants.length === 0 ? (
+                <div className="py-12 text-center text-slate-500">
+                  <Users className="w-9 h-9 text-slate-300 mx-auto mb-2" />
+                  No tutor applications submitted yet for this vacancy.
+                </div>
+              ) : (
+                vacancyApplicants.map((app) => {
+                  const statusMeta = getApplicationStatusMeta(app.status);
+                  const canDecide =
+                    (selectedVacancy.status === 'open' || selectedVacancy.status === 'paused') &&
+                    app.status !== 'hired' &&
+                    app.status !== 'rejected';
+                  const cleanTg = app.telegram_username ? app.telegram_username.replace('@', '') : '';
+
+                  return (
+                    <div key={app.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900">{app.full_name}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-brand-blue border border-blue-200">
+                              {statusMeta.label}
+                            </span>
+                            {app.is_verified && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Verified Tutor
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {app.university_name || 'Verified Tutor'}
+                            {app.cgpa ? ` · CGPA ${app.cgpa}` : ''}
+                            {app.proposed_hourly_rate ? ` · ${app.proposed_hourly_rate} ETB/hr` : ''}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => handleVacancyApplicantAction(app, 'chat')}
+                            className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold inline-flex items-center gap-1"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            {app.conversation_id ? 'Join Discussion' : 'Shortlist & Chat'}
+                          </button>
+
+                          {canDecide && app.status === 'pending' && (
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleVacancyApplicantAction(app, 'shortlist')}
+                              className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-blue font-bold"
+                            >
+                              Shortlist
+                            </button>
+                          )}
+
+                          {canDecide && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={actionLoading}
+                                onClick={() => handleVacancyApplicantAction(app, 'reject')}
+                                className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold"
+                              >
+                                Decline
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actionLoading}
+                                onClick={() => handleVacancyApplicantAction(app, 'hire')}
+                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                Hire
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-4 text-[11px] bg-slate-50 p-2.5 rounded-xl">
+                        {app.phone_number && (
+                          <a href={`tel:${app.phone_number}`} className="font-bold text-emerald-700 inline-flex items-center gap-1 hover:underline">
+                            <Phone className="w-3 h-3" /> {app.phone_number}
+                          </a>
+                        )}
+                        {cleanTg && (
+                          <a href={`https://t.me/${cleanTg}`} target="_blank" rel="noreferrer" className="font-bold text-brand-blue inline-flex items-center gap-1 hover:underline">
+                            <Send className="w-3 h-3" /> @{cleanTg}
+                          </a>
+                        )}
+                        {app.subjects?.length > 0 && (
+                          <span className="text-slate-600">Subjects: {app.subjects.join(', ')}</span>
+                        )}
+                      </div>
+
+                      {app.cover_letter && (
+                        <p className="text-xs text-slate-700 italic bg-blue-50/40 p-2.5 rounded-xl border border-blue-100">
+                          &ldquo;{app.cover_letter}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Document Viewer Modal */}
       {docViewer && (
         <div className="fixed inset-0 z-[60] bg-slate-900/75 flex items-center justify-center p-4">
@@ -670,5 +1512,19 @@ export default function AdminCompaniesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminCompaniesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-white rounded-xl border border-slate-200/80 p-12 text-center text-xs text-slate-500">
+          Loading companies workspace...
+        </div>
+      }
+    >
+      <AdminCompaniesContent />
+    </Suspense>
   );
 }

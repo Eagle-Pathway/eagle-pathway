@@ -33,21 +33,33 @@ export default function PortalLayout({
 
     const fetchBadges = async () => {
       try {
-        const [{ count: msgCount }, { count: notifCount }] = await Promise.all([
-          supabase
-            .from('messages')
-            .select('*', { count: 'exact', head: true })
-            .eq('recipient_id', user.id)
-            .eq('is_read', false),
+        const [convRes, { count: notifCount }] = await Promise.all([
+          supabase.rpc('get_user_conversations', { p_user_id: user.id }),
           supabase
             .from('notifications')
             .select('*', { count: 'exact', head: true })
             .eq('user_id', user.id)
             .eq('is_read', false),
         ]);
-        setUnreadMsgCount(msgCount || 0);
+
+        let totalMsgUnread = 0;
+        if (!convRes.error && Array.isArray(convRes.data)) {
+          totalMsgUnread = convRes.data.reduce(
+            (sum: number, c: any) => sum + (Number(c.unread_count) || 0),
+            0
+          );
+        } else {
+          const { count: legacyMsgCount } = await supabase
+            .from('messages')
+            .select('*', { count: 'exact', head: true })
+            .eq('recipient_id', user.id)
+            .eq('is_read', false);
+          totalMsgUnread = legacyMsgCount || 0;
+        }
+
+        setUnreadMsgCount(totalMsgUnread);
         setUnreadNotifCount(notifCount || 0);
-      } catch (e) {
+      } catch {
         // Non-blocking fallback
       }
     };
@@ -57,6 +69,7 @@ export default function PortalLayout({
     const channel = supabase
       .channel(`portal-badges-${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => fetchBadges())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, () => fetchBadges())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => fetchBadges())
       .subscribe();
 

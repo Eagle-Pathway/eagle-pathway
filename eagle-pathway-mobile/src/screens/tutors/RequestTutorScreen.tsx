@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+  ActivityIndicator, Alert, Modal, RefreshControl,
   View, Text, TouchableOpacity, StyleSheet,
   TextInput, ScrollView, Linking
 } from 'react-native';
@@ -8,9 +9,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { JOB_POST_APPROVAL_FEE_ETB, EAGLE_OFFICIAL_PAYMENT_CHANNELS } from '@eagle-pathway/shared';
+import {
+  JOB_POST_APPROVAL_FEE_ETB,
+  EAGLE_OFFICIAL_PAYMENT_CHANNELS,
+  getApplicationStatusMeta,
+  type JobApplicantDossier,
+} from '@eagle-pathway/shared';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
-import { Button } from '@/components/common';
+import { Avatar, Button } from '@/components/common';
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { toast } from '@/utils/toast';
 import { showError } from '@/utils/errorHandler';
@@ -18,6 +24,7 @@ import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/services/supabase';
 import { tutorsService } from '@/services/tutors';
 import { paymentsService } from '@/services/payments';
+import { companyService } from '@/services/company';
 import { Tutor } from '@/types';
 
 interface ActiveMobileJobRequest {
@@ -27,6 +34,13 @@ interface ActiveMobileJobRequest {
   requester_phone?: string | null;
   status: string;
   payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
+  subjects?: string[] | null;
+  hourly_rate?: number | null;
+  mode?: string | null;
+  positions_count?: number | null;
+  hired_count?: number | null;
+  created_at?: string | null;
+  applications_count?: number;
 }
 
 const DEFAULT_SUBJECTS = [
@@ -39,9 +53,18 @@ const DEFAULT_SUBJECTS = [
 const DAYS_LIST = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function RequestTutorScreen() {
-  const { tutorId } = useLocalSearchParams<{ tutorId?: string }>();
+  const { tutorId, jobId } = useLocalSearchParams<{ tutorId?: string; jobId?: string }>();
   const { user } = useAuthStore();
   const [targetTutor, setTargetTutor] = useState<Tutor | null>(null);
+
+  const [viewMode, setViewMode] = useState<'new' | 'my_requests'>('new');
+  const [myRequests, setMyRequests] = useState<ActiveMobileJobRequest[]>([]);
+  const [loadingMyRequests, setLoadingMyRequests] = useState(false);
+  const [selectedRequestForModal, setSelectedRequestForModal] = useState<ActiveMobileJobRequest | null>(null);
+  const [applicants, setApplicants] = useState<JobApplicantDossier[]>([]);
+  const [loadingApplicants, setLoadingApplicants] = useState(false);
+  const [actingAppId, setActingAppId] = useState<string | null>(null);
+  const [togglingJobId, setTogglingJobId] = useState<string | null>(null);
 
   const [place, setPlace] = useState('');
   const [grade, setGrade] = useState('');
@@ -90,11 +113,189 @@ export function RequestTutorScreen() {
     }
   }, [user?.id, creatingNew]);
 
+  const loadMyRequests = useCallback(async (openJobId?: string) => {
+    if (!user?.id) return;
+    setLoadingMyRequests(true);
+    try {
+      const { data: jobs, error } = await supabase
+        .from('tutor_job_posts')
+        .select('id, grade, place, requester_phone, status, payment_status, subjects, hourly_rate, mode, positions_count, hired_count, created_at')
+        .eq('posted_by', user.id)
+        .or('poster_type.is.null,poster_type.neq.company')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      const jobRows = (jobs || []) as ActiveMobileJobRequest[];
+      const jobIds = jobRows.map((j) => j.id);
+      const countMap = new Map<string, number>();
+
+      if (jobIds.length > 0) {
+        const { data: appRows } = await supabase
+          .from('tutor_job_applications')
+          .select('job_post_id')
+          .in('job_post_id', jobIds);
+        for (const r of appRows || []) {
+          const id = (r as { job_post_id: string }).job_post_id;
+          countMap.set(id, (countMap.get(id) || 0) + 1);
+        }
+      }
+
+      const enriched = jobRows.map((j) => ({
+        ...j,
+        applications_count: countMap.get(j.id) || 0,
+      }));
+      setMyRequests(enriched);
+
+      if (openJobId) {
+        const match = enriched.find((j) => j.id === openJobId);
+        if (match) {
+          if (match.status === 'submitted' && match.payment_status !== 'paid') {
+            setActiveJob(match);
+          } else {
+            setActiveJob(null);
+            setViewMode('my_requests');
+            setSelectedRequestForModal(match);
+            setLoadingApplicants(true);
+            try {
+              const { data: appDossiers, error: appErr } = await supabase.rpc('get_job_applicants_for_poster', {
+                p_job_id: match.id,
+              });
+              if (appErr) throw appErr;
+              setApplicants((appDossiers || []) as JobApplicantDossier[]);
+            } catch (e) {
+              showError(e, 'Could not load applicants');
+            } finally {
+              setLoadingApplicants(false);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      showError(err, 'Could not load your requests');
+    } finally {
+      setLoadingMyRequests(false);
+    }
+  }, [user?.id]);
+
   useEffect(() => {
-    if (user?.id && !activeJob && !creatingNew && !tutorId) {
+    if (!user?.id) return;
+    loadMyRequests(jobId);
+  }, [user?.id, jobId, loadMyRequests]);
+
+  useEffect(() => {
+    if (user?.id && !activeJob && !creatingNew && !tutorId && !jobId) {
       loadLatestJobRequest();
     }
-  }, [user?.id, activeJob, creatingNew, tutorId, loadLatestJobRequest]);
+  }, [user?.id, activeJob, creatingNew, tutorId, jobId, loadLatestJobRequest]);
+
+  const openApplicantsModal = async (reqJob: ActiveMobileJobRequest) => {
+    setSelectedRequestForModal(reqJob);
+    setLoadingApplicants(true);
+    try {
+      const { data, error } = await supabase.rpc('get_job_applicants_for_poster', {
+        p_job_id: reqJob.id,
+      });
+      if (error) throw error;
+      setApplicants((data || []) as JobApplicantDossier[]);
+    } catch (err) {
+      showError(err, 'Unable to load applicants');
+    } finally {
+      setLoadingApplicants(false);
+    }
+  };
+
+  const handleOpenDiscussion = async (app: JobApplicantDossier) => {
+    if (!selectedRequestForModal) return;
+    setActingAppId(app.id);
+    try {
+      const res = await companyService.openJobDiscussion(app.id, true);
+      const jobTitle = `Grade ${selectedRequestForModal.grade} · ${selectedRequestForModal.place}`;
+      setSelectedRequestForModal(null);
+      router.push({
+        pathname: '/chat/[id]',
+        params: {
+          id: res.conversation_id,
+          fullName: app.full_name,
+          isRoom: '1',
+          jobTitle,
+        },
+      });
+    } catch (err) {
+      showError(err, 'Could not open discussion');
+    } finally {
+      setActingAppId(null);
+    }
+  };
+
+  const handleDeclineApplicant = async (app: JobApplicantDossier) => {
+    if (!selectedRequestForModal) return;
+    setActingAppId(app.id);
+    try {
+      const { error } = await supabase.rpc('poster_update_application_status', {
+        p_application_id: app.id,
+        p_next_status: 'rejected',
+      });
+      if (error) throw error;
+      toast.info('Updated', 'Applicant declined and notified.');
+      await openApplicantsModal(selectedRequestForModal);
+      await loadMyRequests();
+    } catch (err) {
+      showError(err, 'Could not update application');
+    } finally {
+      setActingAppId(null);
+    }
+  };
+
+  const handleHireApplicant = (app: JobApplicantDossier) => {
+    if (!selectedRequestForModal) return;
+    Alert.alert(
+      'Confirm Tutor Hire',
+      `Hire ${app.full_name} for Grade ${selectedRequestForModal.grade}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm Hire',
+          onPress: async () => {
+            setActingAppId(app.id);
+            try {
+              const { error } = await supabase.rpc('poster_hire_applicant', {
+                p_job_id: selectedRequestForModal.id,
+                p_application_id: app.id,
+              });
+              if (error) throw error;
+              toast.success('Tutor Hired!', `${app.full_name} has been hired and notified.`);
+              await openApplicantsModal(selectedRequestForModal);
+              await loadMyRequests();
+            } catch (err) {
+              showError(err, 'Could not complete hire');
+            } finally {
+              setActingAppId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleToggleJobStatus = async (reqJob: ActiveMobileJobRequest, nextStatus: 'open' | 'paused' | 'closed') => {
+    setTogglingJobId(reqJob.id);
+    try {
+      const { error } = await supabase.rpc('poster_update_job_status', {
+        p_job_id: reqJob.id,
+        p_next_status: nextStatus,
+      });
+      if (error) throw error;
+      toast.success(
+        'Request Updated',
+        nextStatus === 'paused' ? 'Request paused.' : nextStatus === 'open' ? 'Request reopened to tutors.' : 'Request closed.'
+      );
+      await loadMyRequests();
+    } catch (err) {
+      showError(err, 'Could not update request status');
+    } finally {
+      setTogglingJobId(null);
+    }
+  };
 
   useEffect(() => {
     if (!activeJob?.id) return;
@@ -293,7 +494,16 @@ export function RequestTutorScreen() {
               <Text style={[styles.statusBody, { color: '#047857' }]}>
                 Your {JOB_POST_APPROVAL_FEE_ETB} ETB payment is verified and your Grade {activeJob.grade} request is now live for verified tutors.
               </Text>
-              <Button title="Done" onPress={() => router.back()} style={{ marginTop: 12 }} />
+              <Button
+                title="Review Applicants & Manage"
+                onPress={() => {
+                  const target = activeJob;
+                  setActiveJob(null);
+                  setViewMode('my_requests');
+                  loadMyRequests(target.id);
+                }}
+                style={{ marginTop: 12 }}
+              />
             </View>
           ) : payStatus === 'paid' ? (
             <View style={[styles.statusCard, { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' }]}>
@@ -404,11 +614,25 @@ export function RequestTutorScreen() {
             onPress={() => {
               setCreatingNew(true);
               setActiveJob(null);
+              setViewMode('new');
             }}
             style={{ alignItems: 'center', paddingVertical: 14 }}
           >
             <Text style={{ color: Colors.blue, fontWeight: Typography.bold, fontSize: Typography.sm }}>
               + Post Another Job Request
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setActiveJob(null);
+              setViewMode('my_requests');
+              loadMyRequests();
+            }}
+            style={{ alignItems: 'center', paddingBottom: 20 }}
+          >
+            <Text style={{ color: Colors.textSecondary, fontWeight: Typography.semibold, fontSize: Typography.sm }}>
+              View My Requests &amp; Applicants ({myRequests.length})
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -423,14 +647,135 @@ export function RequestTutorScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          {targetTutor ? `Request ${targetTutor.user?.full_name || 'Tutor'}` : 'Hire a Tutor (Parents & Students)'}
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {targetTutor ? `Request ${targetTutor.user?.full_name || 'Tutor'}` : 'Hire a Tutor'}
         </Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <KeyboardAwareScreen>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {/* Top View Switcher */}
+      <View style={styles.topTabRow}>
+        <TouchableOpacity
+          style={[styles.topTabBtn, viewMode === 'new' && styles.topTabBtnActive]}
+          onPress={() => setViewMode('new')}
+        >
+          <Text style={[styles.topTabText, viewMode === 'new' && styles.topTabTextActive]}>
+            New Request
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.topTabBtn, viewMode === 'my_requests' && styles.topTabBtnActive]}
+          onPress={() => {
+            setViewMode('my_requests');
+            loadMyRequests();
+          }}
+        >
+          <Text style={[styles.topTabText, viewMode === 'my_requests' && styles.topTabTextActive]}>
+            My Requests ({myRequests.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {viewMode === 'my_requests' ? (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={loadingMyRequests} onRefresh={() => loadMyRequests()} />}
+        >
+          {loadingMyRequests && myRequests.length === 0 ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color={Colors.blue} />
+            </View>
+          ) : myRequests.length === 0 ? (
+            <View style={[styles.card, { alignItems: 'center', paddingVertical: 32 }]}>
+              <Ionicons name="briefcase-outline" size={38} color={Colors.textSecondary} />
+              <Text style={[styles.headerTitle, { fontSize: Typography.lg, marginTop: 10 }]}>No Tutor Requests Yet</Text>
+              <Text style={[styles.helperText, { textAlign: 'center', fontStyle: 'normal', marginTop: 6, marginBottom: 16 }]}>
+                Submit a request to find verified tutors, shortlist applicants, and chat directly.
+              </Text>
+              <Button title="Create New Request" onPress={() => setViewMode('new')} />
+            </View>
+          ) : (
+            myRequests.map((reqJob) => {
+              const appCount = reqJob.applications_count || 0;
+              const isPaid = reqJob.payment_status === 'paid';
+              const isOpen = reqJob.status === 'open';
+              const isPaused = reqJob.status === 'paused';
+              const isClosed = reqJob.status === 'hired' || reqJob.status === 'closed';
+              return (
+                <View key={reqJob.id} style={styles.card}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text }}>
+                        Grade {reqJob.grade} · {reqJob.place}
+                      </Text>
+                      <Text style={{ fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 }}>
+                        {reqJob.hourly_rate ? `${reqJob.hourly_rate} ETB/hr` : 'Negotiable'} · {reqJob.mode || 'Hybrid'}
+                      </Text>
+                    </View>
+                    <View style={[styles.statusBadge, { backgroundColor: isOpen ? '#DCFCE7' : isPaused ? '#FEF3C7' : isClosed ? '#E2E8F0' : '#DBEAFE' }]}>
+                      <Text style={{ fontSize: 11, fontWeight: Typography.bold, color: isOpen ? '#166534' : isPaused ? '#92400E' : isClosed ? '#334155' : '#1E40AF' }}>
+                        {reqJob.status.toUpperCase()}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {reqJob.subjects && reqJob.subjects.length > 0 && (
+                    <Text style={{ fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 6 }} numberOfLines={2}>
+                      Subjects: {reqJob.subjects.join(', ')}
+                    </Text>
+                  )}
+
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                    {!isPaid && reqJob.status === 'submitted' ? (
+                      <TouchableOpacity
+                        style={[styles.reqActionBtn, { backgroundColor: Colors.blue }]}
+                        onPress={() => setActiveJob(reqJob)}
+                      >
+                        <Ionicons name="card-outline" size={14} color={Colors.white} />
+                        <Text style={{ color: Colors.white, fontSize: 12, fontWeight: Typography.bold }}>Complete 999 ETB Payment</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        style={[styles.reqActionBtn, { backgroundColor: Colors.blue }]}
+                        onPress={() => openApplicantsModal(reqJob)}
+                      >
+                        <Ionicons name="people-outline" size={14} color={Colors.white} />
+                        <Text style={{ color: Colors.white, fontSize: 12, fontWeight: Typography.bold }}>
+                          Review Applicants ({appCount})
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {(isOpen || isPaused) && (
+                      <TouchableOpacity
+                        style={[styles.reqActionBtn, { backgroundColor: '#FEF3C7' }]}
+                        disabled={togglingJobId === reqJob.id}
+                        onPress={() => handleToggleJobStatus(reqJob, isPaused ? 'open' : 'paused')}
+                      >
+                        <Text style={{ color: '#92400E', fontSize: 12, fontWeight: Typography.bold }}>
+                          {isPaused ? 'Re-open' : 'Pause'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {isPaid && !isClosed && (
+                      <TouchableOpacity
+                        style={[styles.reqActionBtn, { backgroundColor: '#FEE2E2' }]}
+                        disabled={togglingJobId === reqJob.id}
+                        onPress={() => handleToggleJobStatus(reqJob, 'closed')}
+                      >
+                        <Text style={{ color: '#991B1B', fontSize: 12, fontWeight: Typography.bold }}>Close</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      ) : (
+        <KeyboardAwareScreen>
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {/* Educator / Tutor Redirection Notice */}
           <TouchableOpacity
             style={styles.tutorNotice}
@@ -670,8 +1015,137 @@ export function RequestTutorScreen() {
             disabled={loading}
             style={{ marginTop: Spacing.xl, marginBottom: Spacing['3xl'] }}
           />
-        </ScrollView>
-      </KeyboardAwareScreen>
+          </ScrollView>
+        </KeyboardAwareScreen>
+      )}
+
+      {/* Applicants & Discussion Modal */}
+      <Modal
+        visible={!!selectedRequestForModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSelectedRequestForModal(null)}
+      >
+        <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
+          <View style={styles.header}>
+            <TouchableOpacity onPress={() => setSelectedRequestForModal(null)} style={styles.backBtn}>
+              <Ionicons name="close" size={24} color={Colors.text} />
+            </TouchableOpacity>
+            <Text style={[styles.headerTitle, { fontSize: Typography.lg }]} numberOfLines={1}>
+              {selectedRequestForModal ? `Grade ${selectedRequestForModal.grade} Applicants` : 'Applicants'}
+            </Text>
+            <View style={{ width: 40 }} />
+          </View>
+
+          {loadingApplicants ? (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="large" color={Colors.blue} />
+            </View>
+          ) : (
+            <ScrollView contentContainerStyle={styles.content}>
+              {applicants.length === 0 ? (
+                <View style={[styles.card, { alignItems: 'center', paddingVertical: 36 }]}>
+                  <Ionicons name="people-outline" size={38} color={Colors.textSecondary} />
+                  <Text style={{ fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text, marginTop: 10 }}>
+                    No Applicants Yet
+                  </Text>
+                  <Text style={{ fontSize: Typography.xs, color: Colors.textSecondary, textAlign: 'center', marginTop: 4 }}>
+                    Verified tutors who match your request will appear here once they apply.
+                  </Text>
+                </View>
+              ) : (
+                applicants.map((app) => {
+                  const meta = getApplicationStatusMeta(app.status);
+                  const isActing = actingAppId === app.id;
+                  const canDecide =
+                    selectedRequestForModal &&
+                    (selectedRequestForModal.status === 'open' || selectedRequestForModal.status === 'paused') &&
+                    app.status !== 'hired' &&
+                    app.status !== 'rejected';
+                  return (
+                    <View key={app.id} style={styles.card}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Avatar
+                          initials={(app.full_name || 'T').split(' ').filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase()}
+                          imageUri={app.avatar_url || undefined}
+                          size={42}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text }}>
+                            {app.full_name}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
+                            {app.university_name || 'Verified Educator'}
+                            {app.cgpa ? ` · CGPA ${app.cgpa}` : ''}
+                            {app.proposed_hourly_rate ? ` · ${app.proposed_hourly_rate} ETB/hr` : ''}
+                          </Text>
+                        </View>
+                        <View style={[styles.statusBadge, { backgroundColor: '#EFF6FF' }]}>
+                          <Text style={{ fontSize: 11, fontWeight: Typography.bold, color: Colors.blue }}>
+                            {meta.label}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {app.cover_letter ? (
+                        <View style={{ backgroundColor: '#F8FAFC', borderRadius: Radius.md, padding: 10, marginTop: 10 }}>
+                          <Text style={{ fontSize: 12, color: Colors.text, lineHeight: 18 }}>
+                            &ldquo;{app.cover_letter}&rdquo;
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                        {app.phone_number ? (
+                          <TouchableOpacity
+                            style={[styles.reqActionBtn, { backgroundColor: '#EFF6FF' }]}
+                            onPress={() => Linking.openURL(`tel:${app.phone_number}`)}
+                          >
+                            <Ionicons name="call-outline" size={14} color={Colors.blue} />
+                            <Text style={{ color: Colors.blue, fontSize: 12, fontWeight: Typography.bold }}>Call</Text>
+                          </TouchableOpacity>
+                        ) : null}
+
+                        <TouchableOpacity
+                          style={[styles.reqActionBtn, { backgroundColor: '#E0E7FF' }]}
+                          disabled={isActing}
+                          onPress={() => handleOpenDiscussion(app)}
+                        >
+                          <Ionicons name="chatbubble-ellipses-outline" size={14} color="#3730A3" />
+                          <Text style={{ color: '#3730A3', fontSize: 12, fontWeight: Typography.bold }}>
+                            {app.conversation_id ? 'Open Discussion' : 'Shortlist & Chat'}
+                          </Text>
+                        </TouchableOpacity>
+
+                        {canDecide && (
+                          <>
+                            <TouchableOpacity
+                              style={[styles.reqActionBtn, { backgroundColor: '#DCFCE7' }]}
+                              disabled={isActing}
+                              onPress={() => handleHireApplicant(app)}
+                            >
+                              <Ionicons name="checkmark-circle-outline" size={14} color="#166534" />
+                              <Text style={{ color: '#166534', fontSize: 12, fontWeight: Typography.bold }}>Hire</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              style={[styles.reqActionBtn, { backgroundColor: '#FEE2E2' }]}
+                              disabled={isActing}
+                              onPress={() => handleDeclineApplicant(app)}
+                            >
+                              <Text style={{ color: '#991B1B', fontSize: 12, fontWeight: Typography.bold }}>Decline</Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          )}
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -996,5 +1470,45 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     color: Colors.blue,
     fontWeight: Typography.semibold,
+  },
+  topTabRow: {
+    flexDirection: 'row',
+    backgroundColor: Colors.white,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  topTabBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    backgroundColor: Colors.grayLight,
+  },
+  topTabBtnActive: {
+    backgroundColor: Colors.blue,
+  },
+  topTabText: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.bold,
+    color: Colors.textSecondary,
+  },
+  topTabTextActive: {
+    color: Colors.white,
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+  },
+  reqActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: Radius.md,
   },
 });

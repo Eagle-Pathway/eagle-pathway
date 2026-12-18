@@ -486,5 +486,42 @@ export interface CompanyApplicantDossier {
   phone_number?: string | null;
   telegram_username?: string | null;
   city?: string | null;
+  conversation_id?: string | null;
+  unread_count?: number;
+  message_count?: number;
+}
+
+export type JobApplicantDossier = CompanyApplicantDossier;
+
+export interface JobDiscussionConversation {
+  conversation_id: string;
+  kind: 'direct' | 'job_discussion';
+  job_post_id?: string | null;
+  job_application_id?: string | null;
+  job_title?: string | null;
+  admin_joined: boolean;
+  other_user_id?: string | null;
+  full_name: string;
+  avatar_url?: string | null;
+  active_role: string;
+  roles: string[];
+  last_message: string;
+  last_time: string;
+  unread_count: number;
+}
+
+export interface JobChatMessage {
+  id: string;
+  conversation_id?: string | null;
+  sender_id: string;
+  recipient_id?: string | null;
+  sender_name?: string | null;
+  sender_role?: string | null;
+  is_system?: boolean;
+  application_id?: string | null;
+  content: string;
+  image_url?: string | null;
+  is_read: boolean;
+  created_at: string;
 }
 

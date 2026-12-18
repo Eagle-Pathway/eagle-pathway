@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { isCompanyActive, type CompanyApplicantDossier } from '@eagle-pathway/shared';
+import { getApplicationStatusMeta, isCompanyActive, type CompanyApplicantDossier } from '@eagle-pathway/shared';
 import { companyService } from '@/services/company';
 import { supabase } from '@/services/supabase';
 import { useAuthStore } from '@/store/authStore';
@@ -87,6 +87,26 @@ export default function CompanyApplicantsScreen() {
       loadApplicants();
     }, [loadApplicants])
   );
+
+  const handleOpenChat = async (app: CompanyApplicantDossier) => {
+    setActingId(app.id);
+    try {
+      const res = await companyService.openJobDiscussion(app.id, true);
+      router.push({
+        pathname: '/chat/[id]',
+        params: {
+          id: res.conversation_id,
+          fullName: app.full_name,
+          isRoom: '1',
+          jobTitle: title || 'Vacancy Discussion',
+        },
+      });
+    } catch (err) {
+      showError(err, 'Could not open discussion');
+    } finally {
+      setActingId(null);
+    }
+  };
 
   const handleDecision = async (app: CompanyApplicantDossier, nextStatus: 'contacted' | 'rejected') => {
     setActingId(app.id);
@@ -214,7 +234,9 @@ export default function CompanyApplicantsScreen() {
                       </Text>
                     </View>
                     <View style={s.statusBadge}>
-                      <Text style={s.statusBadgeText}>{app.status.toUpperCase()}</Text>
+                      <Text style={s.statusBadgeText}>
+                        {getApplicationStatusMeta(app.status).shortLabel.toUpperCase()}
+                      </Text>
                     </View>
                   </View>
 
@@ -237,6 +259,20 @@ export default function CompanyApplicantsScreen() {
 
                   {/* Direct Contact Buttons (Phone & Telegram, privacy-safe — no email) */}
                   <View style={s.contactRow}>
+                    <TouchableOpacity
+                      style={s.contactBtn}
+                      onPress={() => handleOpenChat(app)}
+                      disabled={busy}
+                    >
+                      <Ionicons name="chatbubbles-outline" size={15} color={Colors.blue} />
+                      <Text style={s.contactBtnText}>
+                        {app.status === 'pending'
+                          ? 'Shortlist & Chat'
+                          : app.unread_count
+                          ? `Open Chat (${app.unread_count})`
+                          : 'Open Chat'}
+                      </Text>
+                    </TouchableOpacity>
                     {app.phone_number ? (
                       <TouchableOpacity
                         style={s.contactBtn}
@@ -265,15 +301,6 @@ export default function CompanyApplicantsScreen() {
 
                   {!isFinal && vacancyMeta.canManage && (
                     <View style={s.decisionRow}>
-                      {app.status !== 'contacted' && (
-                        <TouchableOpacity
-                          style={s.shortlistBtn}
-                          onPress={() => handleDecision(app, 'contacted')}
-                          disabled={busy}
-                        >
-                          <Text style={s.shortlistBtnText}>Shortlist</Text>
-                        </TouchableOpacity>
-                      )}
                       <TouchableOpacity
                         style={s.declineBtn}
                         onPress={() => handleDecision(app, 'rejected')}

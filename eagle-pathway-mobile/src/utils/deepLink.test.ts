@@ -154,5 +154,14 @@ describe('resolveNotificationRoute', () => {
         params: { jobId: 'vac-123' },
       });
     });
+
+    it('translates web /chat?conversationId=... URLs to native /chat/[id] rooms', () => {
+      expect(
+        resolveNotificationRoute({ url: '/chat?conversationId=room-99' }, 'chat_message')
+      ).toEqual({
+        pathname: '/chat/room-99',
+        params: { id: 'room-99', isRoom: '1' },
+      });
+    });
   });
 });

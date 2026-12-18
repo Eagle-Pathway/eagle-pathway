@@ -669,4 +669,53 @@ export const getCompanyActivationMeta = (
   return { state, ...COMPANY_ACTIVATION_COPY[state] };
 };
 
+export interface ApplicationStatusMeta {
+  status: 'pending' | 'contacted' | 'hired' | 'rejected';
+  label: string;
+  shortLabel: string;
+  tone: 'amber' | 'blue' | 'emerald' | 'rose';
+  description: string;
+}
+
+export const getApplicationStatusMeta = (
+  status?: string | null
+): ApplicationStatusMeta => {
+  const normalized = (status || 'pending').toLowerCase();
+  switch (normalized) {
+    case 'contacted':
+    case 'shortlisted':
+      return {
+        status: 'contacted',
+        label: 'Shortlisted · In Discussion',
+        shortLabel: 'Shortlisted',
+        tone: 'blue',
+        description: 'Shortlisted to chat directly and confirm fit & schedule before hiring.',
+      };
+    case 'hired':
+      return {
+        status: 'hired',
+        label: 'Hired',
+        shortLabel: 'Hired',
+        tone: 'emerald',
+        description: 'Selected and hired for this tutoring opportunity.',
+      };
+    case 'rejected':
+      return {
+        status: 'rejected',
+        label: 'Not Selected',
+        shortLabel: 'Declined',
+        tone: 'rose',
+        description: 'Another candidate was selected or the application was declined.',
+      };
+    default:
+      return {
+        status: 'pending',
+        label: 'New Application',
+        shortLabel: 'Pending',
+        tone: 'amber',
+        description: 'Awaiting review by the job poster or administrator.',
+      };
+  }
+};
+
 

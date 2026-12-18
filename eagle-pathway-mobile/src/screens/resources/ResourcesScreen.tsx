@@ -165,7 +165,7 @@ export default function ResourcesScreen() {
           ListFooterComponent={
             <TouchableOpacity 
               style={s.aiPromptCard}
-              onPress={() => router.push('/(tabs)/chat')}
+              onPress={() => router.push('/(tabs)/assistant')}
               activeOpacity={0.88}
             >
               <View style={s.aiIconCircle}>

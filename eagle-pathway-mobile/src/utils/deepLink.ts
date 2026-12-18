@@ -50,6 +50,17 @@ export function resolveNotificationRoute(
         return { pathname: '/company-applicants', params: { jobId: params.jobId } };
       }
 
+      // Route chat notification URLs (/chat?conversationId=... or /chat?userId=...) directly to chat room/thread
+      if (pathname === '/chat') {
+        if (params.conversationId) {
+          return { pathname: `/chat/${params.conversationId}`, params: { id: params.conversationId, isRoom: '1' } };
+        }
+        if (params.userId) {
+          return { pathname: `/chat/${params.userId}`, params: { id: params.userId } };
+        }
+        return { pathname: '/(tabs)/chat' };
+      }
+
       return { pathname, params };
     }
     return { pathname: cleanUrl };
@@ -59,7 +70,16 @@ export function resolveNotificationRoute(
   const conversationId = payload.conversation_id || payload.chat_id || payload.channel_id;
   if (notifType.includes('chat') || notifType.includes('message') || conversationId) {
     if (conversationId) {
-      return { pathname: `/chat/${conversationId}`, params: { id: String(conversationId) } };
+      return {
+        pathname: `/chat/${conversationId}`,
+        params: {
+          id: String(conversationId),
+          ...(payload.kind === 'job_discussion' ? { isRoom: '1' } : {}),
+        },
+      };
+    }
+    if (payload.sender_id) {
+      return { pathname: `/chat/${payload.sender_id}`, params: { id: String(payload.sender_id) } };
     }
     return { pathname: '/(tabs)/chat' };
   }

@@ -30,22 +30,33 @@ function formatMessageTime(dateString?: string): string {
 }
 
 export default function ChatDetailScreen() {
-  const params = useLocalSearchParams<{ id: string; fullName?: string }>();
-  const otherId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const params = useLocalSearchParams<{
+    id: string;
+    fullName?: string;
+    isRoom?: string;
+    jobTitle?: string;
+  }>();
+  const targetId = Array.isArray(params.id) ? params.id[0] : params.id;
   const initialName = Array.isArray(params.fullName) ? params.fullName[0] : params.fullName;
+  const initialIsRoom = (Array.isArray(params.isRoom) ? params.isRoom[0] : params.isRoom) === '1';
+  const initialJobTitle = Array.isArray(params.jobTitle) ? params.jobTitle[0] : params.jobTitle;
 
   const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
-  const { 
-    activeMessages, 
-    loadMessages, 
-    sendMessage, 
+  const {
+    activeMessages,
+    loadMessages,
+    sendMessage,
     isLoadingMessages,
-    subscribeToMessages
+    subscribeToMessages,
   } = useChatStore();
-  
+
   const [inputText, setInputText] = useState('');
   const [chatUserFullName, setChatUserFullName] = useState(initialName || '');
+  const [isRoom, setIsRoom] = useState(initialIsRoom);
+  const [roomTitle, setRoomTitle] = useState(initialJobTitle || '');
+  const [adminJoined, setAdminJoined] = useState(false);
+  const [resolvedTarget, setResolvedTarget] = useState(false);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const flatListRef = useRef<FlatList>(null);
 
@@ -75,28 +86,48 @@ export default function ChatDetailScreen() {
 
   useEffect(() => {
     let isMounted = true;
-    const fetchTargetUser = async () => {
-      if (!otherId || chatUserFullName) return;
+    const resolveMetadata = async () => {
+      if (!targetId) return;
       try {
-        const { data, error } = await supabase
-          .from('users')
-          .select('full_name')
-          .eq('id', otherId)
+        // Check if targetId matches a Job Discussion conversation room (supports deep links without isRoom=1)
+        const { data: convRow } = await supabase
+          .from('conversations')
+          .select('id, title, admin_joined')
+          .eq('id', targetId)
           .maybeSingle();
-        if (!error && data?.full_name && isMounted) {
-          setChatUserFullName(data.full_name);
+
+        if (convRow && isMounted) {
+          setIsRoom(true);
+          setAdminJoined(Boolean(convRow.admin_joined));
+          if (convRow.title) setRoomTitle(convRow.title);
+          if (!chatUserFullName) setChatUserFullName(convRow.title || 'Job Discussion');
+          setResolvedTarget(true);
+          return;
+        }
+
+        if (!initialIsRoom && !chatUserFullName) {
+          const { data, error } = await supabase
+            .from('users')
+            .select('full_name')
+            .eq('id', targetId)
+            .maybeSingle();
+          if (!error && data?.full_name && isMounted) {
+            setChatUserFullName(data.full_name);
+          }
         }
       } catch (e) {
-        console.error('Error fetching chat target user:', e);
+        console.error('Error resolving chat metadata:', e);
+      } finally {
+        if (isMounted) setResolvedTarget(true);
       }
     };
-    fetchTargetUser();
+    resolveMetadata();
     return () => { isMounted = false; };
-  }, [otherId, chatUserFullName]);
+  }, [targetId, initialIsRoom]);
 
   useEffect(() => {
-    if (user?.id && otherId) {
-      loadMessages(user.id, otherId);
+    if (user?.id && targetId && resolvedTarget) {
+      loadMessages(user.id, targetId, isRoom);
       const unsubscribe = subscribeToMessages(user.id);
       return () => {
         if (typeof unsubscribe === 'function') {
@@ -104,14 +135,19 @@ export default function ChatDetailScreen() {
         }
       };
     }
-  }, [user?.id, otherId]);
+  }, [user?.id, targetId, isRoom, resolvedTarget]);
 
   const handleSend = async () => {
-    if (!inputText.trim() || !user || !otherId) return;
+    if (!inputText.trim() || !user || !targetId) return;
     const content = inputText.trim();
     setInputText('');
     try {
-      await sendMessage(user.id, otherId, content);
+      await sendMessage(
+        user.id,
+        targetId,
+        content,
+        isRoom ? { isRoom: true, senderRole: user.role } : undefined
+      );
       flatListRef.current?.scrollToEnd({ animated: true });
     } catch (e) {
       setInputText(content);
@@ -120,13 +156,28 @@ export default function ChatDetailScreen() {
   };
 
   const renderMessage = ({ item }: { item: any }) => {
+    if (item?.is_system) {
+      return (
+        <View style={styles.systemRow}>
+          <Text style={styles.systemText}>{item?.content || ''}</Text>
+        </View>
+      );
+    }
+
     const isMine = item?.sender_id === user?.id;
-    const initial = chatUserFullName?.trim()?.charAt(0)?.toUpperCase() || 'T';
+    const senderName =
+      item?.sender_role === 'admin' || item?.sender?.role === 'admin'
+        ? 'Eagle Admin'
+        : item?.sender?.full_name || chatUserFullName || 'User';
+    const initial = senderName?.trim()?.charAt(0)?.toUpperCase() || 'T';
 
     return (
       <View style={[styles.messageRow, isMine ? styles.myRow : styles.theirRow]}>
         {!isMine && <Avatar initials={initial} size={28} style={styles.miniAvatar} color={Colors.blue} />}
         <View style={[styles.bubble, isMine ? styles.myBubble : styles.theirBubble]}>
+          {isRoom && !isMine && (
+            <Text style={styles.senderTag}>{senderName}</Text>
+          )}
           <Text style={[styles.messageText, isMine ? styles.myText : styles.theirText]}>
             {item?.content || ''}
           </Text>
@@ -149,8 +200,12 @@ export default function ChatDetailScreen() {
         </TouchableOpacity>
         <Avatar initials={headerInitial} size={36} color={Colors.blue} />
         <View style={{ flex: 1, marginLeft: Spacing.sm }}>
-          <Text style={styles.headerName}>{chatUserFullName || 'Chat'}</Text>
-          <Text style={styles.statusText}>Online</Text>
+          <Text style={styles.headerName} numberOfLines={1}>{chatUserFullName || 'Chat'}</Text>
+          <Text style={styles.statusText} numberOfLines={1}>
+            {isRoom
+              ? `${roomTitle || 'Job Discussion'}${adminJoined ? ' • Admin Joined' : ''}`
+              : 'Direct Message'}
+          </Text>
         </View>
         <TouchableOpacity 
           accessibilityRole="button" 
@@ -237,7 +292,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border },
   backBtn: { padding: Spacing.sm, marginRight: Spacing.xs },
   headerName: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text },
-  statusText: { fontSize: 10, color: Colors.green, fontWeight: 'bold', textTransform: 'uppercase' },
+  statusText: { fontSize: 10, color: Colors.blue, fontWeight: '600' },
+  senderTag: { fontSize: 10, fontWeight: 'bold', color: Colors.blue, marginBottom: 2 },
+  systemRow: { alignSelf: 'center', marginVertical: 6, backgroundColor: '#F1F5F9', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, maxWidth: '90%' },
+  systemText: { fontSize: 11, color: Colors.textSecondary, textAlign: 'center' },
   listContainer: { padding: Spacing.lg },
   messageRow: { marginBottom: Spacing.md, flexDirection: 'row', alignItems: 'flex-end', maxWidth: '85%' },
   myRow: { alignSelf: 'flex-end' },

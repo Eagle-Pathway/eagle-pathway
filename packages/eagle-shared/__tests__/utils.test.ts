@@ -10,6 +10,7 @@ import {
   normalizeEthiopianPhone,
   detectEmailTypo,
   getTutorMissingFields,
+  getApplicationStatusMeta,
   validateEmail,
   sleep,
 } from '../src/index';
@@ -187,5 +188,20 @@ describe('getTutorMissingFields', () => {
       { hourly_rate: 500, subjects: ['Math'] }
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe('getApplicationStatusMeta', () => {
+  it('maps canonical database statuses to real-life recruitment stage labels', () => {
+    expect(getApplicationStatusMeta('pending').label).toBe('New Application');
+    expect(getApplicationStatusMeta('contacted').label).toBe('Shortlisted · In Discussion');
+    expect(getApplicationStatusMeta('hired').label).toBe('Hired');
+    expect(getApplicationStatusMeta('rejected').label).toBe('Not Selected');
+  });
+
+  it('normalizes legacy aliases and unknown values gracefully', () => {
+    expect(getApplicationStatusMeta('shortlisted').label).toBe('Shortlisted · In Discussion');
+    expect(getApplicationStatusMeta('applied').label).toBe('New Application');
+    expect(getApplicationStatusMeta(null).label).toBe('New Application');
   });
 });

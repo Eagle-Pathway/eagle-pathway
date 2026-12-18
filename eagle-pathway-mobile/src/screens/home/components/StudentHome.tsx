@@ -462,7 +462,7 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
         {/* Eagle AI Assistant Interactive Launcher */}
         <TouchableOpacity 
           style={styles.aiBanner}
-          onPress={() => router.push('/(tabs)/chat')}
+          onPress={() => router.push('/(tabs)/assistant')}
           activeOpacity={0.9}
         >
           <View style={styles.aiIconCircle}>

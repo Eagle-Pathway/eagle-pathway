@@ -648,7 +648,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
         {/* Eagle AI Tutor Assistant Launcher */}
         <TouchableOpacity
           style={styles.aiBanner}
-          onPress={() => router.push('/(tabs)/chat')}
+          onPress={() => router.push('/(tabs)/assistant')}
           activeOpacity={0.9}
         >
           <View style={styles.aiIconCircle}>
