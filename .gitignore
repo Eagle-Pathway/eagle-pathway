@@ -68,3 +68,6 @@ coverage/
 
 # Misc
 *.pem
+
+# Marketing & local video exports
+/marketing/
