@@ -114,7 +114,28 @@ export const tutorJobsService = {
       .eq('status', 'open')
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return data as TutorJobPost[];
+    const rows = (data || []) as TutorJobPost[];
+    const missingBrandingIds = Array.from(
+      new Set(
+        rows
+          .filter((j) => j.poster_type === 'company' && j.company_id && !j.company)
+          .map((j) => j.company_id as string)
+      )
+    );
+    if (missingBrandingIds.length > 0) {
+      const { data: branding } = await supabase.rpc('get_open_company_branding', {
+        p_company_ids: missingBrandingIds,
+      });
+      if (Array.isArray(branding)) {
+        const brandMap = new Map(branding.map((b: any) => [b.id, b]));
+        return rows.map((j) =>
+          j.poster_type === 'company' && j.company_id && !j.company
+            ? { ...j, company: brandMap.get(j.company_id) || null }
+            : j
+        );
+      }
+    }
+    return rows;
   },
 
   async getJobById(jobId: string): Promise<TutorJobPost> {
@@ -124,7 +145,16 @@ export const tutorJobsService = {
       .eq('id', jobId)
       .single();
     if (error) throw error;
-    return data as TutorJobPost;
+    const row = data as TutorJobPost;
+    if (row.poster_type === 'company' && row.company_id && !row.company) {
+      const { data: branding } = await supabase.rpc('get_open_company_branding', {
+        p_company_ids: [row.company_id],
+      });
+      if (Array.isArray(branding) && branding[0]) {
+        return { ...row, company: branding[0] };
+      }
+    }
+    return row;
   },
 
   // ── Tutor Job Applications ──

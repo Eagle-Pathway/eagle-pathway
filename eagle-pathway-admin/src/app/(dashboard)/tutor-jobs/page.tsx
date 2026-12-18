@@ -385,6 +385,11 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
   // Approve & Publish Paid Job to Open Jobs
   async function handleApproveAndPublish(job: JobPost) {
+    if (job.poster_type === 'company' && job.company && (!job.company.is_verified || job.company.listing_payment_status !== 'paid')) {
+      showToast('error', 'Cannot publish this company vacancy while the company profile is unverified, suspended, or unpaid.');
+      return;
+    }
+
     if (job.poster_type !== 'company' && job.posted_by && job.payment_status !== 'paid') {
       setFastApproveJob(job);
       setFastApproveMethod('telebirr');
@@ -649,6 +654,34 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
   // Hire Tutor & Exchange Contacts (resolves tutors.id FK cleanly)
   async function handleHireTutor(job: JobPost, application: JobApplication) {
+    if (job.poster_type === 'company') {
+      if (!confirm(`Hire ${application.applicant?.full_name || 'this tutor'} for "${job.vacancy_title || `Grade ${job.grade}`}"?`)) return;
+      setActionLoading(true);
+      try {
+        const { data, error } = await supabase.rpc('company_hire_applicant', {
+          p_job_id: job.id,
+          p_application_id: application.id,
+        });
+        if (error) throw error;
+        const res = data as { hiredCount?: number; positionsCount?: number; vacancyClosed?: boolean } | null;
+        showToast(
+          'success',
+          res?.vacancyClosed
+            ? `Hired ${application.applicant?.full_name || 'Tutor'}! All ${res.positionsCount || 1} seats filled.`
+            : `Hired ${application.applicant?.full_name || 'Tutor'}! Seat ${res?.hiredCount || 1} of ${res?.positionsCount || 1} filled.`
+        );
+        await fetchJobs();
+        if (selectedJob?.id === job.id) {
+          await fetchApplicants(job.id);
+        }
+      } catch (err: any) {
+        showToast('error', err?.message || 'Failed to complete company hire.');
+      } finally {
+        setActionLoading(false);
+      }
+      return;
+    }
+
     if (!confirm(`Are you sure you want to hire ${application.applicant?.full_name || 'this tutor'} for Grade ${job.grade} (${job.place})? Competing open applications will be closed.`)) return;
 
     setActionLoading(true);
@@ -1446,6 +1479,15 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                             Call Requester
                           </a>
                         ) : null}
+                        {job.poster_type === 'company' && (
+                          <button
+                            onClick={() => handleModerateCompanyVacancy(job, 'closed')}
+                            disabled={actionLoading}
+                            className="px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        )}
                         <button
                           onClick={() => handleApproveAndPublish(job)}
                           disabled={actionLoading}

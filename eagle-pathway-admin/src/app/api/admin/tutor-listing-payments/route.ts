@@ -125,6 +125,18 @@ export async function POST(req: NextRequest) {
 
           await adminSupabase.from('users').update(patch).eq('id', tutorUserId);
 
+          await adminSupabase
+            .from('tutor_applications')
+            .update({
+              status: 'approved',
+              rejection_reason: null,
+              rejection_reason_category: null,
+              reviewed_by: auth.userId,
+              reviewed_at: new Date().toISOString(),
+            })
+            .eq('tutor_id', tutorUserId)
+            .neq('status', 'approved');
+
           if (userProfile.email) {
             await sendTutorApprovalEmail({
               to: userProfile.email,

@@ -13,8 +13,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import type { CompanyApplicantDossier } from '@eagle-pathway/shared';
+import { isCompanyActive, type CompanyApplicantDossier } from '@eagle-pathway/shared';
 import { companyService } from '@/services/company';
+import { supabase } from '@/services/supabase';
+import { useAuthStore } from '@/store/authStore';
 import { Avatar } from '@/components/common';
 import { Colors, CommonStyles, Radius, Spacing, Typography } from '@/utils/theme';
 import { showError } from '@/utils/errorHandler';
@@ -26,11 +28,17 @@ export default function CompanyApplicantsScreen() {
     title?: string;
     positions?: string;
   }>();
+  const { user } = useAuthStore();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const [applicants, setApplicants] = useState<CompanyApplicantDossier[]>([]);
+  const [vacancyMeta, setVacancyMeta] = useState<{
+    status: string;
+    positionsCount: number;
+    canManage: boolean;
+  }>({ status: 'open', positionsCount: 1, canManage: true });
 
   const loadApplicants = useCallback(
     async (silent = false) => {
@@ -42,8 +50,28 @@ export default function CompanyApplicantsScreen() {
       else setRefreshing(true);
 
       try {
-        const rows = await companyService.getVacancyApplicants(jobId);
+        const [rows, comp, jobRow] = await Promise.all([
+          companyService.getVacancyApplicants(jobId),
+          user?.id ? companyService.getMyCompany(user.id) : Promise.resolve(null),
+          supabase
+            .from('tutor_job_posts')
+            .select('status, positions_count')
+            .eq('id', jobId)
+            .maybeSingle(),
+        ]);
         setApplicants(rows);
+        const status = jobRow.data?.status || 'open';
+        const positionsCount = jobRow.data?.positions_count || 1;
+        const hiredCount = rows.filter((r) => r.status === 'hired').length;
+        const activeReady = comp ? isCompanyActive(comp) : true;
+        setVacancyMeta({
+          status,
+          positionsCount,
+          canManage:
+            activeReady &&
+            (status === 'open' || status === 'paused') &&
+            hiredCount < positionsCount,
+        });
       } catch (err) {
         showError(err, 'Unable to load applicants');
       } finally {
@@ -51,7 +79,7 @@ export default function CompanyApplicantsScreen() {
         setRefreshing(false);
       }
     },
-    [jobId]
+    [jobId, user?.id]
   );
 
   useFocusEffect(
@@ -235,7 +263,7 @@ export default function CompanyApplicantsScreen() {
                     ) : null}
                   </View>
 
-                  {!isFinal && (
+                  {!isFinal && vacancyMeta.canManage && (
                     <View style={s.decisionRow}>
                       {app.status !== 'contacted' && (
                         <TouchableOpacity

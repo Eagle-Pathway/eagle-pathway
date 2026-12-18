@@ -126,7 +126,7 @@ function TutorJobsContent() {
     try {
       const jobsPromise = supabase
         .from('tutor_job_posts')
-        .select('id, grade, place, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at, poster_type, vacancy_title, employment_type, positions_count, company:companies(id, company_name, organization_type, logo_url, is_verified)')
+        .select('id, grade, place, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at, poster_type, company_id, vacancy_title, employment_type, positions_count, company:companies(id, company_name, organization_type, logo_url, is_verified)')
         .eq('status', 'open')
         .order('created_at', { ascending: false });
 
@@ -150,7 +150,28 @@ function TutorJobsContent() {
       const [jobsRes, profileRes] = await Promise.all([jobsPromise, profilePromise]);
 
       if (jobsRes.error) throw jobsRes.error;
-      setJobs((jobsRes.data as any) || []);
+      let loadedJobs = (jobsRes.data as any[]) || [];
+      const missingBrandIds = Array.from(
+        new Set(
+          loadedJobs
+            .filter((j) => j.poster_type === 'company' && j.company_id && !j.company)
+            .map((j) => j.company_id as string)
+        )
+      );
+      if (missingBrandIds.length > 0) {
+        const { data: branding } = await supabase.rpc('get_open_company_branding', {
+          p_company_ids: missingBrandIds,
+        });
+        if (Array.isArray(branding)) {
+          const brandMap = new Map(branding.map((b: any) => [b.id, b]));
+          loadedJobs = loadedJobs.map((j) =>
+            j.poster_type === 'company' && j.company_id && !j.company
+              ? { ...j, company: brandMap.get(j.company_id) || null }
+              : j
+          );
+        }
+      }
+      setJobs(loadedJobs);
       if (profileRes[0]?.data) setTutorProfile(profileRes[0].data);
       if (profileRes[1]?.data) setTutorApp(profileRes[1].data);
       if (profileRes[2]?.data) setMyApplications((profileRes[2].data as any) || []);

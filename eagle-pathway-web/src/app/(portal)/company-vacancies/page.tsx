@@ -65,6 +65,7 @@ interface CompanyVacancyRow {
   days_per_week: number;
   start_time: string;
   hourly_rate: number;
+  gender_preference?: string | null;
   notes?: string | null;
   status: 'submitted' | 'verified' | 'open' | 'paused' | 'hired' | 'closed';
   applicant_count?: number;
@@ -100,6 +101,7 @@ export default function CompanyVacanciesPage() {
     days_per_week: '3',
     start_time: '4:00 PM',
     hourly_rate: '500',
+    gender_preference: 'both' as 'both' | 'female' | 'male',
     application_deadline: '',
     notes: '',
   });
@@ -127,6 +129,7 @@ export default function CompanyVacanciesPage() {
       ]);
 
       if (compRes.error) throw compRes.error;
+      if (jobsRes.error) throw jobsRes.error;
       setCompany((compRes.data as Company) || null);
 
       const rawJobs = (jobsRes.data as CompanyVacancyRow[]) || [];
@@ -168,6 +171,8 @@ export default function CompanyVacanciesPage() {
 
   const openCreateModal = () => {
     setEditingJob(null);
+    setErrorMsg(null);
+    setSuccessMsg(null);
     setFormData({
       vacancy_title: '',
       employment_type: 'part_time',
@@ -180,6 +185,7 @@ export default function CompanyVacanciesPage() {
       days_per_week: '3',
       start_time: '4:00 PM',
       hourly_rate: '500',
+      gender_preference: 'both',
       application_deadline: '',
       notes: '',
     });
@@ -189,6 +195,12 @@ export default function CompanyVacanciesPage() {
 
   const openEditModal = (job: CompanyVacancyRow) => {
     setEditingJob(job);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const gPref =
+      job.gender_preference === 'female' || job.gender_preference === 'male'
+        ? job.gender_preference
+        : 'both';
     setFormData({
       vacancy_title: job.vacancy_title || '',
       employment_type: job.employment_type || 'part_time',
@@ -201,6 +213,7 @@ export default function CompanyVacanciesPage() {
       days_per_week: String(job.days_per_week || 3),
       start_time: job.start_time || '4:00 PM',
       hourly_rate: String(job.hourly_rate || 500),
+      gender_preference: gPref,
       application_deadline: job.application_deadline ? job.application_deadline.slice(0, 10) : '',
       notes: job.notes || '',
     });
@@ -209,6 +222,7 @@ export default function CompanyVacanciesPage() {
   };
 
   const toggleSubject = (subject: string) => {
+    setErrorMsg(null);
     setFormData((prev) => ({
       ...prev,
       subjects: prev.subjects.includes(subject)
@@ -220,6 +234,7 @@ export default function CompanyVacanciesPage() {
   const addCustomSubject = () => {
     const clean = customSubject.trim();
     if (!clean) return;
+    setErrorMsg(null);
     if (!formData.subjects.includes(clean)) {
       setFormData((prev) => ({ ...prev, subjects: [...prev.subjects, clean] }));
     }
@@ -228,20 +243,72 @@ export default function CompanyVacanciesPage() {
 
   const handleSaveVacancy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.id || !company) return;
+    if (!user?.id || !company) {
+      setErrorMsg('Unable to verify your company profile. Please refresh the page and try again.');
+      return;
+    }
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!formData.vacancy_title.trim() || !formData.place.trim() || !formData.grade.trim() || formData.subjects.length === 0) {
+    const pendingCustom = customSubject.trim();
+    const effectiveSubjects =
+      pendingCustom && !formData.subjects.includes(pendingCustom)
+        ? [...formData.subjects, pendingCustom]
+        : formData.subjects;
+    if (pendingCustom) {
+      setFormData((prev) => ({ ...prev, subjects: effectiveSubjects }));
+      setCustomSubject('');
+    }
+
+    if (!formData.vacancy_title.trim() || !formData.place.trim() || !formData.grade.trim() || effectiveSubjects.length === 0) {
       setErrorMsg('Please enter Vacancy Title, City/Location, Grade Level, and at least one Subject.');
       return;
     }
 
-    const parsedPositions = Math.max(1, parseInt(formData.positions_count, 10) || 1);
+    const parsedPositions = parseInt(formData.positions_count, 10);
     const minHired = editingJob?.hired_count || 0;
+    if (Number.isNaN(parsedPositions) || parsedPositions < 1) {
+      setErrorMsg('Positions to hire must be at least 1.');
+      return;
+    }
     if (parsedPositions < minHired) {
       setErrorMsg(`Positions count cannot be lower than the ${minHired} already hired tutor(s).`);
       return;
+    }
+    if (parsedPositions > 50) {
+      setErrorMsg('Positions count cannot exceed 50 per vacancy.');
+      return;
+    }
+
+    const hourlyRate = parseFloat(formData.hourly_rate);
+    if (Number.isNaN(hourlyRate) || hourlyRate < 100) {
+      setErrorMsg('Hourly rate must be at least 100 ETB/hr.');
+      return;
+    }
+
+    const daysPerWeek = parseInt(formData.days_per_week, 10);
+    if (Number.isNaN(daysPerWeek) || daysPerWeek < 1 || daysPerWeek > 7) {
+      setErrorMsg('Days per week must be between 1 and 7.');
+      return;
+    }
+
+    const sessionHours = parseFloat(formData.session_hours);
+    if (Number.isNaN(sessionHours) || sessionHours < 0.5 || sessionHours > 12) {
+      setErrorMsg('Hours per session must be between 0.5 and 12.');
+      return;
+    }
+
+    let parsedDeadline: string | null = null;
+    if (formData.application_deadline) {
+      const m = formData.application_deadline.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const d = m
+        ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59))
+        : new Date(formData.application_deadline);
+      if (Number.isNaN(d.getTime())) {
+        setErrorMsg('Please enter a valid Application Deadline date.');
+        return;
+      }
+      parsedDeadline = d.toISOString();
     }
 
     setSaving(true);
@@ -256,14 +323,13 @@ export default function CompanyVacanciesPage() {
         place: formData.place.trim(),
         grade: formData.grade.trim(),
         mode: formData.mode,
-        subjects: formData.subjects,
-        session_hours: Math.max(0.5, parseFloat(formData.session_hours) || 2),
-        days_per_week: Math.max(1, parseInt(formData.days_per_week, 10) || 3),
+        subjects: effectiveSubjects,
+        session_hours: sessionHours,
+        days_per_week: daysPerWeek,
         start_time: formData.start_time.trim() || 'Flexible',
-        hourly_rate: Math.max(100, parseFloat(formData.hourly_rate) || 500),
-        application_deadline: formData.application_deadline
-          ? new Date(formData.application_deadline).toISOString()
-          : null,
+        hourly_rate: hourlyRate,
+        gender_preference: formData.gender_preference || 'both',
+        application_deadline: parsedDeadline,
         notes: formData.notes.trim() || null,
       };
 
@@ -299,6 +365,7 @@ export default function CompanyVacanciesPage() {
       setShowModal(false);
       await loadAll();
     } catch (err) {
+      console.error('Save company vacancy error:', err);
       setErrorMsg(getErrorMessage(err));
     } finally {
       setSaving(false);
@@ -328,7 +395,8 @@ export default function CompanyVacanciesPage() {
     }
   };
 
-  const handleOpenApplicants = async (job: CompanyVacancyRow) => {
+  const handleOpenApplicants = useCallback(async (job: CompanyVacancyRow) => {
+    setErrorMsg(null);
     setSelectedJob(job);
     setLoadingApplicants(true);
     try {
@@ -343,7 +411,17 @@ export default function CompanyVacanciesPage() {
     } finally {
       setLoadingApplicants(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (loading || vacancies.length === 0 || selectedJob || typeof window === 'undefined') return;
+    const jobIdParam = new URLSearchParams(window.location.search).get('jobId');
+    if (!jobIdParam) return;
+    const matched = vacancies.find((v) => v.id === jobIdParam);
+    if (matched) {
+      handleOpenApplicants(matched);
+    }
+  }, [loading, vacancies, selectedJob, handleOpenApplicants]);
 
   const handleApplicantDecision = async (appId: string, nextStatus: 'contacted' | 'rejected') => {
     if (!selectedJob) return;
@@ -398,10 +476,14 @@ export default function CompanyVacanciesPage() {
     }
   };
 
-  const handleCopyShareLink = (jobId: string) => {
-    navigator.clipboard.writeText(getTutorJobShareUrl(jobId));
-    setCopiedId(jobId);
-    setTimeout(() => setCopiedId(null), 1800);
+  const handleCopyShareLink = async (jobId: string) => {
+    try {
+      await navigator.clipboard.writeText(getTutorJobShareUrl(jobId));
+      setCopiedId(jobId);
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      setErrorMsg('Could not copy link automatically. Please copy it from the address bar.');
+    }
   };
 
   if (!isCompany) {
@@ -469,7 +551,7 @@ export default function CompanyVacanciesPage() {
         </div>
       )}
 
-      {errorMsg && (
+      {errorMsg && !showModal && !selectedJob && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
           <AlertCircle size={16} />
           <span>{errorMsg}</span>
@@ -660,14 +742,23 @@ export default function CompanyVacanciesPage() {
               </h3>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+                  setShowModal(false);
+                  setErrorMsg(null);
+                }}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveVacancy} className="space-y-4">
+            <form onSubmit={handleSaveVacancy} noValidate className="space-y-4">
+              {errorMsg && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle size={16} className="shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -728,11 +819,12 @@ export default function CompanyVacanciesPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Positions to Hire *
+                    Positions to Hire (1–50) *
                   </label>
                   <input
                     type="number"
                     min={Math.max(1, editingJob?.hired_count || 1)}
+                    max={50}
                     required
                     value={formData.positions_count}
                     onChange={(e) => setFormData((p) => ({ ...p, positions_count: e.target.value }))}
@@ -747,6 +839,7 @@ export default function CompanyVacanciesPage() {
                   <input
                     type="number"
                     min={100}
+                    step="any"
                     required
                     value={formData.hourly_rate}
                     onChange={(e) => setFormData((p) => ({ ...p, hourly_rate: e.target.value }))}
@@ -780,6 +873,68 @@ export default function CompanyVacanciesPage() {
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Tutor Gender Preference
+                  </label>
+                  <select
+                    value={formData.gender_preference}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        gender_preference: e.target.value as 'both' | 'female' | 'male',
+                      }))
+                    }
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  >
+                    <option value="both">Any Gender</option>
+                    <option value="female">Female Tutors Only</option>
+                    <option value="male">Male Tutors Only</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Days per Week
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={7}
+                    value={formData.days_per_week}
+                    onChange={(e) => setFormData((p) => ({ ...p, days_per_week: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Hours per Session
+                  </label>
+                  <input
+                    type="number"
+                    min={0.5}
+                    step="any"
+                    max={12}
+                    value={formData.session_hours}
+                    onChange={(e) => setFormData((p) => ({ ...p, session_hours: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Preferred Start Time
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.start_time}
+                    onChange={(e) => setFormData((p) => ({ ...p, start_time: e.target.value }))}
+                    placeholder="e.g., 4:00 PM or Flexible"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  />
+                </div>
               </div>
 
               <div>
@@ -810,6 +965,12 @@ export default function CompanyVacanciesPage() {
                     type="text"
                     value={customSubject}
                     onChange={(e) => setCustomSubject(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCustomSubject();
+                      }
+                    }}
                     placeholder="Add custom subject..."
                     className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                   />
@@ -839,7 +1000,10 @@ export default function CompanyVacanciesPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false);
+                    setErrorMsg(null);
+                  }}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
                 >
                   Cancel
@@ -873,7 +1037,10 @@ export default function CompanyVacanciesPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedJob(null)}
+                onClick={() => {
+                  setSelectedJob(null);
+                  setErrorMsg(null);
+                }}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
               >
                 <X size={18} />
@@ -881,6 +1048,12 @@ export default function CompanyVacanciesPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {errorMsg && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle size={16} className="shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               {loadingApplicants ? (
                 <div className="py-12 flex items-center justify-center">
                   <Loader2 className="w-6 h-6 animate-spin text-brand-blue" />
@@ -971,7 +1144,10 @@ export default function CompanyVacanciesPage() {
                           )}
                         </div>
 
-                        {app.status !== 'hired' && app.status !== 'rejected' && activeReady && (
+                        {app.status !== 'hired' &&
+                          app.status !== 'rejected' &&
+                          activeReady &&
+                          (selectedJob.status === 'open' || selectedJob.status === 'paused') && (
                           <div className="flex items-center gap-2">
                             {app.status !== 'contacted' && (
                               <button

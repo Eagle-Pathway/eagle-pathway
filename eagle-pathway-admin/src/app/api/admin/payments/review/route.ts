@@ -58,6 +58,18 @@ export async function POST(req: NextRequest) {
     if (outcome === 'activated' && targetUserId) {
       if (paymentType === 'tutor_listing') {
         try {
+          await adminSupabase
+            .from('tutor_applications')
+            .update({
+              status: 'approved',
+              rejection_reason: null,
+              rejection_reason_category: null,
+              reviewed_by: auth.userId,
+              reviewed_at: new Date().toISOString(),
+            })
+            .eq('tutor_id', targetUserId)
+            .neq('status', 'approved');
+
           const { data: userProfile } = await adminSupabase
             .from('users')
             .select('email, full_name')

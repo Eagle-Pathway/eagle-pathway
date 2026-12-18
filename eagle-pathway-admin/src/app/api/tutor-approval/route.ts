@@ -51,7 +51,15 @@ export async function POST(request: NextRequest) {
     const wasAlreadyVerified = Boolean(existingTutor?.is_verified);
 
     if (isVerified && wasAlreadyVerified) {
-      return NextResponse.json({ success: true, isVerified, unchanged: true });
+      const { data: existingApp } = await adminSupabase
+        .from('tutor_applications')
+        .select('id, status')
+        .eq('tutor_id', userId)
+        .maybeSingle();
+
+      if (!existingApp || existingApp.status === 'approved') {
+        return NextResponse.json({ success: true, isVerified, unchanged: true });
+      }
     }
 
     if (!isVerified && !wasAlreadyVerified) {
@@ -126,56 +134,58 @@ export async function POST(request: NextRequest) {
       .update(finalUserUpdates)
       .eq('id', userId);
 
-    const notif = isVerified
-      ? {
-          user_id: userId,
-          title: "Verification Approved! 🎉",
-          body: 'Your tutor profile is now verified and live on Eagle Pathway. You can now apply for open tutoring jobs!',
-          type: 'tutor_listing_activated',
-          data: { url: '/tutor-jobs' },
-          is_read: false,
-        }
-      : {
-          user_id: userId,
-          title: wasAlreadyVerified ? 'Verification Status Revoked ⚠️' : 'Tutor Application Not Approved ⚠️',
-          body: cleanReason
-            ? `Your tutor application was not approved. Reason: ${cleanReason}`
-            : 'Your tutor verification status was not approved by an administrator. Contact @eagle_tutorials_services for review.',
-          type: 'tutor_application_update',
-          data: { url: '/tutor-activation' },
-          is_read: false,
-        };
+    if (!(isVerified && wasAlreadyVerified)) {
+      const notif = isVerified
+        ? {
+            user_id: userId,
+            title: "Verification Approved! 🎉",
+            body: 'Your tutor profile is now verified and live on Eagle Pathway. You can now apply for open tutoring jobs!',
+            type: 'tutor_listing_activated',
+            data: { url: '/tutor-jobs' },
+            is_read: false,
+          }
+        : {
+            user_id: userId,
+            title: wasAlreadyVerified ? 'Verification Status Revoked ⚠️' : 'Tutor Application Not Approved ⚠️',
+            body: cleanReason
+              ? `Your tutor application was not approved. Reason: ${cleanReason}`
+              : 'Your tutor verification status was not approved by an administrator. Contact @eagle_tutorials_services for review.',
+            type: 'tutor_application_update',
+            data: { url: '/tutor-activation' },
+            is_read: false,
+          };
 
-    try {
-      await adminSupabase.from('notifications').insert(notif);
-    } catch {
-      // Non-critical notification error
-    }
-
-    // Dispatch Resend Email Notification
-    try {
-      const { data: userProfile } = await adminSupabase
-        .from('users')
-        .select('email, full_name')
-        .eq('id', userId)
-        .single();
-
-      if (userProfile?.email) {
-        if (isVerified) {
-          await sendTutorApprovalEmail({
-            to: userProfile.email,
-            fullName: userProfile.full_name || 'Tutor',
-          });
-        } else {
-          await sendTutorRejectionEmail({
-            to: userProfile.email,
-            fullName: userProfile.full_name || 'Applicant',
-            reason,
-          });
-        }
+      try {
+        await adminSupabase.from('notifications').insert(notif);
+      } catch {
+        // Non-critical notification error
       }
-    } catch (emailErr) {
-      console.error('[TutorApproval] Non-fatal email dispatch error:', emailErr);
+
+      // Dispatch Resend Email Notification
+      try {
+        const { data: userProfile } = await adminSupabase
+          .from('users')
+          .select('email, full_name')
+          .eq('id', userId)
+          .single();
+
+        if (userProfile?.email) {
+          if (isVerified) {
+            await sendTutorApprovalEmail({
+              to: userProfile.email,
+              fullName: userProfile.full_name || 'Tutor',
+            });
+          } else {
+            await sendTutorRejectionEmail({
+              to: userProfile.email,
+              fullName: userProfile.full_name || 'Applicant',
+              reason,
+            });
+          }
+        }
+      } catch (emailErr) {
+        console.error('[TutorApproval] Non-fatal email dispatch error:', emailErr);
+      }
     }
 
     return NextResponse.json({ success: true, isVerified });

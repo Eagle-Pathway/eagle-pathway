@@ -1,7 +1,9 @@
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   Share,
@@ -11,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -22,10 +24,9 @@ import {
   type Company,
 } from '@eagle-pathway/shared';
 import { companyService, type CompanyVacancyRow } from '@/services/company';
-import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { useAuthStore } from '@/store/authStore';
 import { Colors, CommonStyles, Radius, Spacing, Typography } from '@/utils/theme';
-import { showError } from '@/utils/errorHandler';
+import { getErrorMessage, showError } from '@/utils/errorHandler';
 import { toast } from '@/utils/toast';
 import { getUserRole } from '@/utils/role';
 
@@ -47,9 +48,16 @@ const EMPLOYMENT_TYPES = [
   { id: 'part_time', label: 'Part-Time' },
   { id: 'full_time', label: 'Full-Time' },
   { id: 'contract', label: 'Contract' },
+  { id: 'per_session', label: 'Per Session' },
 ];
 
 const WORK_MODES = ['In-person', 'Online', 'Hybrid'];
+
+const GENDER_OPTIONS: { id: 'both' | 'female' | 'male'; label: string }[] = [
+  { id: 'both', label: 'Any Gender' },
+  { id: 'female', label: 'Female Only' },
+  { id: 'male', label: 'Male Only' },
+];
 
 interface CompanyVacanciesScreenProps {
   hideBack?: boolean;
@@ -57,6 +65,7 @@ interface CompanyVacanciesScreenProps {
 
 export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVacanciesScreenProps) {
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
   const isCompany = getUserRole(user).toLowerCase() === 'company';
 
   const [loading, setLoading] = useState(true);
@@ -68,6 +77,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
   const [modalVisible, setModalVisible] = useState(false);
   const [editingJob, setEditingJob] = useState<CompanyVacancyRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [customSubject, setCustomSubject] = useState('');
   const [formData, setFormData] = useState({
     vacancy_title: '',
@@ -81,6 +91,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
     days_per_week: '3',
     start_time: '4:00 PM',
     hourly_rate: '500',
+    gender_preference: 'both' as 'both' | 'female' | 'male',
     application_deadline: '',
     notes: '',
   });
@@ -119,6 +130,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
 
   const openCreateModal = () => {
     setEditingJob(null);
+    setModalError(null);
     setFormData({
       vacancy_title: '',
       employment_type: 'part_time',
@@ -131,6 +143,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
       days_per_week: '3',
       start_time: '4:00 PM',
       hourly_rate: '500',
+      gender_preference: 'both',
       application_deadline: '',
       notes: '',
     });
@@ -140,6 +153,11 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
 
   const openEditModal = (job: CompanyVacancyRow) => {
     setEditingJob(job);
+    setModalError(null);
+    const gPref =
+      job.gender_preference === 'female' || job.gender_preference === 'male'
+        ? job.gender_preference
+        : 'both';
     setFormData({
       vacancy_title: job.vacancy_title || '',
       employment_type: job.employment_type || 'part_time',
@@ -152,6 +170,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
       days_per_week: String(job.days_per_week || 3),
       start_time: job.start_time || '4:00 PM',
       hourly_rate: String(job.hourly_rate || 500),
+      gender_preference: gPref,
       application_deadline: job.application_deadline ? job.application_deadline.slice(0, 10) : '',
       notes: job.notes || '',
     });
@@ -160,6 +179,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
   };
 
   const toggleSubject = (subject: string) => {
+    setModalError(null);
     setFormData((prev) => ({
       ...prev,
       subjects: prev.subjects.includes(subject)
@@ -171,6 +191,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
   const addCustomSubject = () => {
     const clean = customSubject.trim();
     if (!clean) return;
+    setModalError(null);
     if (!formData.subjects.includes(clean)) {
       setFormData((prev) => ({ ...prev, subjects: [...prev.subjects, clean] }));
     }
@@ -178,7 +199,22 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
   };
 
   const handleSave = async () => {
-    if (!user?.id || !company) return;
+    setModalError(null);
+    if (!user?.id || !company) {
+      setModalError('Unable to verify your company profile. Please refresh and try again.');
+      return;
+    }
+
+    const pendingCustom = customSubject.trim();
+    const effectiveSubjects =
+      pendingCustom && !formData.subjects.includes(pendingCustom)
+        ? [...formData.subjects, pendingCustom]
+        : formData.subjects;
+    if (pendingCustom) {
+      setFormData((prev) => ({ ...prev, subjects: effectiveSubjects }));
+      setCustomSubject('');
+    }
+
     setSaving(true);
     try {
       const result = await companyService.saveVacancy(
@@ -187,15 +223,24 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
         {
           vacancy_title: formData.vacancy_title,
           employment_type: formData.employment_type,
-          positions_count: parseInt(formData.positions_count, 10) || 1,
+          positions_count: formData.positions_count.trim()
+            ? Number(formData.positions_count)
+            : NaN,
           place: formData.place,
           grade: formData.grade,
           mode: formData.mode,
-          subjects: formData.subjects,
-          session_hours: parseFloat(formData.session_hours) || 2,
-          days_per_week: parseInt(formData.days_per_week, 10) || 3,
+          subjects: effectiveSubjects,
+          session_hours: formData.session_hours.trim()
+            ? Number(formData.session_hours)
+            : NaN,
+          days_per_week: formData.days_per_week.trim()
+            ? Number(formData.days_per_week)
+            : NaN,
           start_time: formData.start_time,
-          hourly_rate: parseFloat(formData.hourly_rate) || 500,
+          hourly_rate: formData.hourly_rate.trim()
+            ? Number(formData.hourly_rate)
+            : NaN,
+          gender_preference: formData.gender_preference,
           application_deadline: formData.application_deadline || null,
           notes: formData.notes,
         },
@@ -203,6 +248,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
       );
 
       setModalVisible(false);
+      setModalError(null);
       toast.success(
         result.isEdit ? 'Vacancy Updated' : result.status === 'open' ? 'Vacancy Published!' : 'Vacancy Submitted',
         result.isEdit
@@ -213,6 +259,9 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
       );
       await loadAll(true);
     } catch (err) {
+      console.error('Company saveVacancy error:', err);
+      const msg = getErrorMessage(err);
+      setModalError(msg);
       showError(err, 'Could not save vacancy');
     } finally {
       setSaving(false);
@@ -366,7 +415,9 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                 <View key={job.id} style={s.jobCard}>
                   <View style={s.rowBetween}>
                     <View style={s.statusPill}>
-                      <Text style={s.statusPillText}>{job.status.toUpperCase()}</Text>
+                      <Text style={s.statusPillText}>
+                        {job.status === 'submitted' ? 'PENDING REVIEW' : job.status.toUpperCase()}
+                      </Text>
                     </View>
                     <Text style={s.seatsText}>
                       {hired} / {positions} Hired
@@ -404,15 +455,19 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                       </Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={s.iconActionBtn} onPress={() => handleShare(job)}>
-                      <Ionicons name="share-social-outline" size={16} color={Colors.blue} />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={s.iconActionBtn} onPress={() => openEditModal(job)}>
-                      <Ionicons name="create-outline" size={16} color={Colors.text} />
-                    </TouchableOpacity>
-
                     {job.status === 'open' && (
+                      <TouchableOpacity style={s.iconActionBtn} onPress={() => handleShare(job)}>
+                        <Ionicons name="share-social-outline" size={16} color={Colors.blue} />
+                      </TouchableOpacity>
+                    )}
+
+                    {activeReady && (
+                      <TouchableOpacity style={s.iconActionBtn} onPress={() => openEditModal(job)}>
+                        <Ionicons name="create-outline" size={16} color={Colors.text} />
+                      </TouchableOpacity>
+                    )}
+
+                    {job.status === 'open' && activeReady && (
                       <TouchableOpacity
                         style={s.iconActionBtn}
                         onPress={() => handleStatusChange(job, 'paused')}
@@ -421,8 +476,9 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                       </TouchableOpacity>
                     )}
 
-                    {(job.status === 'paused' || job.status === 'closed' || job.status === 'hired') &&
-                      activeReady && (
+                    {activeReady &&
+                      (job.status === 'paused' ||
+                        ((job.status === 'closed' || job.status === 'hired') && hired < positions)) && (
                         <TouchableOpacity
                           style={s.iconActionBtn}
                           onPress={() => handleStatusChange(job, 'open')}
@@ -431,14 +487,15 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                         </TouchableOpacity>
                       )}
 
-                    {job.status !== 'closed' && (
-                      <TouchableOpacity
-                        style={s.iconActionBtn}
-                        onPress={() => handleStatusChange(job, 'closed')}
-                      >
-                        <Ionicons name="close-circle-outline" size={16} color={Colors.red} />
-                      </TouchableOpacity>
-                    )}
+                    {activeReady &&
+                      (job.status === 'open' || job.status === 'paused' || job.status === 'submitted') && (
+                        <TouchableOpacity
+                          style={s.iconActionBtn}
+                          onPress={() => handleStatusChange(job, 'closed')}
+                        >
+                          <Ionicons name="close-circle-outline" size={16} color={Colors.red} />
+                        </TouchableOpacity>
+                      )}
                   </View>
                 </View>
               );
@@ -466,12 +523,30 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
             </View>
           </View>
 
-          <KeyboardAwareScreen contentContainerStyle={s.modalScroll}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={s.modalScroll}
+              keyboardShouldPersistTaps="handled"
+            >
+            {modalError && (
+              <View style={s.modalErrorBox}>
+                <Ionicons name="alert-circle" size={18} color="#B91C1C" />
+                <Text style={s.modalErrorText}>{modalError}</Text>
+              </View>
+            )}
+
             <Text style={s.label}>Vacancy Title *</Text>
             <TextInput
               style={s.input}
               value={formData.vacancy_title}
-              onChangeText={(v) => setFormData((p) => ({ ...p, vacancy_title: v }))}
+              onChangeText={(v) => {
+                setModalError(null);
+                setFormData((p) => ({ ...p, vacancy_title: v }));
+              }}
               placeholder="e.g. High School Physics & SAT Math Tutor"
               placeholderTextColor={Colors.textSecondary}
             />
@@ -495,11 +570,16 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
 
             <View style={s.twoCol}>
               <View style={{ flex: 1 }}>
-                <Text style={s.label}>Positions Count *</Text>
+                <Text style={s.label}>Positions Count (1–50) *</Text>
                 <TextInput
                   style={s.input}
                   value={formData.positions_count}
-                  onChangeText={(v) => setFormData((p) => ({ ...p, positions_count: v }))}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, positions_count: v }));
+                  }}
+                  placeholder="1"
+                  placeholderTextColor={Colors.textSecondary}
                   keyboardType="numeric"
                 />
               </View>
@@ -508,7 +588,12 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                 <TextInput
                   style={s.input}
                   value={formData.hourly_rate}
-                  onChangeText={(v) => setFormData((p) => ({ ...p, hourly_rate: v }))}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, hourly_rate: v }));
+                  }}
+                  placeholder="500"
+                  placeholderTextColor={Colors.textSecondary}
                   keyboardType="numeric"
                 />
               </View>
@@ -520,7 +605,12 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                 <TextInput
                   style={s.input}
                   value={formData.place}
-                  onChangeText={(v) => setFormData((p) => ({ ...p, place: v }))}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, place: v }));
+                  }}
+                  placeholder="e.g. Bole, Addis Ababa"
+                  placeholderTextColor={Colors.textSecondary}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -528,7 +618,12 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                 <TextInput
                   style={s.input}
                   value={formData.grade}
-                  onChangeText={(v) => setFormData((p) => ({ ...p, grade: v }))}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, grade: v }));
+                  }}
+                  placeholder="e.g. Grades 9–12"
+                  placeholderTextColor={Colors.textSecondary}
                 />
               </View>
             </View>
@@ -542,6 +637,21 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                   onPress={() => setFormData((p) => ({ ...p, mode: m }))}
                 >
                   <Text style={[s.chipText, formData.mode === m && s.chipTextActive]}>{m}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={s.label}>Tutor Gender Preference</Text>
+            <View style={s.chipWrap}>
+              {GENDER_OPTIONS.map((g) => (
+                <TouchableOpacity
+                  key={g.id}
+                  style={[s.chip, formData.gender_preference === g.id && s.chipActive]}
+                  onPress={() => setFormData((p) => ({ ...p, gender_preference: g.id }))}
+                >
+                  <Text style={[s.chipText, formData.gender_preference === g.id && s.chipTextActive]}>
+                    {g.label}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -566,7 +676,12 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
               <TextInput
                 style={[s.input, { flex: 1 }]}
                 value={customSubject}
-                onChangeText={setCustomSubject}
+                onChangeText={(v) => {
+                  setModalError(null);
+                  setCustomSubject(v);
+                }}
+                onSubmitEditing={addCustomSubject}
+                returnKeyType="done"
                 placeholder="Add custom subject..."
                 placeholderTextColor={Colors.textSecondary}
               />
@@ -577,46 +692,90 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
 
             <View style={s.twoCol}>
               <View style={{ flex: 1 }}>
-                <Text style={s.label}>Days / Week</Text>
+                <Text style={s.label}>Days / Week (1–7)</Text>
                 <TextInput
                   style={s.input}
                   value={formData.days_per_week}
-                  onChangeText={(v) => setFormData((p) => ({ ...p, days_per_week: v }))}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, days_per_week: v }));
+                  }}
+                  placeholder="3"
+                  placeholderTextColor={Colors.textSecondary}
                   keyboardType="numeric"
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.label}>Hours / Session</Text>
+                <Text style={s.label}>Hours / Session (0.5–12)</Text>
                 <TextInput
                   style={s.input}
                   value={formData.session_hours}
-                  onChangeText={(v) => setFormData((p) => ({ ...p, session_hours: v }))}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, session_hours: v }));
+                  }}
+                  placeholder="2"
+                  placeholderTextColor={Colors.textSecondary}
                   keyboardType="numeric"
                 />
               </View>
             </View>
 
-            <Text style={s.label}>Preferred Start Time</Text>
-            <TextInput
-              style={s.input}
-              value={formData.start_time}
-              onChangeText={(v) => setFormData((p) => ({ ...p, start_time: v }))}
-              placeholder="e.g. 4:00 PM or 10 LT"
-              placeholderTextColor={Colors.textSecondary}
-            />
+            <View style={s.twoCol}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.label}>Preferred Start Time</Text>
+                <TextInput
+                  style={s.input}
+                  value={formData.start_time}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, start_time: v }));
+                  }}
+                  placeholder="e.g. 4:00 PM"
+                  placeholderTextColor={Colors.textSecondary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.label}>Deadline (Optional)</Text>
+                <TextInput
+                  style={s.input}
+                  value={formData.application_deadline}
+                  onChangeText={(v) => {
+                    setModalError(null);
+                    setFormData((p) => ({ ...p, application_deadline: v }));
+                  }}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={Colors.textSecondary}
+                />
+              </View>
+            </View>
 
             <Text style={s.label}>Additional Notes / Qualifications</Text>
             <TextInput
               style={[s.input, s.textArea]}
               value={formData.notes}
-              onChangeText={(v) => setFormData((p) => ({ ...p, notes: v }))}
+              onChangeText={(v) => {
+                setModalError(null);
+                setFormData((p) => ({ ...p, notes: v }));
+              }}
               multiline
               placeholder="Share syllabus details, requirements, or schedule preferences..."
               placeholderTextColor={Colors.textSecondary}
             />
+            </ScrollView>
+          </KeyboardAvoidingView>
 
+          <View style={[s.modalFooter, { paddingBottom: Math.max(Spacing.md, insets.bottom + 8) }]}>
+            {modalError && (
+              <View style={[s.modalErrorBox, { marginBottom: 8 }]}>
+                <Ionicons name="alert-circle" size={16} color="#B91C1C" />
+                <Text style={s.modalErrorText}>{modalError}</Text>
+              </View>
+            )}
             <TouchableOpacity
-              style={[s.saveBtn, saving && { opacity: 0.7 }]}
+              style={[s.saveBtn, { marginTop: 0 }, saving && { opacity: 0.7 }]}
               onPress={handleSave}
               disabled={saving}
             >
@@ -624,11 +783,15 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
                 <Text style={s.saveBtnText}>
-                  {editingJob ? 'Save Vacancy Changes' : 'Publish Vacancy'}
+                  {editingJob
+                    ? 'Save Vacancy Changes'
+                    : company?.can_direct_publish
+                    ? 'Publish Vacancy'
+                    : 'Submit for Admin Approval'}
                 </Text>
               )}
             </TouchableOpacity>
-          </KeyboardAwareScreen>
+          </View>
         </SafeAreaView>
       </Modal>
     </SafeAreaView>
@@ -761,7 +924,26 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalScroll: { padding: Spacing.lg, gap: 10 },
+  modalScroll: { padding: Spacing.lg, gap: 10, paddingBottom: 32 },
+  modalFooter: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    backgroundColor: Colors.white,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  modalErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: Radius.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  modalErrorText: { flex: 1, fontSize: 12, fontWeight: Typography.semibold, color: '#991B1B' },
   label: { fontSize: 12, fontWeight: Typography.semibold, color: Colors.text, marginTop: 4 },
   input: {
     backgroundColor: Colors.white,

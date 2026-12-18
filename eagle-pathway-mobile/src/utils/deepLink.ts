@@ -41,6 +41,15 @@ export function resolveNotificationRoute(
         params.scholarshipId = params.id;
       }
 
+      // Route company_new_applicant URLs (/company-vacancies?jobId=...) directly to native applicants screen
+      if (
+        pathname === '/company-vacancies' &&
+        params.jobId &&
+        notifType === 'company_new_applicant'
+      ) {
+        return { pathname: '/company-applicants', params: { jobId: params.jobId } };
+      }
+
       return { pathname, params };
     }
     return { pathname: cleanUrl };

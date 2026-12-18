@@ -315,6 +315,11 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
               }),
             }),
           }),
+          update: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              neq: vi.fn().mockResolvedValue({ error: null }),
+            }),
+          }),
         };
       }
       throw new Error(`Unexpected table ${table}`);
@@ -372,5 +377,66 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
       expect(activationRes.status).toBe(400);
     }
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('syncs a pending tutor_applications row to approved in /api/tutor-approval even when tutors.is_verified is already true', async () => {
+    const appUpdateEq = vi.fn().mockResolvedValue({ error: null });
+    const appUpdate = vi.fn().mockReturnValue({ eq: appUpdateEq });
+    const usersUpdateEq = vi.fn().mockResolvedValue({ error: null });
+    const usersUpdate = vi.fn().mockReturnValue({ eq: usersUpdateEq });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({ data: { role: 'tutor' } }),
+            }),
+          }),
+          update: usersUpdate,
+        };
+      }
+      if (table === 'tutors') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: 't-1', hourly_rate: 500, is_verified: true, listing_payment_status: 'paid' },
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'tutor_applications') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id: 'app-1', status: 'pending' },
+              }),
+            }),
+          }),
+          update: appUpdate,
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    });
+
+    const res = await tutorApprovalPost(
+      makeJsonReq({ userId: 'tutor-user-1', isVerified: true, userUpdates: { university_name: 'University of Gondar' } })
+    );
+    expect(res.status).toBe(200);
+    expect(appUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'approved',
+        rejection_reason: null,
+        rejection_reason_category: null,
+      })
+    );
+    expect(appUpdateEq).toHaveBeenCalledWith('tutor_id', 'tutor-user-1');
+    expect(usersUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ is_verified: true, university_name: 'University of Gondar' })
+    );
+    expect(mockSendApproval).not.toHaveBeenCalled();
   });
 });

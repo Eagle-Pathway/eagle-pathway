@@ -26,6 +26,7 @@ export interface CompanyVacancyRow {
   days_per_week: number;
   start_time: string;
   hourly_rate: number;
+  gender_preference?: string | null;
   notes?: string | null;
   status: 'submitted' | 'verified' | 'open' | 'paused' | 'hired' | 'closed';
   applicant_count?: number;
@@ -63,6 +64,7 @@ export interface CompanyVacancyInput {
   days_per_week: number;
   start_time: string;
   hourly_rate: number;
+  gender_preference?: 'both' | 'female' | 'male';
   application_deadline?: string | null;
   notes?: string | null;
 }
@@ -83,9 +85,16 @@ export function normalizeTelegramHandle(value?: string | null): string | null {
 }
 
 export function validateCompanyPositionsCount(positionsCount: number, hiredCount = 0): number {
-  const parsed = Math.max(1, Math.floor(Number(positionsCount) || 1));
+  const raw = Number(positionsCount);
+  if (!Number.isFinite(raw) || Math.floor(raw) < 1) {
+    throw new Error('Positions count must be between 1 and 50.');
+  }
+  const parsed = Math.floor(raw);
   if (parsed < hiredCount) {
     throw new Error(`Positions count cannot be lower than the ${hiredCount} already hired tutor(s).`);
+  }
+  if (parsed > 50) {
+    throw new Error('Positions count cannot exceed 50 per vacancy.');
   }
   return parsed;
 }
@@ -268,6 +277,43 @@ export const companyService = {
       editingJob?.hired_count || 0
     );
 
+    const hourlyRate = Number(input.hourly_rate);
+    if (!Number.isFinite(hourlyRate) || hourlyRate < 100) {
+      throw new Error('Hourly rate must be at least 100 ETB.');
+    }
+
+    const daysPerWeek = Number(input.days_per_week);
+    if (!Number.isFinite(daysPerWeek) || !Number.isInteger(daysPerWeek) || daysPerWeek < 1 || daysPerWeek > 7) {
+      throw new Error('Days per week must be a whole number between 1 and 7.');
+    }
+
+    const sessionHours = Number(input.session_hours);
+    if (!Number.isFinite(sessionHours) || sessionHours < 0.5 || sessionHours > 12) {
+      throw new Error('Hours per session must be between 0.5 and 12.');
+    }
+
+    let parsedDeadline: string | null = null;
+    const rawDeadline = input.application_deadline?.trim();
+    if (rawDeadline) {
+      const m = rawDeadline.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) {
+        throw new Error('Please enter Application Deadline in YYYY-MM-DD format (e.g. 2026-12-30) or leave it blank.');
+      }
+      const year = Number(m[1]);
+      const month = Number(m[2]);
+      const day = Number(m[3]);
+      const d = new Date(Date.UTC(year, month - 1, day, 23, 59, 59));
+      if (
+        Number.isNaN(d.getTime()) ||
+        d.getUTCFullYear() !== year ||
+        d.getUTCMonth() + 1 !== month ||
+        d.getUTCDate() !== day
+      ) {
+        throw new Error('Please enter a valid calendar date for Application Deadline.');
+      }
+      parsedDeadline = d.toISOString();
+    }
+
     const payload = {
       poster_type: 'company',
       company_id: company.id,
@@ -279,13 +325,12 @@ export const companyService = {
       grade: input.grade.trim(),
       mode: input.mode || 'Hybrid',
       subjects: input.subjects,
-      session_hours: Math.max(0.5, Number(input.session_hours) || 2),
-      days_per_week: Math.max(1, Math.floor(Number(input.days_per_week) || 3)),
+      session_hours: sessionHours,
+      days_per_week: daysPerWeek,
       start_time: input.start_time.trim() || 'Flexible',
-      hourly_rate: Math.max(100, Number(input.hourly_rate) || 500),
-      application_deadline: input.application_deadline
-        ? new Date(input.application_deadline).toISOString()
-        : null,
+      hourly_rate: hourlyRate,
+      gender_preference: input.gender_preference || 'both',
+      application_deadline: parsedDeadline,
       notes: input.notes?.trim() || null,
     };
 
