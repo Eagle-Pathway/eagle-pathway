@@ -5,6 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../src/services/supabase';
+import { authService } from '../../src/services/auth';
+import { referralsService } from '../../src/services/referrals';
 import { useAuthStore } from '../../src/store/authStore';
 import {
   safeExchangeCodeForSession,
@@ -32,6 +34,11 @@ export default function AuthCallbackScreen() {
     try {
       setSession(session);
       await loadProfile();
+      const pendingReferralCode = await referralsService.getPendingReferralCode();
+      if (pendingReferralCode) {
+        await authService.claimReferralAttribution(pendingReferralCode, 'oauth_callback').catch(() => {});
+        await referralsService.clearPendingReferralCode();
+      }
     } catch (e) {
       console.log('[AuthCallback] Profile load deferred:', e);
     } finally {

@@ -20,6 +20,7 @@ import {
   AlertCircle,
   Trash2,
   Check,
+  Gift,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { DetailHeroSkeleton } from '@/components/ui/Skeletons';
@@ -179,7 +180,25 @@ export default function NotificationDetailPage() {
     actionLabel = rawUrl.startsWith('/chat') ? 'Open Messages' : 'Open Destination';
   }
 
-  if (
+  if (typeStr.startsWith('referral_') || typeStr.includes('referral')) {
+    categoryLabel =
+      typeStr.includes('payout')
+        ? 'Referral Payout'
+        : typeStr.includes('reward') || typeStr.includes('qualified')
+        ? 'Referral Reward'
+        : 'Referral Program';
+    categoryColor =
+      typeStr.includes('reward') || typeStr.includes('qualified')
+        ? 'bg-emerald-50 text-emerald-800 border-emerald-200/70'
+        : 'bg-amber-50 text-amber-800 border-amber-200/70';
+    CategoryIcon = Gift;
+    if (!actionUrl) {
+      actionUrl = '/referrals';
+    }
+    if (actionUrl === '/referrals') {
+      actionLabel = 'Open Refer & Earn';
+    }
+  } else if (
     typeStr === 'company_listing_activated' ||
     typeStr === 'company_verification_update' ||
     typeStr === 'company_vacancy_approved' ||

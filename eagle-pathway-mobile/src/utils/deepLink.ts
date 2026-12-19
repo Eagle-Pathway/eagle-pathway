@@ -3,6 +3,14 @@ export interface DeepLinkRoute {
   params?: Record<string, string>;
 }
 
+const REFERRAL_NOTIFICATION_TYPES = new Set([
+  'referral_signup',
+  'referral_reward_earned',
+  'referral_reward_approved',
+  'referral_reward_reversed',
+  'referral_payout_updated',
+]);
+
 export function resolveNotificationRoute(
   data?: Record<string, any> | null,
   fallbackType?: string | null
@@ -64,6 +72,11 @@ export function resolveNotificationRoute(
       return { pathname, params };
     }
     return { pathname: cleanUrl };
+  }
+
+  // 1b. Referral Growth Engine Notifications
+  if (REFERRAL_NOTIFICATION_TYPES.has(notifType)) {
+    return { pathname: '/referrals' };
   }
 
   // 2. Chat Notifications

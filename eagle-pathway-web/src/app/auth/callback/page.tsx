@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getErrorMessage } from '@/utils/errorHandler';
+import { extractReferralCodeFromInput, normalizeReferralCode } from '@eagle-pathway/shared';
 import { Loader2, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 
@@ -13,6 +15,54 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     let isMounted = true;
+    let handledUserId: string | null = null;
+
+    async function claimReferralIfPending() {
+      if (typeof window === 'undefined') return;
+      try {
+        const rawCode = localStorage.getItem('eagle_referral_code');
+        if (!rawCode) return;
+        const normalizedCode =
+          extractReferralCodeFromInput(rawCode) ?? normalizeReferralCode(rawCode);
+        if (!normalizedCode) {
+          localStorage.removeItem('eagle_referral_code');
+          localStorage.removeItem('eagle_referral_source');
+          return;
+        }
+        const source = localStorage.getItem('eagle_referral_source') || 'google_oauth';
+        const { error } = await supabase.rpc('claim_referral_attribution', {
+          p_referral_code: normalizedCode,
+          p_source: source,
+        });
+        if (!error) {
+          localStorage.removeItem('eagle_referral_code');
+          localStorage.removeItem('eagle_referral_source');
+        }
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+
+    async function finalizeSessionAndRedirect(userId: string) {
+      if (handledUserId === userId) return;
+      handledUserId = userId;
+
+      await useAuthStore.getState().loadProfile(userId);
+      await claimReferralIfPending();
+
+      if (!isMounted) return;
+      const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
+      if (authedRole === 'company') {
+        const { data: compRow } = await supabase
+          .from('companies')
+          .select('id, company_name')
+          .eq('user_id', useAuthStore.getState().user!.id)
+          .maybeSingle();
+        router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
+      } else {
+        router.replace('/dashboard');
+      }
+    }
 
     async function handleAuthCallback() {
       try {
@@ -30,20 +80,7 @@ export default function AuthCallbackPage() {
             try {
               const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
               if (!exchangeError && data?.session?.user) {
-                await useAuthStore.getState().loadProfile(data.session.user.id);
-                if (isMounted) {
-                  const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
-        if (authedRole === 'company') {
-          const { data: compRow } = await supabase
-            .from('companies')
-            .select('id, company_name')
-            .eq('user_id', useAuthStore.getState().user!.id)
-            .maybeSingle();
-          router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
-        } else {
-          router.replace('/dashboard');
-        }
-                }
+                await finalizeSessionAndRedirect(data.session.user.id);
                 return;
               }
             } catch (exchangeErr) {
@@ -57,41 +94,15 @@ export default function AuthCallbackPage() {
         if (error) throw error;
 
         if (session?.user) {
-          await useAuthStore.getState().loadProfile(session.user.id);
-          if (isMounted) {
-            const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
-        if (authedRole === 'company') {
-          const { data: compRow } = await supabase
-            .from('companies')
-            .select('id, company_name')
-            .eq('user_id', useAuthStore.getState().user!.id)
-            .maybeSingle();
-          router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
-        } else {
-          router.replace('/dashboard');
-        }
-          }
+          await finalizeSessionAndRedirect(session.user.id);
           return;
         }
 
         // 3. Listen for incoming auth state change if exchange is in flight
-        const { data: authListener } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+        const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
           if (newSession?.user) {
-            await useAuthStore.getState().loadProfile(newSession.user.id);
-            if (isMounted) {
-              authListener.subscription.unsubscribe();
-              const authedRole = (useAuthStore.getState().user?.role || '').toLowerCase();
-        if (authedRole === 'company') {
-          const { data: compRow } = await supabase
-            .from('companies')
-            .select('id, company_name')
-            .eq('user_id', useAuthStore.getState().user!.id)
-            .maybeSingle();
-          router.replace(!compRow?.company_name ? '/company-profile' : '/dashboard');
-        } else {
-          router.replace('/dashboard');
-        }
-            }
+            authListener.subscription.unsubscribe();
+            await finalizeSessionAndRedirect(newSession.user.id);
           }
         });
 
@@ -101,10 +112,11 @@ export default function AuthCallbackPage() {
             setErrorMsg('Sign-in took longer than expected. Please try signing in again.');
           }
         }, 7000);
-
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted) {
-          setErrorMsg(err?.message || 'Could not complete Google sign-in. Please try again.');
+          setErrorMsg(
+            getErrorMessage(err, 'Could not complete Google sign-in. Please try again.')
+          );
         }
       }
     }

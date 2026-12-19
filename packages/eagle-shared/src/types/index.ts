@@ -361,7 +361,12 @@ export type NotificationType =
   | 'company_new_applicant'
   | 'company_vacancy_approved'
   | 'company_vacancy_rejected'
-  | 'company_directory_invite';
+  | 'company_directory_invite'
+  | 'referral_signup'
+  | 'referral_reward_earned'
+  | 'referral_reward_approved'
+  | 'referral_reward_reversed'
+  | 'referral_payout_updated';
 
 export interface Notification {
   id: string;
@@ -524,4 +529,6 @@ export interface JobChatMessage {
   is_read: boolean;
   created_at: string;
 }
+
+export * from './referral';
 

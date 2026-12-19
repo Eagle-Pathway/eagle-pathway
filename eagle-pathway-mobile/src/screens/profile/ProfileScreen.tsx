@@ -130,6 +130,7 @@ export function ProfileScreen() {
         : [
           { iconName: 'school-outline' as const, label: 'Become an Eagle Tutor', badge: 'Apply to Teach', bgColor: '#ECFDF5', iconColor: '#059669', route: '/apply-job' },
         ]),
+      { iconName: 'gift-outline' as const, label: 'Refer & Earn (100 ETB)', badge: 'Telebirr', bgColor: Colors.goldLight, iconColor: Colors.goldDark, route: '/referrals' },
       { iconName: 'bar-chart-outline' as const, label: 'My Progress', badge: null, bgColor: '#EFF6FF', iconColor: Colors.blue, route: '/progress' },
       { iconName: 'school-outline' as const, label: 'Scholarship Apps', badge: `${applications.filter(a => !['accepted', 'rejected'].includes(a.status)).length} Active`, bgColor: '#FEFCE8', iconColor: Colors.goldDark, route: '/tracker' },
       { iconName: 'folder-open-outline' as const, label: 'Documents', badge: documents.filter(d => d.status !== 'approved').length > 0 ? 'Action needed' : null, bgColor: '#F0FDF4', iconColor: Colors.green, route: '/documents' },
@@ -257,6 +258,7 @@ export function ProfileScreen() {
                   'Company Profile',
                   'Company Activation',
                   'Company Vacancies',
+                  'Refer & Earn (100 ETB)',
                   'Settings',
                   'Notifications',
                   'Rate Eagle Pathway',

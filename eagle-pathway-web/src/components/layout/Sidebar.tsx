@@ -28,6 +28,7 @@ import {
   FileCheck,
   Smartphone,
   ShieldCheck,
+  Gift,
 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 
@@ -89,6 +90,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
         { name: 'Success Stories', href: '/success-stories', icon: Star },
         { name: 'Document Vault', href: '/documents', icon: FolderOpen },
         { name: 'Services & Packages', href: '/services', icon: FileCheck },
+        { name: 'Refer & Earn', href: '/referrals', icon: Gift, badge: 'ETB', badgeColor: 'bg-brand-gold' },
       ],
     },
   ];
@@ -103,6 +105,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
         { name: 'My Job Applications', href: '/my-applications', icon: Briefcase },
         { name: 'My Sessions', href: '/bookings', icon: Calendar },
         { name: 'Earnings & Payouts', href: '/earnings', icon: Wallet, highlight: true },
+        { name: 'Refer & Earn', href: '/referrals', icon: Gift, badge: 'ETB', badgeColor: 'bg-brand-gold' },
       ],
     },
     {
@@ -132,6 +135,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
         { name: 'Scholarships', href: '/scholarships', icon: GraduationCap },
         { name: 'Admissions Guides', href: '/resources', icon: BookOpen },
         { name: 'Success Stories', href: '/success-stories', icon: Star },
+        { name: 'Refer & Earn', href: '/referrals', icon: Gift, badge: 'ETB', badgeColor: 'bg-brand-gold' },
       ],
     },
   ];
@@ -145,6 +149,7 @@ export default function Sidebar({ unreadMessages = 0 }: SidebarProps) {
         { name: 'Vacancies & Applicants', href: '/company-vacancies', icon: Briefcase },
         { name: 'Browse Tutors', href: '/tutors', icon: Users },
         { name: 'Company Profile', href: '/company-profile', icon: FileCheck },
+        { name: 'Refer & Earn', href: '/referrals', icon: Gift, badge: 'ETB', badgeColor: 'bg-brand-gold' },
       ],
     },
   ];

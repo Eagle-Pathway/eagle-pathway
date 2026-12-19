@@ -1,7 +1,41 @@
 import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
 import type { User, UserRole } from '@eagle-pathway/shared';
-import { normalizeEthiopianPhone } from '@eagle-pathway/shared';
+import { extractReferralCodeFromInput, normalizeEthiopianPhone, normalizeReferralCode } from '@eagle-pathway/shared';
+
+export interface SignUpAttribution {
+  referralCode?: string | null;
+  signupSource?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  utmContent?: string | null;
+  firstLandingUrl?: string | null;
+}
+
+const REFERRAL_CODE_STORAGE_KEY = 'eagle_referral_code';
+const REFERRAL_SOURCE_STORAGE_KEY = 'eagle_referral_source';
+const REFERRAL_UTMS_STORAGE_KEY = 'eagle_referral_utms';
+
+function readStoredUtms(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(REFERRAL_UTMS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, string> = {};
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'first_landing_url']) {
+      const val = (parsed as Record<string, unknown>)[key];
+      if (typeof val === 'string' && val.trim()) {
+        out[key] = val.trim();
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
 
 interface AuthState {
   user: User | null;
@@ -11,7 +45,15 @@ interface AuthState {
   initAuth: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (role?: UserRole) => Promise<void>;
-  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<{ requiresEmailVerification: boolean }>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    phone: string,
+    role: UserRole,
+    attribution?: SignUpAttribution
+  ) => Promise<{ requiresEmailVerification: boolean }>;
+  claimPendingReferralAttribution: (explicitCode?: string | null, source?: string) => Promise<void>;
   signOut: () => Promise<void>;
   loadProfile: (userId: string) => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
@@ -98,6 +140,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           data.avatar_url = googleAvatar;
         }
         set({ user: data as User, isAuthenticated: true });
+        if (typeof window !== 'undefined') {
+          const createdAtMs = data.created_at ? new Date(data.created_at).getTime() : 0;
+          const isWithinAttributionWindow =
+            createdAtMs > 0 && Date.now() - createdAtMs < 30 * 60 * 1000;
+          if (isWithinAttributionWindow && localStorage.getItem(REFERRAL_CODE_STORAGE_KEY)) {
+            await get().claimPendingReferralAttribution(undefined, data.signup_source || 'web_oauth');
+          }
+        }
         return;
       }
 
@@ -123,6 +173,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const role: UserRole = metaRole || (storedRole && validOAuthRoles.includes(storedRole) ? storedRole : 'student');
         const fullName = metadata.full_name || metadata.name || u.email?.split('@')[0] || 'Eagle User';
         const avatarUrl = metadata.avatar_url || metadata.picture || null;
+        const storedUtms = readStoredUtms();
 
         const newProfile = {
           id: userId,
@@ -134,6 +185,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           active_role: role,
           avatar_url: avatarUrl,
           signup_source: 'google_oauth',
+          ...storedUtms,
         };
 
         const { data: created, error: createError } = await supabase
@@ -155,6 +207,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         } else {
           set({ user: newProfile as unknown as User, isAuthenticated: true });
         }
+
+        await get().claimPendingReferralAttribution(undefined, 'google_oauth');
       }
     } catch (e) {
       console.warn('Load profile error:', e);
@@ -210,7 +264,49 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signUp: async (email: string, password: string, fullName: string, phone: string, role: UserRole) => {
+  claimPendingReferralAttribution: async (explicitCode?: string | null, source?: string) => {
+    if (typeof window === 'undefined') return;
+    try {
+      const rawCode = explicitCode ?? localStorage.getItem(REFERRAL_CODE_STORAGE_KEY);
+      if (!rawCode) return;
+
+      const normalizedCode =
+        extractReferralCodeFromInput(rawCode) ?? normalizeReferralCode(rawCode);
+      if (!normalizedCode) {
+        localStorage.removeItem(REFERRAL_CODE_STORAGE_KEY);
+        localStorage.removeItem(REFERRAL_SOURCE_STORAGE_KEY);
+        return;
+      }
+
+      const activeSession =
+        get().session || (await supabase.auth.getSession()).data.session;
+      if (!activeSession?.user?.id) return;
+
+      const storedSource = localStorage.getItem(REFERRAL_SOURCE_STORAGE_KEY);
+      const resolvedSource = (source || storedSource || 'oauth_callback').trim();
+
+      const { error } = await supabase.rpc('claim_referral_attribution', {
+        p_referral_code: normalizedCode,
+        p_source: resolvedSource,
+      });
+
+      if (!error) {
+        localStorage.removeItem(REFERRAL_CODE_STORAGE_KEY);
+        localStorage.removeItem(REFERRAL_SOURCE_STORAGE_KEY);
+      }
+    } catch {
+      // Non-blocking fallback so auth flow never breaks
+    }
+  },
+
+  signUp: async (
+    email: string,
+    password: string,
+    fullName: string,
+    phone: string,
+    role: UserRole,
+    attribution?: SignUpAttribution
+  ) => {
     set({ isLoading: true });
     try {
       const normalizedPhone = normalizeEthiopianPhone(phone);
@@ -225,15 +321,46 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         if (rpcErr?.message?.includes('phone number is already')) throw rpcErr;
       }
 
+      let rawCode = attribution?.referralCode ?? null;
+      let storedSource: string | null = null;
+      if (!rawCode && typeof window !== 'undefined') {
+        try {
+          rawCode = localStorage.getItem(REFERRAL_CODE_STORAGE_KEY);
+          storedSource = localStorage.getItem(REFERRAL_SOURCE_STORAGE_KEY);
+        } catch {}
+      }
+
+      const normalizedReferralCode =
+        extractReferralCodeFromInput(rawCode) ?? normalizeReferralCode(rawCode);
+      const storedUtms = readStoredUtms();
+
+      const metadataPayload: Record<string, string> = {
+        full_name: fullName.trim(),
+        phone: normalizedPhone,
+        role,
+        signup_source: attribution?.signupSource || storedSource || 'web_email',
+      };
+
+      if (normalizedReferralCode) {
+        metadataPayload.referral_code = normalizedReferralCode;
+      }
+      const utmSource = attribution?.utmSource || storedUtms.utm_source;
+      const utmMedium = attribution?.utmMedium || storedUtms.utm_medium;
+      const utmCampaign = attribution?.utmCampaign || storedUtms.utm_campaign;
+      const utmContent = attribution?.utmContent || storedUtms.utm_content;
+      const firstLandingUrl = attribution?.firstLandingUrl || storedUtms.first_landing_url;
+
+      if (utmSource) metadataPayload.utm_source = utmSource;
+      if (utmMedium) metadataPayload.utm_medium = utmMedium;
+      if (utmCampaign) metadataPayload.utm_campaign = utmCampaign;
+      if (utmContent) metadataPayload.utm_content = utmContent;
+      if (firstLandingUrl) metadataPayload.first_landing_url = firstLandingUrl;
+
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
         options: {
-          data: {
-            full_name: fullName.trim(),
-            phone: normalizedPhone,
-            role,
-          },
+          data: metadataPayload,
         },
       });
       if (error) throw error;
@@ -241,6 +368,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ session: data.session, isAuthenticated: true });
         if (data.user?.id) {
           await get().loadProfile(data.user.id);
+          await get().claimPendingReferralAttribution(
+            normalizedReferralCode,
+            attribution?.signupSource || storedSource || 'web_email'
+          );
         }
         return { requiresEmailVerification: false };
       }

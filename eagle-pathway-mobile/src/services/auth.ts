@@ -3,7 +3,7 @@ import { User, UserRole } from '../types';
 import * as Linking from 'expo-linking';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
-import { normalizeEthiopianPhone } from '@eagle-pathway/shared';
+import { extractReferralCodeFromInput, normalizeEthiopianPhone, normalizeReferralCode } from '@eagle-pathway/shared';
 
 export interface SignupAttribution {
   referral_code?: string;
@@ -58,6 +58,15 @@ export const authService = {
       }
     }
 
+    const normalizedReferralCode =
+      extractReferralCodeFromInput(attribution.referral_code) ??
+      normalizeReferralCode(attribution.referral_code) ??
+      undefined;
+    const cleanAttribution: SignupAttribution = {
+      ...attribution,
+      referral_code: normalizedReferralCode,
+    };
+
     // No emailRedirectTo — verification uses a 6-digit code ({{ .Token }}), not a deep link.
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
@@ -67,7 +76,7 @@ export const authService = {
           full_name: fullName.trim(),
           phone: normalizedPhone,
           role,
-          ...attribution,
+          ...cleanAttribution,
         }
       }
     });
@@ -100,7 +109,7 @@ export const authService = {
     // If auto-confirm is enabled and we have a session, create profile immediately
     if (data.user && data.session) {
       try {
-        await this.createProfile(data.user.id, fullName, phone, role as any, email, attribution);
+        await this.createProfile(data.user.id, fullName, phone, role as any, email, cleanAttribution);
       } catch (e) {
         console.log('Profile creation failed or already exists:', e);
       }
@@ -144,6 +153,10 @@ export const authService = {
     attribution: SignupAttribution = {},
   ) {
     const cleanPhone = phone && phone.trim() ? normalizeEthiopianPhone(phone) : null;
+    const cleanReferralCode =
+      extractReferralCodeFromInput(attribution.referral_code) ??
+      normalizeReferralCode(attribution.referral_code) ??
+      null;
     const { data, error } = await supabase
       .from('users')
       .upsert(
@@ -155,7 +168,7 @@ export const authService = {
           roles: [role],         // legacy mirror — dropped in phase 2
           active_role: role,     // legacy mirror — dropped in phase 2
           email,
-          referral_code: attribution.referral_code || null,
+          referral_code: cleanReferralCode,
           signup_source: attribution.signup_source || null,
           utm_source: attribution.utm_source || null,
           utm_medium: attribution.utm_medium || null,
@@ -300,6 +313,35 @@ export const authService = {
     if (error) throw error;
     // Best-effort local sign-out; the server session is already invalid.
     await supabase.auth.signOut().catch(() => {});
+  },
+
+  async claimReferralAttribution(
+    referralCode?: string | null,
+    source = 'oauth_callback',
+  ): Promise<{ assigned: boolean; referral_id?: string; referral_code?: string; reason?: string | null }> {
+    const code = extractReferralCodeFromInput(referralCode) ?? normalizeReferralCode(referralCode);
+    if (!code) {
+      return { assigned: false, reason: 'invalid_code' };
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('claim_referral_attribution', {
+        p_referral_code: code,
+        p_source: source,
+      });
+      if (error) {
+        return { assigned: false, reason: 'rpc_error' };
+      }
+      const payload = (data && typeof data === 'object' ? data : {}) as Record<string, any>;
+      return {
+        assigned: Boolean(payload.assigned),
+        referral_id: typeof payload.referral_id === 'string' ? payload.referral_id : undefined,
+        referral_code: typeof payload.referral_code === 'string' ? payload.referral_code : code,
+        reason: payload.reason ?? null,
+      };
+    } catch {
+      return { assigned: false, reason: 'rpc_error' };
+    }
   },
 
   async getSession() {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getErrorMessage } from '@/utils/errorHandler';
 import type { UserRole } from '@eagle-pathway/shared';
 import {
   validatePhone,
@@ -12,6 +13,8 @@ import {
   validateEmail,
   detectEmailTypo,
   validatePasswordStrength,
+  extractReferralCodeFromInput,
+  normalizeReferralCode,
 } from '@eagle-pathway/shared';
 import { PasswordStrengthMeter } from '@/components/ui/PasswordStrengthMeter';
 import {
@@ -28,6 +31,8 @@ import {
   BookOpen,
   HeartHandshake,
   Building2,
+  Gift,
+  CheckCircle2,
 } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -36,15 +41,119 @@ export default function RegisterPage() {
   const signInWithGoogle = useAuthStore((state) => state.signInWithGoogle);
 
   const [role, setRole] = useState<UserRole>('student');
+  const [referralInput, setReferralInput] = useState('');
+  const [referralFromLink, setReferralFromLink] = useState(false);
+  const [utmData, setUtmData] = useState<{
+    signupSource?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+    utmContent?: string;
+    firstLandingUrl?: string;
+  }>({});
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const paramRole = new URLSearchParams(window.location.search).get('role');
-      if (paramRole === 'tutor' || paramRole === 'parent' || paramRole === 'student') {
-        setRole(paramRole);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const paramRole = params.get('role');
+    if (
+      paramRole === 'tutor' ||
+      paramRole === 'parent' ||
+      paramRole === 'student' ||
+      paramRole === 'company'
+    ) {
+      setRole(paramRole);
+    }
+
+    const utmSource = params.get('utm_source')?.trim() || undefined;
+    const utmMedium = params.get('utm_medium')?.trim() || undefined;
+    const utmCampaign = params.get('utm_campaign')?.trim() || undefined;
+    const utmContent = params.get('utm_content')?.trim() || undefined;
+    const explicitSource = params.get('source')?.trim() || undefined;
+    const firstLandingUrl = window.location.href;
+
+    if (utmSource || utmMedium || utmCampaign || utmContent) {
+      const utmPayload = {
+        utm_source: utmSource || '',
+        utm_medium: utmMedium || '',
+        utm_campaign: utmCampaign || '',
+        utm_content: utmContent || '',
+        first_landing_url: firstLandingUrl,
+      };
+      try {
+        localStorage.setItem('eagle_referral_utms', JSON.stringify(utmPayload));
+      } catch {}
+    }
+
+    const rawRef = params.get('ref') || params.get('referral_code');
+    const urlCode = extractReferralCodeFromInput(rawRef);
+    const clickSource = explicitSource || utmSource || 'link';
+
+    setUtmData({
+      signupSource: explicitSource || (urlCode ? 'referral_link' : undefined),
+      utmSource,
+      utmMedium,
+      utmCampaign,
+      utmContent,
+      firstLandingUrl,
+    });
+
+    if (urlCode) {
+      setReferralInput(urlCode);
+      setReferralFromLink(true);
+      try {
+        localStorage.setItem('eagle_referral_code', urlCode);
+        localStorage.setItem('eagle_referral_source', clickSource);
+      } catch {}
+
+      const dedupeKey = `eagle_ref_click_${urlCode}`;
+      let alreadyRecorded = false;
+      try {
+        alreadyRecorded = sessionStorage.getItem(dedupeKey) === '1';
+      } catch {}
+
+      if (!alreadyRecorded) {
+        try {
+          sessionStorage.setItem(dedupeKey, '1');
+        } catch {}
+        void Promise.resolve(
+          supabase.rpc('record_referral_click', {
+            p_code: urlCode,
+            p_source: clickSource,
+          })
+        ).catch(() => {});
       }
+    } else {
+      try {
+        const storedCode = normalizeReferralCode(localStorage.getItem('eagle_referral_code'));
+        if (storedCode) {
+          setReferralInput(storedCode);
+        }
+      } catch {}
     }
   }, []);
+
+  const resolvedReferralCode =
+    extractReferralCodeFromInput(referralInput) ?? normalizeReferralCode(referralInput);
+
+  const handleReferralInputChange = (value: string) => {
+    setReferralInput(value);
+    setReferralFromLink(false);
+    if (typeof window === 'undefined') return;
+    try {
+      const trimmed = value.trim();
+      if (!trimmed) {
+        localStorage.removeItem('eagle_referral_code');
+        localStorage.removeItem('eagle_referral_source');
+        return;
+      }
+      const extracted = extractReferralCodeFromInput(trimmed) ?? normalizeReferralCode(trimmed);
+      if (extracted) {
+        localStorage.setItem('eagle_referral_code', extracted);
+        localStorage.setItem('eagle_referral_source', 'manual');
+      }
+    } catch {}
+  };
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -75,10 +184,21 @@ export default function RegisterPage() {
       if (error) throw error;
       if (data.session?.user?.id) {
         await useAuthStore.getState().loadProfile(data.session.user.id);
+        await useAuthStore
+          .getState()
+          .claimPendingReferralAttribution(resolvedReferralCode, 'email_otp');
       }
-      router.push(role === 'tutor' ? '/profile#tutor-details' : '/dashboard');
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Verification failed. Please check the code and try again.');
+      router.push(
+        role === 'tutor'
+          ? '/profile#tutor-details'
+          : role === 'company'
+          ? '/company-profile'
+          : '/dashboard'
+      );
+    } catch (err: unknown) {
+      setErrorMsg(
+        getErrorMessage(err, 'Verification failed. Please check the code and try again.')
+      );
     } finally {
       setVerifyingOtp(false);
     }
@@ -121,11 +241,27 @@ export default function RegisterPage() {
       return;
     }
 
+    if (referralInput.trim() && !resolvedReferralCode) {
+      setErrorMsg(
+        'Please enter a valid referral code (4-16 letters/numbers) or leave the referral field blank.'
+      );
+      return;
+    }
+
     const normalizedPhone = normalizeEthiopianPhone(phone);
 
     setLoading(true);
     try {
-      const res = await signUp(email, password, fullName, normalizedPhone, role);
+      const res = await signUp(email, password, fullName, normalizedPhone, role, {
+        referralCode: resolvedReferralCode,
+        signupSource:
+          utmData.signupSource || (resolvedReferralCode ? 'referral_manual' : 'web_email'),
+        utmSource: utmData.utmSource,
+        utmMedium: utmData.utmMedium,
+        utmCampaign: utmData.utmCampaign,
+        utmContent: utmData.utmContent,
+        firstLandingUrl: utmData.firstLandingUrl,
+      });
       if (res?.requiresEmailVerification) {
         setAwaitingOtp(true);
       } else {
@@ -429,6 +565,31 @@ export default function RegisterPage() {
         </div>
 
         <PasswordStrengthMeter password={password} />
+
+        {/* Optional Referral Code */}
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider">
+              Referral Code <span className="font-normal text-slate-400">(Optional)</span>
+            </label>
+            {resolvedReferralCode && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                <CheckCircle2 size={11} />
+                <span>{referralFromLink ? 'Invite Link Applied' : 'Code Ready'}: {resolvedReferralCode}</span>
+              </span>
+            )}
+          </div>
+          <div className="relative">
+            <Gift size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#C9A84C]" />
+            <input
+              type="text"
+              value={referralInput}
+              onChange={(e) => handleReferralInputChange(e.target.value)}
+              placeholder="Enter code or paste invite link (optional)"
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2A5B]/20 focus:border-[#0B2A5B] transition-all uppercase"
+            />
+          </div>
+        </div>
 
         <button
           type="submit"

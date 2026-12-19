@@ -351,6 +351,29 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
           <Ionicons name="arrow-forward-circle" size={28} color="#2563EB" />
         </TouchableOpacity>
 
+        {/* Compact Refer & Earn Card */}
+        <TouchableOpacity
+          style={styles.referralCard}
+          onPress={() => router.push('/referrals')}
+          activeOpacity={0.88}
+        >
+          <View style={styles.referralIconWrap}>
+            <Ionicons name="gift-outline" size={22} color={Colors.goldDark} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.referralTitleRow}>
+              <Text style={styles.referralTitle}>Refer &amp; Earn 100 ETB</Text>
+              <View style={styles.referralPill}>
+                <Text style={styles.referralPillText}>TELEBIRR</Text>
+              </View>
+            </View>
+            <Text style={styles.referralSub}>
+              Invite other parents, tutors, or schools and withdraw rewards via Telebirr.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+        </TouchableOpacity>
+
         {/* Recent Child Applications Activity (if any) */}
         {!hasNoChildren && (
           <View style={{ marginTop: Spacing.xl }}>
@@ -743,6 +766,53 @@ const styles = StyleSheet.create({
   aiSub: {
     fontSize: 11,
     color: '#64748B',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  referralCard: {
+    marginHorizontal: Spacing.xl,
+    marginTop: Spacing.md,
+    backgroundColor: '#FFFBEB',
+    borderRadius: Radius['2xl'],
+    padding: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#FDE68A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  referralIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  referralTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  referralTitle: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+    color: '#0F172A',
+  },
+  referralPill: {
+    backgroundColor: Colors.gold,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  referralPillText: {
+    fontSize: 9,
+    fontWeight: Typography.bold,
+    color: Colors.blueDark,
+  },
+  referralSub: {
+    fontSize: 11,
+    color: '#78350F',
     marginTop: 2,
     lineHeight: 16,
   },

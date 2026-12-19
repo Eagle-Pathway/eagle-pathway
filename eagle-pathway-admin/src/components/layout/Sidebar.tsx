@@ -25,7 +25,8 @@ import {
   ChevronRight,
   ClipboardList,
   Building2,
-  FileCheck2
+  FileCheck2,
+  Gift
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -39,6 +40,7 @@ export default function Sidebar() {
   const [pendingDocCount, setPendingDocCount] = useState(0);
   const [pendingCareerAppCount, setPendingCareerAppCount] = useState(0);
   const [pendingCompanyCount, setPendingCompanyCount] = useState(0);
+  const [pendingReferralCount, setPendingReferralCount] = useState(0);
 
   async function fetchOperationalCounts() {
     if (!user) return;
@@ -53,6 +55,8 @@ export default function Sidebar() {
         { count: companyPendingProfiles },
         { count: companyPendingVacancies },
         { count: parentPendingJobs },
+        { count: pendingReferralRewards },
+        { count: pendingReferralPayouts },
       ] = await Promise.all([
         supabase.from('messages').select('*', { count: 'exact', head: true }).eq('recipient_id', user.id).eq('is_read', false),
         supabase.rpc('get_user_conversations', { p_user_id: user.id }),
@@ -63,6 +67,8 @@ export default function Sidebar() {
         supabase.from('companies').select('*', { count: 'exact', head: true }).eq('verification_status', 'pending'),
         supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).eq('poster_type', 'company').in('status', ['submitted', 'verified']),
         supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).or('poster_type.is.null,poster_type.neq.company').in('status', ['submitted', 'verified']),
+        supabase.from('referral_rewards').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('referral_payout_requests').select('*', { count: 'exact', head: true }).in('status', ['pending', 'approved']),
       ]);
 
       const totalUnread =
@@ -77,6 +83,7 @@ export default function Sidebar() {
       setPendingDocCount(docCount || 0);
       setPendingCareerAppCount(careerAppsCount || 0);
       setPendingCompanyCount((companyPendingProfiles || 0) + (companyPendingVacancies || 0));
+      setPendingReferralCount((pendingReferralRewards || 0) + (pendingReferralPayouts || 0));
     } catch (e) {
       console.warn('Sidebar operational counts fetch fallback:', e);
     }
@@ -98,6 +105,8 @@ export default function Sidebar() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'companies' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'documents' }, () => fetchOperationalCounts())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'job_applications' }, () => fetchOperationalCounts())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_rewards' }, () => fetchOperationalCounts())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_payout_requests' }, () => fetchOperationalCounts())
         .subscribe();
 
       const handleRefresh = () => fetchOperationalCounts();
@@ -105,6 +114,7 @@ export default function Sidebar() {
       window.addEventListener('tutor_count_updated', handleRefresh);
       window.addEventListener('company_count_updated', handleRefresh);
       window.addEventListener('tutor_jobs_count_updated', handleRefresh);
+      window.addEventListener('referral_count_updated', handleRefresh);
 
       return () => {
         supabase.removeChannel(channel);
@@ -112,6 +122,7 @@ export default function Sidebar() {
         window.removeEventListener('tutor_count_updated', handleRefresh);
         window.removeEventListener('company_count_updated', handleRefresh);
         window.removeEventListener('tutor_jobs_count_updated', handleRefresh);
+        window.removeEventListener('referral_count_updated', handleRefresh);
       };
     }
   }, [user]);
@@ -134,6 +145,7 @@ export default function Sidebar() {
     { name: 'Notifications', href: '/notifications', icon: Bell },
     { name: 'Chat', href: '/chat', icon: MessageSquare, badge: unreadCount, badgeColor: 'bg-red-500' },
     { name: 'Finance', href: '/finance', icon: DollarSign, badge: pendingFinanceCount, badgeColor: 'bg-emerald-600' },
+    { name: 'Referrals', href: '/referrals', icon: Gift, badge: pendingReferralCount, badgeColor: 'bg-amber-500' },
     { name: 'Settings', href: '/settings', icon: Settings2 },
   ];
 

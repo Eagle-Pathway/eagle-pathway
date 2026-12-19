@@ -17,6 +17,7 @@ import { PasswordStrengthMeter } from '@/components/PasswordStrengthMeter';
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { useAuthStore } from '@/store/authStore';
 import { authService } from '@/services/auth';
+import { referralsService } from '@/services/referrals';
 import { UserRole } from '@/types';
 import { showError, getErrorMessage } from '@/utils/errorHandler';
 import {
@@ -24,6 +25,8 @@ import {
   detectEmailTypo,
   normalizeEthiopianPhone,
   validatePhone,
+  extractReferralCodeFromInput,
+  normalizeReferralCode,
 } from '@eagle-pathway/shared';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,12 +87,23 @@ export default function SignupScreen() {
   }>();
 
   const verifyEmail = typeof params.verifyEmail === 'string' ? params.verifyEmail : '';
+  const incomingReferralParam =
+    typeof params.referral_code === 'string'
+      ? params.referral_code
+      : typeof params.ref === 'string'
+      ? params.ref
+      : '';
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState(verifyEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<UserRole>('student');
+  const [referralCodeInput, setReferralCodeInput] = useState(() => {
+    const parsed = extractReferralCodeFromInput(incomingReferralParam) ?? normalizeReferralCode(incomingReferralParam);
+    return parsed || '';
+  });
+  const recordedClickRef = useRef<string | null>(null);
   
   const emailRef = useRef<TextInput>(null);
   const phoneRef = useRef<TextInput>(null);
@@ -106,6 +120,25 @@ export default function SignupScreen() {
     const t = setTimeout(() => setResendCooldown((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    const normalized =
+      extractReferralCodeFromInput(incomingReferralParam) ??
+      normalizeReferralCode(incomingReferralParam);
+    if (!normalized) return;
+
+    setReferralCodeInput((prev) => prev || normalized);
+    referralsService.savePendingReferralCode(normalized).catch(() => {});
+
+    if (recordedClickRef.current !== normalized) {
+      recordedClickRef.current = normalized;
+      const source =
+        typeof params.source === 'string' && params.source.trim()
+          ? params.source.trim()
+          : 'mobile_signup';
+      referralsService.recordReferralClick(normalized, source).catch(() => {});
+    }
+  }, [incomingReferralParam, params.source]);
 
   // Clean Ethiopian phone number formatting
   const handlePhoneChange = (val: string) => {
@@ -150,10 +183,25 @@ export default function SignupScreen() {
       );
     }
 
+    const trimmedReferral = referralCodeInput.trim();
+    const resolvedReferralCode = trimmedReferral
+      ? extractReferralCodeFromInput(trimmedReferral) ?? normalizeReferralCode(trimmedReferral)
+      : null;
+    if (trimmedReferral && !resolvedReferralCode) {
+      return toast.warning(
+        'Invalid Referral Code',
+        'Referral codes are 4–16 letters or numbers, or you can leave this blank.',
+      );
+    }
+
     try {
-      const referralCode = params.referral_code || params.ref;
+      if (resolvedReferralCode) {
+        await referralsService.savePendingReferralCode(resolvedReferralCode);
+      } else {
+        await referralsService.clearPendingReferralCode();
+      }
       await signUp(email.trim(), password, fullName.trim(), normalizedPhone, role, {
-        referral_code: typeof referralCode === 'string' ? referralCode : undefined,
+        referral_code: resolvedReferralCode || undefined,
         signup_source: typeof params.source === 'string' ? params.source : typeof params.utm_source === 'string' ? params.utm_source : undefined,
         utm_source: typeof params.utm_source === 'string' ? params.utm_source : undefined,
         utm_medium: typeof params.utm_medium === 'string' ? params.utm_medium : undefined,
@@ -187,6 +235,14 @@ export default function SignupScreen() {
     if (code.trim().length < 6) return toast.warning('Invalid Code', 'Enter the 6-digit code from your email');
     try {
       await verifySignup(email.trim(), code.trim());
+      const pendingCode =
+        (referralCodeInput.trim()
+          ? extractReferralCodeFromInput(referralCodeInput) ?? normalizeReferralCode(referralCodeInput)
+          : null) || (await referralsService.getPendingReferralCode());
+      if (pendingCode) {
+        await authService.claimReferralAttribution(pendingCode, 'email_signup_verify').catch(() => {});
+        await referralsService.clearPendingReferralCode();
+      }
       setLoading(false);
       if (role === 'student') {
         router.replace('/onboarding');
@@ -343,17 +399,72 @@ export default function SignupScreen() {
             )}
           </View>
 
+          {/* Referral Code (Optional) */}
+          <View style={styles.fieldGroup}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.label}>Referral Code (Optional)</Text>
+              {Boolean(normalizeReferralCode(referralCodeInput)) && (
+                <View style={styles.referralAppliedBadge}>
+                  <Ionicons name="checkmark-circle" size={12} color={Colors.green} />
+                  <Text style={styles.referralAppliedText}>Applied</Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.inputContainer}>
+              <Ionicons name="gift-outline" size={18} color={Colors.textSecondary} style={styles.inputIcon} />
+              <TextInput
+                style={styles.textInput}
+                placeholder="e.g. EGL7K9P2"
+                value={referralCodeInput}
+                onChangeText={(val) => {
+                  const cleaned = val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+                  setReferralCodeInput(cleaned);
+                  if (!cleaned) {
+                    referralsService.clearPendingReferralCode().catch(() => {});
+                  } else if (normalizeReferralCode(cleaned)) {
+                    referralsService.savePendingReferralCode(cleaned).catch(() => {});
+                  }
+                }}
+                autoCapitalize="characters"
+                maxLength={16}
+                placeholderTextColor="#94A3B8"
+                returnKeyType="next"
+              />
+            </View>
+          </View>
+
           {/* One-Tap Google Sign In */}
           <TouchableOpacity
             style={[styles.googleBtn, isGoogleLoading && { opacity: 0.7 }]}
             disabled={isGoogleLoading || isLoading}
             onPress={async () => {
               if (isGoogleLoading) return;
+              const trimmedRef = referralCodeInput.trim();
+              const normalizedRef = trimmedRef
+                ? extractReferralCodeFromInput(trimmedRef) ?? normalizeReferralCode(trimmedRef)
+                : null;
+              if (trimmedRef && !normalizedRef) {
+                toast.warning(
+                  'Invalid Referral Code',
+                  'Referral codes are 4–16 letters or numbers, or leave the field blank.',
+                );
+                return;
+              }
               setIsGoogleLoading(true);
               try {
+                if (normalizedRef) {
+                  await referralsService.savePendingReferralCode(normalizedRef);
+                } else {
+                  await referralsService.clearPendingReferralCode();
+                }
                 const res = await signInWithGoogle(role);
                 // Only navigate directly if callback screen is NOT actively handling the navigation
                 if (res?.session && !res?.handledByCallback && useAuthStore.getState().isAuthenticated) {
+                  const pending = await referralsService.getPendingReferralCode();
+                  if (pending) {
+                    await authService.claimReferralAttribution(pending, 'oauth_callback').catch(() => {});
+                    await referralsService.clearPendingReferralCode();
+                  }
                   router.replace(role === 'tutor' ? '/profile/edit' : '/(tabs)/home');
                 }
               } catch (e: any) {
@@ -698,6 +809,20 @@ const styles = StyleSheet.create({
   loginHighlight: { 
     color: Colors.blue, 
     fontWeight: Typography.bold,
+  },
+  referralAppliedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.greenLight,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+  },
+  referralAppliedText: {
+    fontSize: 10,
+    fontWeight: Typography.bold,
+    color: Colors.green,
   },
   successContent: { 
     flex: 1, 

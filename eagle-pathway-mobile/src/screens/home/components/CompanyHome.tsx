@@ -226,6 +226,28 @@ export function CompanyHome({
               </TouchableOpacity>
             </View>
           </View>
+
+          <TouchableOpacity
+            style={s.referralCard}
+            onPress={() => router.push('/referrals')}
+            activeOpacity={0.88}
+          >
+            <View style={s.referralIconWrap}>
+              <Ionicons name="gift-outline" size={22} color={Colors.goldDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={s.referralTitleRow}>
+                <Text style={s.referralTitle}>Refer &amp; Earn 100 ETB</Text>
+                <View style={s.referralPill}>
+                  <Text style={s.referralPillText}>TELEBIRR</Text>
+                </View>
+              </View>
+              <Text style={s.referralSub}>
+                Invite tutors, partner agencies, or parents and cash out via Telebirr.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -399,5 +421,50 @@ const s = StyleSheet.create({
     color: Colors.white,
     fontSize: Typography.sm,
     fontWeight: Typography.bold,
+  },
+  referralCard: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 18,
+    padding: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#FDE68A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  referralIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  referralTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  referralTitle: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+    color: Colors.text,
+  },
+  referralPill: {
+    backgroundColor: Colors.gold,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  referralPillText: {
+    fontSize: 9,
+    fontWeight: Typography.bold,
+    color: Colors.blueDark,
+  },
+  referralSub: {
+    fontSize: 11,
+    color: '#78350F',
+    marginTop: 2,
+    lineHeight: 16,
   },
 });
