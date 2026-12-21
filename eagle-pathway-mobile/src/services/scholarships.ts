@@ -533,7 +533,7 @@ export const scholarshipsService = {
         score: 35,
         feedback: "Your essay is critically short. Top-tier scholarships look for depth and personal narrative that 150 words cannot capture.",
         suggestions: [
-          "Expand on your community involvement 🌍",
+          "Expand on your community involvement",
           "Clearly link your past academic achievements to the scholarship's mission",
           "Aim for at least 500 words to show serious commitment"
         ]
@@ -786,7 +786,7 @@ ${name}`;
         name: payload.name,
         organization: payload.organization,
         country: payload.country || payload.host_country || 'Global',
-        country_flag: payload.country_flag || '🌍',
+        country_flag: payload.country_flag || 'INTL',
         funding_details: payload.funding_details || 'Scholarship Opportunity',
         funding_type: payload.funding_type || 'fully_funded',
         deadline: payload.deadline,

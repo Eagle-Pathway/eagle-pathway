@@ -190,7 +190,7 @@ export default function CompanyDashboardPanel({
           <p className="text-xs text-slate-600 leading-relaxed">
             {company?.listing_payment_status === 'paid'
               ? 'Your one-time 999 ETB company listing fee is approved. You will not be charged again for vacancies.'
-              : 'Pay 999 ETB via Telebirr (0932508910) or CBE (1000272681353) and send your screenshot on Telegram (@eagle_tutorials_services).'}
+              : 'Pay 999 ETB via Telebirr (0932508910 — Genene) and send your screenshot on Telegram (@eagle_tutorials_services).'}
           </p>
           <Link
             href="/company-activation"

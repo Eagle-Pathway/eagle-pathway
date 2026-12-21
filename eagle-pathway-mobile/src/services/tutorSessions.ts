@@ -125,7 +125,7 @@ export const tutorSessionsService = {
       await supabase.from('notifications').insert({
         user_id: params.studentId,
         type: 'session_started',
-        title: 'Tutoring Session Started ⏱️',
+        title: 'Tutoring Session Started',
         body: 'Your tutor has clocked in to start the session. Tap to confirm.',
         data: { session_id: data.id },
       });
@@ -186,7 +186,7 @@ export const tutorSessionsService = {
       await supabase.from('notifications').insert({
         user_id: existing.student_id,
         type: 'session_ended',
-        title: 'Session Ended ⏱️',
+        title: 'Session Ended',
         body: `Session completed (${durationMinutes} mins). Tap to confirm clock-out.`,
         data: { session_id: data.id },
       });

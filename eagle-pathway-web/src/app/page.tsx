@@ -127,7 +127,7 @@ export default function LandingPage() {
     {
       id: 'turkiye-burslari',
       name: 'Türkiye Bursları Scholarship 2026',
-      country: 'Turkey 🇹🇷',
+      country: 'Turkey',
       category: 'asia',
       degreeType: 'all',
       funding: 'Fully Funded',
@@ -138,7 +138,7 @@ export default function LandingPage() {
     {
       id: 'stipendium-hungaricum',
       name: 'Stipendium Hungaricum Programme',
-      country: 'Hungary 🇭🇺',
+      country: 'Hungary',
       category: 'europe',
       degreeType: 'undergrad_grad',
       funding: '100% Full Ride',
@@ -149,7 +149,7 @@ export default function LandingPage() {
     {
       id: 'daad-germany',
       name: 'DAAD Helmut-Schmidt Programme',
-      country: 'Germany 🇩🇪',
+      country: 'Germany',
       category: 'europe',
       degreeType: 'graduate',
       funding: 'Full Ride + German Course',
@@ -160,7 +160,7 @@ export default function LandingPage() {
     {
       id: 'rhodes-oxford',
       name: 'Rhodes Scholarship at Oxford',
-      country: 'United Kingdom 🇬🇧',
+      country: 'United Kingdom',
       category: 'usa_uk',
       degreeType: 'graduate',
       funding: 'Fully Funded + Stipend',
@@ -171,7 +171,7 @@ export default function LandingPage() {
     {
       id: 'fulbright-usa',
       name: 'Fulbright Foreign Student Program',
-      country: 'United States 🇺🇸',
+      country: 'United States',
       category: 'usa_uk',
       degreeType: 'graduate',
       funding: 'Full Ride 100%',
@@ -182,7 +182,7 @@ export default function LandingPage() {
     {
       id: 'csc-china',
       name: 'Chinese Government Scholarship (CSC)',
-      country: 'China 🇨🇳',
+      country: 'China',
       category: 'asia',
       degreeType: 'all',
       funding: 'Fully Funded',
@@ -193,7 +193,7 @@ export default function LandingPage() {
     {
       id: 'gks-korea',
       name: 'Global Korea Scholarship (GKS)',
-      country: 'South Korea 🇰🇷',
+      country: 'South Korea',
       category: 'asia',
       degreeType: 'all',
       funding: 'Full Ride + Korean Training',
@@ -204,7 +204,7 @@ export default function LandingPage() {
     {
       id: 'swedish-institute',
       name: 'Swedish Institute Scholarships (SISGP)',
-      country: 'Sweden 🇸🇪',
+      country: 'Sweden',
       category: 'europe',
       degreeType: 'graduate',
       funding: 'Full Ride + SEK 12k/mo',
@@ -376,7 +376,7 @@ export default function LandingPage() {
     {
       question: 'What payment methods are supported for tutor sessions?',
       answer:
-        'We support Commercial Bank of Ethiopia (CBE) and Telebirr transfers. After transferring, send your screenshot on Telegram to @eagle_tutorials_services (or attach it in your portal) and our team will verify and confirm it manually.',
+        'We support Telebirr transfers (0932508910 — Genene). After transferring, send your screenshot on Telegram to @eagle_tutorials_services (or attach it in your portal) and our team will verify and confirm it manually.',
     },
     {
       question: 'How do parents link to their child’s account?',
@@ -452,33 +452,23 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 2. HERO SECTION WITH INTERACTIVE LIVE SEARCH & SHOWCASE */}
       {/* ========================================================= */}
-      <section className="relative pt-6 pb-12 md:pt-8 md:pb-16 xl:pt-10 xl:pb-16 overflow-hidden bg-gradient-to-b from-white via-slate-50/90 to-slate-100/70 border-b border-slate-200/80">
-        <div
-          className="absolute inset-0 opacity-[0.35] pointer-events-none"
-          style={{
-            backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-          }}
-        />
-        <div className="absolute -top-24 left-1/4 w-[680px] h-[420px] bg-gradient-to-r from-[#0B2A5B]/8 via-[#1E4D9B]/8 to-[#C9A84C]/12 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-1/6 w-[520px] h-[360px] bg-gradient-to-tr from-[#C9A84C]/10 via-amber-100/20 to-[#0B2A5B]/5 rounded-full blur-3xl pointer-events-none" />
-
+      <section className="relative pt-6 pb-12 md:pt-8 md:pb-16 xl:pt-10 xl:pb-16 overflow-hidden bg-[#F8FAFC] border-b border-slate-200">
         <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 relative z-10 space-y-8 xl:space-y-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start lg:items-stretch">
             {/* LEFT COLUMN: Editorial Headline, Value Props, Search & CTAs */}
             <div className="lg:col-span-7 text-center lg:text-left flex flex-col justify-between space-y-5 lg:pr-4">
               {/* Eyebrow Pill */}
               <div>
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-slate-200/90 text-slate-700 text-xs font-semibold shadow-xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Addis Ababa 🇪🇹 &amp; Worldwide • Verified Academic Gateway</span>
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs">
+                  <MapPin size={12} className="text-[#1E4D9B] shrink-0" />
+                  <span>Addis Ababa &amp; Worldwide • Verified Academic Gateway</span>
                 </div>
               </div>
 
               {/* Main Headline */}
               <h1 className="text-3xl sm:text-5xl xl:text-[3.5rem] font-black text-slate-900 tracking-tight leading-[1.08] max-w-3xl mx-auto lg:max-w-none lg:mx-0">
                 Soar to World-Class Universities with{' '}
-                <span className="bg-gradient-to-r from-[#0B2A5B] via-[#1E4D9B] to-[#C9A84C] bg-clip-text text-transparent">
+                <span className="text-[#1E4D9B]">
                   Expert Guidance
                 </span>{' '}
                 &amp; 1-on-1 Tutoring.
@@ -497,24 +487,26 @@ export default function LandingPage() {
                       <button
                         type="button"
                         onClick={() => setHeroSearchType('scholarships')}
-                        className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
                           heroSearchType === 'scholarships'
                             ? 'bg-slate-900 text-white shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        🎓 Scholarships
+                        <GraduationCap size={13} />
+                        <span>Scholarships</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setHeroSearchType('tutors')}
-                        className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
                           heroSearchType === 'tutors'
                             ? 'bg-slate-900 text-white shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        👨‍🏫 Tutors
+                        <Users size={13} />
+                        <span>Tutors</span>
                       </button>
                     </div>
                   </div>
@@ -581,14 +573,18 @@ export default function LandingPage() {
                   className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition-all shadow-xs flex items-center justify-center gap-2"
                 >
                   <Smartphone size={15} className="text-[#C9A84C]" />
-                  <span>Get Android App (5.0★)</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span>Get Android App (5.0</span>
+                    <Star size={12} className="fill-amber-400 text-amber-400" />
+                    <span>)</span>
+                  </span>
                 </a>
 
                 <Link
                   href="/request-tutor"
-                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-semibold hover:bg-amber-100 transition-all flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white border border-slate-300 text-[#0B2A5B] text-xs sm:text-sm font-semibold hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
                 >
-                  <Sparkles size={15} className="text-amber-600" />
+                  <BookOpen size={15} className="text-[#1E4D9B]" />
                   <span>Request Home Tutor</span>
                 </Link>
               </div>
@@ -596,17 +592,15 @@ export default function LandingPage() {
 
             {/* RIGHT COLUMN: Auto-Scrolling Verified Scholarships & Tutors Showcase */}
             <div className="lg:col-span-5 flex">
-              <div className="bg-white/85 backdrop-blur-md rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xl shadow-slate-200/70 flex flex-col justify-between gap-3.5 w-full min-w-0">
+              <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3.5 w-full min-w-0">
                 {/* 1. Auto-Scrolling Verified Scholarships Carousel */}
                 <div
-                  className="bg-gradient-to-br from-[#0B2A5B] via-slate-900 to-[#133875] text-white rounded-2xl p-5 shadow-md relative overflow-hidden"
+                  className="bg-[#0B2A5B] text-white rounded-2xl p-5 shadow-xs relative overflow-hidden"
                   onMouseEnter={() => setPauseScholarships(true)}
                   onMouseLeave={() => setPauseScholarships(false)}
                 >
-                  <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-[#C9A84C]/20 blur-2xl pointer-events-none" />
-
                   <div className="flex items-center justify-between gap-2 mb-3 relative z-10">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[#F2D37A] text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-blue-100 text-[11px] font-bold">
                       <Globe size={12} />
                       <span>Listed Scholarships ({heroScholarships.length})</span>
                     </span>
@@ -648,7 +642,7 @@ export default function LandingPage() {
                       {heroScholarships.map((item) => (
                         <div key={item.id} className="w-full shrink-0 pr-0.5">
                           <div className="flex items-center gap-2 mb-2">
-                            <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/20 px-2 py-0.5 rounded-full truncate max-w-[160px]">
+                            <span className="text-[11px] font-semibold text-blue-100 bg-white/15 border border-white/15 px-2 py-0.5 rounded-full truncate max-w-[160px]">
                               {item.funding}
                             </span>
                             <span className="text-[11px] text-slate-300 truncate">
@@ -667,7 +661,7 @@ export default function LandingPage() {
                             </span>
                             <Link
                               href={item.href}
-                              className="inline-flex items-center gap-1 text-xs font-bold text-[#F2D37A] hover:text-white shrink-0 transition-colors"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-white hover:text-blue-200 shrink-0 transition-colors"
                             >
                               <span>Explore</span>
                               <ArrowRight size={13} />
@@ -688,7 +682,7 @@ export default function LandingPage() {
                           aria-label={`View scholarship ${idx + 1}`}
                           className={`h-1.5 rounded-full transition-all ${
                             idx === safeScholarshipIdx
-                              ? 'w-5 bg-[#F2D37A]'
+                              ? 'w-5 bg-white'
                               : 'w-1.5 bg-white/30 hover:bg-white/50'
                           }`}
                         />
@@ -936,22 +930,26 @@ export default function LandingPage() {
           <div className="flex justify-center">
             <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/70 w-max">
               {[
-                { id: 'students', label: 'For Students 👨‍🎓' },
-                { id: 'tutors', label: 'For Tutors 👨‍🏫' },
-                { id: 'parents', label: 'For Parents 👨‍👩‍👧' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                    activeTab === tab.id
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+                { id: 'students', label: 'For Students', icon: GraduationCap },
+                { id: 'tutors', label: 'For Tutors', icon: BookOpen },
+                { id: 'parents', label: 'For Parents', icon: Users },
+              ].map((tab) => {
+                const TabIcon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      activeTab === tab.id
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <TabIcon size={14} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1020,7 +1018,7 @@ export default function LandingPage() {
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="p-2.5 rounded-lg bg-blue-50/50 border border-blue-100">
                       <div className="font-bold text-brand-blue">Target Country</div>
-                      <div className="text-slate-500 text-[11px] mt-0.5">Germany 🇩🇪 / DAAD</div>
+                      <div className="text-slate-500 text-[11px] mt-0.5">Germany / DAAD</div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-100">
                       <div className="font-bold text-amber-900">Application Deadline</div>
@@ -1041,7 +1039,7 @@ export default function LandingPage() {
                     Teach Motivated Scholars &amp; Earn on Your Own Schedule
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Set your own hourly fees in ETB, receive student booking requests in Addis Ababa or teach online worldwide, and withdraw earnings directly to CBE or Telebirr.
+                    Set your own hourly fees in ETB, receive student booking requests in Addis Ababa or teach online worldwide, and withdraw earnings directly to Telebirr or your bank account.
                   </p>
 
                   <div className="space-y-2.5">
@@ -1049,7 +1047,7 @@ export default function LandingPage() {
                       'Set your own hourly rate (500 – 1,500+ ETB/hr) & teaching subjects',
                       'Browse open student tutoring requests across Addis Ababa neighborhoods',
                       'Conduct interactive sessions online with built-in Google Meet rooms',
-                      'Guaranteed payments: 24-hour payouts via Commercial Bank of Ethiopia & Telebirr',
+                      'Guaranteed payments: 24-hour payouts via Telebirr & bank transfers',
                       'Access free teaching toolkits, pedagogy guides, and graduate scholarship mentors',
                     ].map((feature, i) => (
                       <div key={i} className="flex items-start gap-2 text-xs text-slate-700">
@@ -1087,7 +1085,7 @@ export default function LandingPage() {
                       <div className="text-[11px] text-slate-400 mt-0.5">Available for instant withdrawal</div>
                     </div>
                     <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-xs font-semibold">
-                      Withdraw via CBE / Telebirr
+                      Withdraw via Telebirr / Bank
                     </span>
                   </div>
 
@@ -1186,28 +1184,26 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 4. INTERACTIVE "TRY EAGLE AI" LIVE DEMO WIDGET */}
       {/* ========================================================= */}
-      <section id="ai-suite" className="py-16 md:py-24 bg-slate-900 text-white relative overflow-hidden">
-        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-96 h-96 bg-[#C9A84C]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 relative z-10 space-y-10">
+      <section id="ai-suite" className="py-16 md:py-24 bg-[#F8FAFC] text-slate-900 border-y border-slate-200">
+        <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-10">
           <div className="text-center space-y-2 max-w-2xl mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[#C9A84C] text-xs font-bold border border-white/10">
-              <Sparkles size={13} />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#0B2A5B] text-xs font-semibold border border-slate-200 shadow-2xs">
+              <Sparkles size={13} className="text-[#1E4D9B]" />
               <span>Interactive Live Demo</span>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
               Test Eagle AI with Sample Statements of Purpose
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300">
+            <p className="text-xs sm:text-sm text-slate-600">
               Experience instant rubric evaluation calibrated to international scholarship selection boards.
             </p>
           </div>
 
           {/* Interactive Playground Widget */}
-          <div className="bg-slate-800/90 rounded-2xl border border-slate-700 p-6 md:p-8 shadow-2xl space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-700 pb-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 pb-4">
               <div>
-                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Select Sample Preset</p>
+                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Select Sample Preset</p>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                   {aiPresets.map((preset, idx) => (
                     <button
@@ -1217,10 +1213,10 @@ export default function LandingPage() {
                         setAiPresetIndex(idx);
                         setAiShowResult(true);
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         aiPresetIndex === idx
-                          ? 'bg-[#C9A84C] text-slate-950 shadow-xs'
-                          : 'bg-slate-700/60 text-slate-300 hover:bg-slate-700'
+                          ? 'bg-[#0B2A5B] text-white shadow-2xs'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
                       {preset.tag}
@@ -1233,7 +1229,7 @@ export default function LandingPage() {
                 type="button"
                 onClick={handleSimulateAiReview}
                 disabled={isAiAnalyzing}
-                className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-xs flex items-center gap-1.5"
+                className="px-4 py-2 bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white font-semibold text-xs rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles size={14} className={isAiAnalyzing ? 'animate-spin' : ''} />
                 <span>{isAiAnalyzing ? 'Evaluating Rubric…' : 'Re-Analyze with Eagle AI'}</span>
@@ -1244,70 +1240,70 @@ export default function LandingPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: Sample Essay Text */}
               <div className="lg:col-span-7 space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="font-semibold text-white">{aiPresets[aiPresetIndex].title}</span>
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span className="font-semibold text-slate-900">{aiPresets[aiPresetIndex].title}</span>
                   <span>108 words</span>
                 </div>
-                <div className="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 text-xs text-slate-200 leading-relaxed font-serif italic">
+                <div className="bg-slate-50 rounded-xl p-5 border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed font-serif italic">
                   &quot;{aiPresets[aiPresetIndex].text}&quot;
                 </div>
               </div>
 
               {/* Right Column: AI Rubric Breakdown */}
-              <div className="lg:col-span-5 bg-slate-900/90 rounded-xl p-5 border border-slate-700/80 space-y-4">
+              <div className="lg:col-span-5 bg-slate-50/70 rounded-xl p-5 border border-slate-200 space-y-4">
                 {isAiAnalyzing ? (
                   <div className="py-12 text-center space-y-2">
-                    <Sparkles className="w-6 h-6 animate-spin text-[#C9A84C] mx-auto" />
-                    <p className="text-xs text-slate-300 font-semibold">Running multi-metric admissions rubric evaluation…</p>
+                    <Sparkles className="w-6 h-6 animate-spin text-[#1E4D9B] mx-auto" />
+                    <p className="text-xs text-slate-600 font-semibold">Running multi-metric admissions rubric evaluation…</p>
                   </div>
                 ) : aiShowResult ? (
                   <>
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                       <div>
-                        <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Overall Score</div>
-                        <div className="text-2xl font-black text-emerald-400">{aiPresets[aiPresetIndex].score} / 100</div>
+                        <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Overall Score</div>
+                        <div className="text-2xl font-black text-[#0B2A5B]">{aiPresets[aiPresetIndex].score} / 100</div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                         Top 5% Tier
                       </span>
                     </div>
 
-                    <div className="space-y-2 text-xs">
+                    <div className="space-y-2.5 text-xs">
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-slate-400 font-medium">
+                        <div className="flex justify-between text-[11px] text-slate-600 font-medium">
                           <span>Academic Fit</span>
-                          <span>{aiPresets[aiPresetIndex].metrics.content}%</span>
+                          <span className="font-semibold text-slate-900">{aiPresets[aiPresetIndex].metrics.content}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                          <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${aiPresets[aiPresetIndex].metrics.content}%` }} />
+                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div className="h-full bg-[#1E4D9B] rounded-full" style={{ width: `${aiPresets[aiPresetIndex].metrics.content}%` }} />
                         </div>
                       </div>
 
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-slate-400 font-medium">
+                        <div className="flex justify-between text-[11px] text-slate-600 font-medium">
                           <span>Personal Motivation</span>
-                          <span>{aiPresets[aiPresetIndex].metrics.motivation}%</span>
+                          <span className="font-semibold text-slate-900">{aiPresets[aiPresetIndex].metrics.motivation}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                          <div className="h-full bg-[#C9A84C] rounded-full" style={{ width: `${aiPresets[aiPresetIndex].metrics.motivation}%` }} />
+                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div className="h-full bg-slate-700 rounded-full" style={{ width: `${aiPresets[aiPresetIndex].metrics.motivation}%` }} />
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-slate-800/80 rounded-lg text-[11px] space-y-1.5 border border-slate-700">
-                      <div className="font-bold text-emerald-400 flex items-center gap-1">
+                    <div className="p-3 bg-emerald-50/70 rounded-lg text-[11px] space-y-1 border border-emerald-200/80">
+                      <div className="font-bold text-emerald-800 flex items-center gap-1">
                         <Check size={12} />
                         <span>Key Strength</span>
                       </div>
-                      <p className="text-slate-300 leading-relaxed">{aiPresets[aiPresetIndex].strength}</p>
+                      <p className="text-slate-700 leading-relaxed">{aiPresets[aiPresetIndex].strength}</p>
                     </div>
 
-                    <div className="p-3 bg-amber-500/10 rounded-lg text-[11px] space-y-1.5 border border-amber-500/20">
-                      <div className="font-bold text-[#C9A84C] flex items-center gap-1">
-                        <Sparkles size={12} />
+                    <div className="p-3 bg-white rounded-lg text-[11px] space-y-1 border border-slate-200">
+                      <div className="font-bold text-[#0B2A5B] flex items-center gap-1">
+                        <Sparkles size={12} className="text-[#1E4D9B]" />
                         <span>AI Polish Recommendation</span>
                       </div>
-                      <p className="text-slate-300 leading-relaxed">{aiPresets[aiPresetIndex].recommendation}</p>
+                      <p className="text-slate-600 leading-relaxed">{aiPresets[aiPresetIndex].recommendation}</p>
                     </div>
                   </>
                 ) : null}
@@ -1315,18 +1311,18 @@ export default function LandingPage() {
             </div>
 
             {/* CTAs to AI Suite */}
-            <div className="pt-2 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <span className="text-slate-400">Want to evaluate your own essay or practice mock interviews?</span>
+            <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="text-slate-500">Want to evaluate your own essay or practice mock interviews?</span>
               <div className="flex items-center gap-2">
                 <Link
                   href="/tools/sop"
-                  className="px-3.5 py-1.5 bg-[#C9A84C] hover:bg-[#DFBE60] text-slate-950 font-bold rounded-lg transition-colors"
+                  className="px-3.5 py-2 bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white font-semibold rounded-lg transition-colors"
                 >
                   Open SOP Evaluator →
                 </Link>
                 <Link
                   href="/tools/interview"
-                  className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg transition-colors"
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-lg border border-slate-200 transition-colors"
                 >
                   Mock Interview Simulator
                 </Link>
@@ -1370,23 +1366,27 @@ export default function LandingPage() {
               { id: 'undergraduate', label: 'Bachelor’s Degrees' },
               { id: 'graduate', label: 'Master’s & PhD' },
               { id: 'full_ride', label: '100% Fully Funded' },
-              { id: 'europe', label: 'Europe 🇪🇺' },
-              { id: 'usa_uk', label: 'USA & UK 🇺🇸🇬🇧' },
-              { id: 'asia', label: 'Asia 🇹🇷🇨🇳' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setScholarshipFilter(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                  scholarshipFilter === f.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200/80'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+              { id: 'europe', label: 'Europe', icon: Globe },
+              { id: 'usa_uk', label: 'USA & UK', icon: Globe },
+              { id: 'asia', label: 'Asia', icon: Globe },
+            ].map((f) => {
+              const FilterIcon = f.icon;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setScholarshipFilter(f.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                    scholarshipFilter === f.id
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200/80'
+                  }`}
+                >
+                  {FilterIcon && <FilterIcon size={12} />}
+                  <span>{f.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Scholarship Cards Grid */}
@@ -1398,7 +1398,10 @@ export default function LandingPage() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-xs font-bold text-slate-700">{s.country}</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <MapPin size={12} className="text-slate-400 shrink-0" />
+                      <span>{s.country}</span>
+                    </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                       {s.funding}
                     </span>
@@ -1659,7 +1662,7 @@ export default function LandingPage() {
             </div>
 
             <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-xs space-y-2">
-              <div className="w-10 h-10 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center mx-auto">
+              <div className="w-10 h-10 rounded-full bg-[#1E4D9B] text-white font-bold text-sm flex items-center justify-center mx-auto">
                 3
               </div>
               <h3 className="font-bold text-xs sm:text-sm text-slate-900">Master &amp; Soar</h3>
@@ -1676,11 +1679,9 @@ export default function LandingPage() {
       {/* ========================================================= */}
       <section className="py-16 md:py-24 bg-white border-b border-slate-200/80">
         <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12">
-          <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-[#0B2A5B] text-white rounded-2xl p-6 sm:p-10 shadow-xl relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="absolute right-0 top-0 w-80 h-80 bg-[#C9A84C]/15 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="lg:col-span-7 space-y-4 relative z-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#C9A84C] text-xs font-bold border border-white/10">
+          <div className="bg-[#0B2A5B] text-white rounded-2xl p-6 sm:p-10 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-blue-100 text-xs font-semibold border border-white/15">
                 <Smartphone size={14} />
                 <span>Multi-Platform Experience</span>
               </div>
@@ -1689,7 +1690,7 @@ export default function LandingPage() {
                 Experience on the Web or on Your Mobile Device
               </h2>
 
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+              <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed max-w-xl">
                 Stay updated on scholarship deadlines, communicate instantly with 1-on-1 tutors, and manage your admissions applications seamlessly on the web or via our native Android mobile app.
               </p>
 
@@ -1700,8 +1701,8 @@ export default function LandingPage() {
                   'Interactive Google Meet rooms on both desktop & mobile',
                   'Instant cloud synchronization across your phone & laptop',
                 ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs text-slate-200">
-                    <CheckCircle2 size={14} className="text-[#C9A84C] flex-shrink-0" />
+                  <div key={i} className="flex items-center gap-2 text-xs text-slate-100">
+                    <CheckCircle2 size={14} className="text-blue-200 flex-shrink-0" />
                     <span>{item}</span>
                   </div>
                 ))}
@@ -1712,7 +1713,7 @@ export default function LandingPage() {
                   href="https://play.google.com/store/apps/details?id=com.eaglepathway.app"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2"
+                  className="px-5 py-2.5 rounded-lg bg-white hover:bg-slate-100 text-[#0B2A5B] font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2"
                 >
                   <Smartphone size={16} />
                   <span>Download on Google Play</span>
@@ -1727,9 +1728,9 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-5 relative z-10 flex justify-center">
-              <div className="bg-slate-800/90 border border-slate-700 rounded-2xl p-5 shadow-2xl max-w-sm w-full space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-700 pb-2.5">
+            <div className="lg:col-span-5 flex justify-center">
+              <div className="bg-[#071D42] border border-white/15 rounded-2xl p-5 shadow-lg max-w-sm w-full space-y-3">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
                   <div className="flex items-center gap-2">
                     <Image
                       src="/brand/icon-light.svg"
@@ -1740,26 +1741,26 @@ export default function LandingPage() {
                     />
                     <span className="font-bold text-xs text-white">Eagle Pathway Mobile</span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-blue-100 border border-white/15">
                     Live on Play Store
                   </span>
                 </div>
 
                 <div className="space-y-2 text-xs">
-                  <div className="p-2.5 bg-slate-900/80 rounded-lg border border-slate-700/60 flex items-center justify-between">
-                    <span className="text-slate-300">Package:</span>
-                    <span className="font-mono text-[11px] text-[#C9A84C]">com.eaglepathway.app</span>
+                  <div className="p-2.5 bg-white/5 rounded-lg border border-white/10 flex items-center justify-between">
+                    <span className="text-blue-100/80">Package:</span>
+                    <span className="font-mono text-[11px] text-white">com.eaglepathway.app</span>
                   </div>
-                  <div className="p-2.5 bg-slate-900/80 rounded-lg border border-slate-700/60 flex items-center justify-between">
-                    <span className="text-slate-300">Ratings:</span>
-                    <div className="flex items-center gap-1 text-amber-400 font-bold">
+                  <div className="p-2.5 bg-white/5 rounded-lg border border-white/10 flex items-center justify-between">
+                    <span className="text-blue-100/80">Ratings:</span>
+                    <div className="flex items-center gap-1 text-amber-300 font-bold">
                       <Star size={11} fill="currentColor" />
                       <span>5.0 Star Rating</span>
                     </div>
                   </div>
-                  <div className="p-2.5 bg-slate-900/80 rounded-lg border border-slate-700/60 flex items-center justify-between">
-                    <span className="text-slate-300">Compatibility:</span>
-                    <span className="text-emerald-400 font-semibold">Android 8.0+ &amp; Web</span>
+                  <div className="p-2.5 bg-white/5 rounded-lg border border-white/10 flex items-center justify-between">
+                    <span className="text-blue-100/80">Compatibility:</span>
+                    <span className="text-white font-semibold">Android 8.0+ &amp; Web</span>
                   </div>
                 </div>
 
@@ -1767,9 +1768,9 @@ export default function LandingPage() {
                   href="https://play.google.com/store/apps/details?id=com.eaglepathway.app"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-2 rounded-lg bg-slate-900 hover:bg-black text-white font-semibold text-xs flex items-center justify-center gap-2 border border-slate-700"
+                  className="w-full py-2 rounded-lg bg-[#1E4D9B] hover:bg-[#2563EB] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Download size={13} className="text-[#C9A84C]" />
+                  <Download size={13} />
                   <span>Install From Google Play</span>
                 </a>
               </div>
@@ -1831,21 +1832,19 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 11. FINAL CONVERSION BANNER */}
       {/* ========================================================= */}
-      <section className="py-16 md:py-20 bg-slate-900 text-white text-center relative overflow-hidden">
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-[#C9A84C]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-5">
+      <section className="py-16 md:py-20 bg-[#0B2A5B] text-white text-center">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
           <h2 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
             Ready to Begin Your Educational Journey?
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-blue-100/85 max-w-xl mx-auto leading-relaxed">
             Join hundreds of Ethiopian scholars, certified educators, and families on Eagle Pathway today.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
               href="/register"
-              className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs shadow-xs transition-colors"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-white hover:bg-slate-100 text-[#0B2A5B] font-bold text-xs shadow-xs transition-colors"
             >
               Get Started Free Today
             </Link>
@@ -1862,7 +1861,7 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 12. COMPREHENSIVE FOOTER */}
       {/* ========================================================= */}
-      <footer className="bg-slate-950 text-white/70 py-14 text-xs border-t border-slate-900">
+      <footer className="bg-[#071D42] text-white/75 py-14 text-xs border-t border-white/10">
         <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
@@ -1896,7 +1895,7 @@ export default function LandingPage() {
             <ul className="space-y-1.5 text-slate-400 text-[11px]">
               <li><Link href="/register?role=tutor" className="hover:text-white">Apply to Teach (Educators)</Link></li>
               <li><Link href="/login" className="hover:text-white">Tutor Portal Sign In</Link></li>
-              <li><Link href="/earnings" className="hover:text-white">Tutor Earnings &amp; CBE Payouts</Link></li>
+              <li><Link href="/earnings" className="hover:text-white">Tutor Earnings &amp; Payouts</Link></li>
               <li><Link href="/parent/children" className="hover:text-white">Parent Portal &amp; Child Tracking</Link></li>
               <li><Link href="/resources" className="hover:text-white">Parent Admissions Guides</Link></li>
             </ul>
@@ -1920,7 +1919,7 @@ export default function LandingPage() {
                 href="https://play.google.com/store/apps/details?id=com.eaglepathway.app"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] text-center"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E4D9B] hover:bg-[#2563EB] text-white font-semibold text-[11px] text-center transition-colors"
               >
                 <Smartphone size={13} />
                 <span>Get App on Google Play</span>

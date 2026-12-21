@@ -39,7 +39,7 @@ export function TutorContractModal({
     setLoading(true);
     try {
       await onSign();
-      toast.success('Contract Signed! 📝', 'The tutoring responsibility agreement is active.');
+      toast.success('Contract Signed!', 'The tutoring responsibility agreement is active.');
       onClose();
     } catch (e: any) {
       toast.error('Signature Failed', e?.message || 'Could not save signature.');
@@ -65,8 +65,9 @@ export function TutorContractModal({
 
           {/* Subtitle Badge */}
           <View style={styles.partiesBadge}>
+            <Ionicons name="document-text-outline" size={14} color={Colors.blue} />
             <Text style={styles.partiesText}>
-              📄 Parties: <Text style={{ fontWeight: 'bold', color: Colors.blue }}>{tutorName}</Text> (Tutor) & <Text style={{ fontWeight: 'bold', color: Colors.blue }}>{studentName}</Text> ({roleName})
+              Parties: <Text style={{ fontWeight: 'bold', color: Colors.blue }}>{tutorName}</Text> (Tutor) & <Text style={{ fontWeight: 'bold', color: Colors.blue }}>{studentName}</Text> ({roleName})
             </Text>
           </View>
 
@@ -93,7 +94,7 @@ export function TutorContractModal({
             </TouchableOpacity>
 
             <Button
-              title={isSigned ? 'Contract Signed ✓' : `Sign as ${roleName}`}
+              title={isSigned ? 'Contract Signed' : `Sign as ${roleName}`}
               onPress={handleSign}
               loading={loading}
               disabled={isSigned || !agreed}
@@ -137,6 +138,9 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   partiesBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: '#F1F5F9',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -144,6 +148,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   partiesText: {
+    flex: 1,
     fontSize: Typography.xs,
     color: Colors.textSecondary,
   },

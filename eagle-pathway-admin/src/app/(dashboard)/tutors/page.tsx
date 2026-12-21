@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle, Wallet, Send } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle, Wallet, Send, X } from 'lucide-react';
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast, useConfirm } from '@/components/ui/Feedback';
@@ -81,7 +81,7 @@ export default function TutorsPage() {
   const [signedDocs, setSignedDocs] = useState<Record<string, string | null>>({});
   const [fastActivateTutor, setFastActivateTutor] = useState<TutorWithUser | null>(null);
   const [fastActivateUserUpdates, setFastActivateUserUpdates] = useState<Record<string, any> | null>(null);
-  const [fastActivateMethod, setFastActivateMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [fastActivateMethod, setFastActivateMethod] = useState<'telebirr'>('telebirr');
   const [fastActivateRef, setFastActivateRef] = useState('');
   const [fastActivating, setFastActivating] = useState(false);
   const [notifyingUnpaid, setNotifyingUnpaid] = useState(false);
@@ -138,7 +138,7 @@ export default function TutorsPage() {
   const handleNotifyUnpaidTutors = async () => {
     const ok = await confirm({
       title: `Notify ${unpaidCount} Unpaid Tutors?`,
-      message: `Send an in-app notification, mobile push notification, and email reminding all ${unpaidCount} unpaid tutors to complete their ${TUTOR_LISTING_FEE_ETB} ETB activation via Telebirr (0932508910), CBE (1000272681353), and Telegram (@eagle_tutorials_services).`,
+      message: `Send an in-app notification, mobile push notification, and email reminding all ${unpaidCount} unpaid tutors to complete their ${TUTOR_LISTING_FEE_ETB} ETB activation via Telebirr (0932508910) and Telegram (@eagle_tutorials_services).`,
       confirmLabel: 'Send Reminder Now',
     });
     if (!ok) return;
@@ -222,7 +222,7 @@ export default function TutorsPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to activate tutor listing.');
 
-      showToast('success', `${TUTOR_LISTING_FEE_ETB} ETB payment verified & tutor listing activated! 🎉`);
+      showToast('success', `${TUTOR_LISTING_FEE_ETB} ETB payment verified & tutor listing activated!`);
       setFastActivateTutor(null);
       setFastActivateUserUpdates(null);
       setFastActivateRef('');
@@ -253,7 +253,7 @@ export default function TutorsPage() {
       const resData = await res.json();
       if (!res.ok) throw new Error(resData.error || 'Failed to update tutor approval');
 
-      showToast('success', willBeVerified ? 'Tutor approved successfully! 🎉' : 'Tutor verification revoked.');
+      showToast('success', willBeVerified ? 'Tutor approved successfully!' : 'Tutor verification revoked.');
       window.dispatchEvent(new Event('tutor_count_updated'));
       await Promise.all([fetchTutors(), fetchTutorApplications()]);
     } catch (err: any) {
@@ -751,7 +751,7 @@ export default function TutorsPage() {
                                 setFastActivateRef('');
                               }}
                               disabled={actionLoading === tutor.user_id}
-                              title={`Confirm ${TUTOR_LISTING_FEE_ETB} ETB payment (Telebirr/CBE/Telegram) & activate tutor`}
+                              title={`Confirm ${TUTOR_LISTING_FEE_ETB} ETB payment (Telebirr / Telegram) & activate tutor`}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 transition-all shadow-xs disabled:opacity-50"
                             >
                               <Wallet className="w-3.5 h-3.5" /> Activate ({TUTOR_LISTING_FEE_ETB})
@@ -867,7 +867,9 @@ export default function TutorsPage() {
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-gray-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-gray-900">{selectedApp.tutor?.full_name}</h2>
-              <button onClick={() => setSelectedApp(null)} className="text-gray-400 hover:text-gray-600">✕</button>
+              <button onClick={() => setSelectedApp(null)} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Close application details">
+                <X className="w-5 h-5" />
+              </button>
             </div>
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-2 gap-4">
@@ -922,7 +924,7 @@ export default function TutorsPage() {
                   {selectedApp.status === 'pending' &&
                     tutors.find((t) => t.user_id === selectedApp.tutor_id)?.listing_payment_status !== 'paid' && (
                       <div className="mt-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
-                        This applicant has not been marked as paid yet. If you have verified their {TUTOR_LISTING_FEE_ETB} ETB transfer via Telegram (<strong>@eagle_tutorials_services</strong>), Telebirr, or CBE, click <strong>Confirm {TUTOR_LISTING_FEE_ETB} ETB &amp; Approve</strong> below to record payment, promote their account to Tutor, and approve this application in one step.
+                        This applicant has not been marked as paid yet. If you have verified their {TUTOR_LISTING_FEE_ETB} ETB transfer via Telegram (<strong>@eagle_tutorials_services</strong>) or Telebirr (0932508910), click <strong>Confirm {TUTOR_LISTING_FEE_ETB} ETB &amp; Approve</strong> below to record payment, promote their account to Tutor, and approve this application in one step.
                       </div>
                     )}
                   {selectedApp.rejection_reason && (
@@ -1027,7 +1029,7 @@ export default function TutorsPage() {
                 className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors"
                 aria-label="Close reject modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="px-6 py-4 space-y-2.5 overflow-y-auto flex-1">
@@ -1085,8 +1087,9 @@ export default function TutorsPage() {
                 <button
                   onClick={() => setInlineDocViewer(null)}
                   className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+                  aria-label="Close document viewer"
                 >
-                  ✕
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
@@ -1162,30 +1165,13 @@ export default function TutorsPage() {
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Channel</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFastActivateMethod('telebirr')}
-                    className={`py-2 rounded-xl border text-xs font-semibold ${
-                      fastActivateMethod === 'telebirr'
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                        : 'border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    Telebirr (0932508910)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFastActivateMethod('cbe')}
-                    className={`py-2 rounded-xl border text-xs font-semibold ${
-                      fastActivateMethod === 'cbe'
-                        ? 'border-purple-600 bg-purple-50 text-purple-800'
-                        : 'border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    CBE (1000272681353)
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setFastActivateMethod('telebirr')}
+                  className="w-full py-2 rounded-xl border text-xs font-semibold border-emerald-600 bg-emerald-50 text-emerald-800"
+                >
+                  Telebirr (0932508910 - Genene)
+                </button>
               </div>
 
               <div>

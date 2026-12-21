@@ -84,7 +84,7 @@ export function RequestTutorScreen() {
   // Step 2: 999 ETB Payment State
   const [activeJob, setActiveJob] = useState<ActiveMobileJobRequest | null>(null);
   const [creatingNew, setCreatingNew] = useState(false);
-  const [payMethod, setPayMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const payMethod = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
   const [receiptFile, setReceiptFile] = useState<{ uri: string; name: string } | null>(null);
   const [submittingPayment, setSubmittingPayment] = useState(false);
@@ -439,7 +439,7 @@ export function RequestTutorScreen() {
 
     const cleanRef = transactionRef.trim();
     if (!cleanRef && !receiptFile) {
-      toast.warning('Details Required', 'Enter your Telebirr/CBE transaction reference or attach your screenshot.');
+      toast.warning('Details Required', 'Enter your Telebirr transaction reference or attach your screenshot.');
       return;
     }
 
@@ -490,7 +490,7 @@ export function RequestTutorScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {isApprovedLive && payStatus === 'paid' ? (
             <View style={[styles.statusCard, { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' }]}>
-              <Text style={[styles.statusTitle, { color: '#065F46' }]}>Approved &amp; Published! 🎉</Text>
+              <Text style={[styles.statusTitle, { color: '#065F46' }]}>Approved &amp; Published!</Text>
               <Text style={[styles.statusBody, { color: '#047857' }]}>
                 Your {JOB_POST_APPROVAL_FEE_ETB} ETB payment is verified and your Grade {activeJob.grade} request is now live for verified tutors.
               </Text>
@@ -523,7 +523,7 @@ export function RequestTutorScreen() {
             <View style={[styles.statusCard, { backgroundColor: '#EFF6FF', borderColor: '#93C5FD' }]}>
               <Text style={[styles.statusTitle, { color: '#1E3A8A' }]}>One-Time Fee: {JOB_POST_APPROVAL_FEE_ETB} ETB</Text>
               <Text style={[styles.statusBody, { color: '#1E40AF' }]}>
-                Transfer {JOB_POST_APPROVAL_FEE_ETB} ETB via Telebirr or CBE below, then send your screenshot on Telegram ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) or attach it below for job approval.
+                Transfer {JOB_POST_APPROVAL_FEE_ETB} ETB via Telebirr below, then send your screenshot on Telegram ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) or attach it below for job approval.
               </Text>
             </View>
           )}
@@ -531,7 +531,7 @@ export function RequestTutorScreen() {
           {payStatus !== 'paid' && (
             <>
               <View style={styles.card}>
-                <Text style={styles.sectionHeader}>Official Payment Accounts</Text>
+                <Text style={styles.sectionHeader}>Official Payment Account</Text>
                 <View style={styles.accountBox}>
                   <View style={styles.accountRow}>
                     <Text style={styles.accountLabel}>Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name})</Text>
@@ -540,16 +540,6 @@ export function RequestTutorScreen() {
                     </TouchableOpacity>
                   </View>
                   <Text style={styles.accountNum}>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}</Text>
-                </View>
-
-                <View style={[styles.accountBox, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE' }]}>
-                  <View style={styles.accountRow}>
-                    <Text style={[styles.accountLabel, { color: '#5B21B6' }]}>CBE ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name})</Text>
-                    <TouchableOpacity onPress={() => copyAccount('CBE account', EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber)}>
-                      <Text style={[styles.copyLink, { color: '#5B21B6' }]}>Copy</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.accountNum}>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}</Text>
                 </View>
 
                 <TouchableOpacity
@@ -566,25 +556,16 @@ export function RequestTutorScreen() {
               <View style={styles.card}>
                 <Text style={styles.label}>Submit Receipt In-App (Optional)</Text>
                 <View style={[styles.modeRow, { marginBottom: 10 }]}>
-                  <TouchableOpacity
-                    style={[styles.modeBtn, payMethod === 'telebirr' && styles.modeBtnActive]}
-                    onPress={() => setPayMethod('telebirr')}
-                  >
-                    <Text style={[styles.modeBtnText, payMethod === 'telebirr' && styles.modeBtnTextActive]}>Telebirr</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modeBtn, payMethod === 'cbe' && styles.modeBtnActive]}
-                    onPress={() => setPayMethod('cbe')}
-                  >
-                    <Text style={[styles.modeBtnText, payMethod === 'cbe' && styles.modeBtnTextActive]}>CBE Bank</Text>
-                  </TouchableOpacity>
+                  <View style={[styles.modeBtn, styles.modeBtnActive]}>
+                    <Text style={[styles.modeBtnText, styles.modeBtnTextActive]}>Telebirr</Text>
+                  </View>
                 </View>
 
                 <TextInput
                   style={styles.input}
                   value={transactionRef}
                   onChangeText={setTransactionRef}
-                  placeholder={payMethod === 'telebirr' ? 'Ref ID (e.g. DHB2P3E7LW)' : 'Ref ID (e.g. FT26222VM9M4)'}
+                  placeholder="Ref ID (e.g. DHB2P3E7LW)"
                   placeholderTextColor={Colors.textSecondary}
                   editable={payStatus !== 'pending'}
                 />
@@ -811,7 +792,7 @@ export function RequestTutorScreen() {
               <View style={{ flex: 1, marginLeft: Spacing.sm }}>
                 <Text style={styles.bannerHeader}>Parent &amp; Student Request Form ({JOB_POST_APPROVAL_FEE_ETB} ETB Approval Fee)</Text>
                 <Text style={styles.bannerText}>
-                  Submit your student&apos;s details below, then pay the one-time {JOB_POST_APPROVAL_FEE_ETB} ETB verification fee (Telebirr/CBE + Telegram {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) for approval &amp; tutor matching.
+                  Submit your student&apos;s details below, then pay the one-time {JOB_POST_APPROVAL_FEE_ETB} ETB verification fee (Telebirr + Telegram {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) for approval &amp; tutor matching.
                 </Text>
               </View>
             </View>
@@ -975,10 +956,11 @@ export function RequestTutorScreen() {
               {selectedSubjects.map(sName => (
                 <TouchableOpacity
                   key={sName}
-                  style={[styles.pill, styles.pillActive]}
+                  style={[styles.pill, styles.pillActive, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}
                   onPress={() => toggleSubject(sName)}
                 >
-                  <Text style={[styles.pillText, styles.pillTextActive]}>{sName} ✕</Text>
+                  <Text style={[styles.pillText, styles.pillTextActive]}>{sName}</Text>
+                  <Ionicons name="close" size={13} color={Colors.white} />
                 </TouchableOpacity>
               ))}
 

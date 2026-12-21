@@ -510,7 +510,7 @@ describe('validateTelebirrPayoutInput', () => {
       valid: true,
       normalizedPhone: '0711223344',
     });
-    expect(validateTelebirrPayoutInput(150, 300, 100, '0932 508 910', 'Genene Tise')).toEqual({
+    expect(validateTelebirrPayoutInput(150, 300, 100, '0932 508 910', 'Dawit Bekele')).toEqual({
       valid: true,
       normalizedPhone: '0932508910',
     });

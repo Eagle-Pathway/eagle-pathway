@@ -49,7 +49,7 @@ export function ApplyScreen() {
     if (!user) return;
 
     toast.info(
-      'Inspirational Starter Outline 💡',
+      'Inspirational Starter Outline',
       'Direct copying of AI-generated content for official submissions is not allowed. Use this profile-customized outline as motivation & structure to write in your own authentic voice.'
     );
 
@@ -69,7 +69,7 @@ export function ApplyScreen() {
         } else {
           setSopContent(draft);
         }
-        toast.success('Starter Inserted! ✍️', 'Profile-customized SOP outline added to your draft.');
+        toast.success('Starter Inserted!', 'Profile-customized SOP outline added to your draft.');
       }
     } catch (e: any) {
       showError(e, 'Could Not Generate SOP');
@@ -146,7 +146,7 @@ export function ApplyScreen() {
         fileName: activeDocLabel,
       });
       setDocModalVisible(false);
-      toast.success('Link Saved! 📁', `${activeDocLabel} cloud document attached.`);
+      toast.success('Link Saved!', `${activeDocLabel} cloud document attached.`);
       loadDocuments(user.id);
     } catch (e: any) {
       showError(e, 'Failed to Save');
@@ -170,7 +170,7 @@ export function ApplyScreen() {
       // Clear local draft upon submission
       draftStore.clearApplicationDraft(scholarshipId);
 
-      toast.success('Application Submitted! 🎉', 'Your application is on its way to the review team.');
+      toast.success('Application Submitted!', 'Your application is on its way to the review team.');
 
       await rateAppService.recordDelightAction();
       const shouldPrompt = await rateAppService.shouldPrompt();
@@ -320,7 +320,7 @@ export function ApplyScreen() {
                     <Text style={[applyStyles.docName, !uploaded && { color: Colors.orange }]}>{doc}</Text>
                     <Text style={[applyStyles.docMeta, !uploaded && { color: Colors.orange }]}>
                       {uploaded 
-                        ? 'Google Drive Link Added ✓' 
+                        ? 'Google Drive Link Added' 
                         : 'Tap to add Google Drive Link — Required'}
                     </Text>
                   </View>
@@ -492,7 +492,7 @@ export function ApplyScreen() {
                     { color: validateCloudDocumentUrl(cloudUrlInput.trim()).isValid ? Colors.green : Colors.orange }
                   ]}>
                     {validateCloudDocumentUrl(cloudUrlInput.trim()).isValid 
-                      ? `${validateCloudDocumentUrl(cloudUrlInput.trim()).providerLabel || 'Cloud Link'} ✓` 
+                      ? `${validateCloudDocumentUrl(cloudUrlInput.trim()).providerLabel || 'Cloud Link'}` 
                       : 'Check Format'}
                   </Text>
                 </View>
@@ -522,7 +522,7 @@ export function ApplyScreen() {
                   const clip = await Clipboard.getStringAsync();
                   if (clip && clip.startsWith('http')) {
                     setCloudUrlInput(clip.trim());
-                    toast.success('Link Pasted! 📋', 'URL pasted from clipboard.');
+                    toast.success('Link Pasted!', 'URL pasted from clipboard.');
                   } else {
                     toast.warning('No Link in Clipboard', 'Please copy a valid document URL first.');
                   }
@@ -597,7 +597,7 @@ export function ApplyScreen() {
             params: { scholarshipId, applied: 'true' },
           });
         }}
-        title="Application Submitted! 🎉"
+        title="Application Submitted!"
         subtitle="Congratulations on taking this step! Please consider rating Eagle Pathway on Google Play — your review inspires other students to pursue their education dreams."
       />
     </SafeAreaView>

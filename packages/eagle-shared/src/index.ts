@@ -311,13 +311,6 @@ export const EAGLE_OFFICIAL_PAYMENT_CHANNELS = {
     accountNumber: '0932508910',
     label: 'Telebirr',
   },
-  cbe: {
-    bankName: 'Commercial Bank of Ethiopia (CBE)',
-    name: 'Genene Tise',
-    accountNumber: '1000272681353',
-    accountSuffix: '1353',
-    label: 'CBE Bank',
-  },
   telegram: {
     handle: '@eagle_tutorials_services',
     url: 'https://t.me/eagle_tutorials_services',
@@ -634,7 +627,7 @@ const COMPANY_ACTIVATION_COPY: Record<CompanyActivationDisplayState, { label: st
   },
   refunded: {
     label: 'Fee Refunded (Inactive)',
-    description: 'Your listing fee was refunded. Pay 999 ETB via Telebirr/CBE and message @eagle_tutorials_services to re-activate.',
+    description: 'Your listing fee was refunded. Pay 999 ETB via Telebirr and message @eagle_tutorials_services to re-activate.',
   },
   awaiting_profile_verification: {
     label: '999 ETB Paid · Awaiting Admin Review',
@@ -642,7 +635,7 @@ const COMPANY_ACTIVATION_COPY: Record<CompanyActivationDisplayState, { label: st
   },
   awaiting_payment: {
     label: 'Profile Verified · 999 ETB Fee Required',
-    description: 'Admin verified your profile. Pay 999 ETB via Telebirr (0932508910) or CBE (1000272681353) and send screenshot to @eagle_tutorials_services.',
+    description: 'Admin verified your profile. Pay 999 ETB via Telebirr (0932508910) and send screenshot to @eagle_tutorials_services.',
   },
   payment_pending: {
     label: 'Receipt Under Finance Review',
@@ -650,7 +643,7 @@ const COMPANY_ACTIVATION_COPY: Record<CompanyActivationDisplayState, { label: st
   },
   payment_failed: {
     label: 'Payment Not Verified',
-    description: 'Please send a clear 999 ETB Telebirr/CBE transfer screenshot to @eagle_tutorials_services on Telegram.',
+    description: 'Please send a clear 999 ETB Telebirr transfer screenshot to @eagle_tutorials_services on Telegram.',
   },
   pending_both: {
     label: 'Pending Verification & Fee',

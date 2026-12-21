@@ -34,7 +34,7 @@ export function SubmitScholarshipScreen() {
     organization: '',
     country: 'Global',
     host_country: '',
-    country_flag: '🌍',
+    country_flag: 'INTL',
     website_url: '',
     application_url: '',
 
@@ -139,7 +139,7 @@ export function SubmitScholarshipScreen() {
         organization: formData.organization.trim(),
         country: formData.host_country.trim() || formData.country || 'Global',
         host_country: formData.host_country.trim() || formData.country || 'Global',
-        country_flag: formData.country_flag || '🌍',
+        country_flag: formData.country_flag || 'INTL',
         funding_details: formData.funding_details || 'Fully Funded',
         funding_type: formData.funding_type,
         deadline: formData.deadline.trim() || new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0],

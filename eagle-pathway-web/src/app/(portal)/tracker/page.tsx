@@ -26,6 +26,8 @@ import {
   X,
   Check,
   TrendingUp,
+  ShieldCheck,
+  Mic,
 } from 'lucide-react';
 import { formatDate, differenceInDays, getDeadlineStatus } from '@/lib/date';
 import { TrackerBoardSkeleton } from '@/components/ui/Skeletons';
@@ -466,24 +468,27 @@ export default function ApplicationsTrackerPage() {
                           <div className="grid grid-cols-3 gap-1 pt-0.5">
                             <Link
                               href={`/tools/magic-draft?scholarshipName=${encodeURIComponent(appName)}&country=${encodeURIComponent(country)}`}
-                              className="px-1.5 py-1 rounded bg-white border border-slate-200 hover:border-brand-blue text-[10px] font-medium text-slate-700 text-center hover:text-brand-blue transition-colors truncate"
+                              className="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded bg-white border border-slate-200 hover:border-brand-blue text-[10px] font-medium text-slate-700 hover:text-brand-blue transition-colors truncate"
                               title="Generate SOP, Research Proposal, or Recommendation Packet"
                             >
-                              🪄 Draft
+                              <Wand2 size={11} className="shrink-0" />
+                              <span>Draft</span>
                             </Link>
                             <Link
                               href={`/tools/sop?scholarshipName=${encodeURIComponent(appName)}&appId=${encodeURIComponent(app.id)}`}
-                              className="px-1.5 py-1 rounded bg-white border border-slate-200 hover:border-brand-blue text-[10px] font-medium text-slate-700 text-center hover:text-brand-blue transition-colors truncate"
+                              className="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded bg-white border border-slate-200 hover:border-brand-blue text-[10px] font-medium text-slate-700 hover:text-brand-blue transition-colors truncate"
                               title="Audit Statement of Purpose with Selection Board AI"
                             >
-                              🛡️ Audit
+                              <ShieldCheck size={11} className="shrink-0" />
+                              <span>Audit</span>
                             </Link>
                             <Link
                               href={`/tools/interview?scholarshipName=${encodeURIComponent(appName)}`}
-                              className="px-1.5 py-1 rounded bg-white border border-slate-200 hover:border-brand-blue text-[10px] font-medium text-slate-700 text-center hover:text-brand-blue transition-colors truncate"
+                              className="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded bg-white border border-slate-200 hover:border-brand-blue text-[10px] font-medium text-slate-700 hover:text-brand-blue transition-colors truncate"
                               title="Simulate Scholarship Mock Interview"
                             >
-                              🎙️ Mock
+                              <Mic size={11} className="shrink-0" />
+                              <span>Mock</span>
                             </Link>
                           </div>
                         </div>
@@ -643,18 +648,18 @@ export default function ApplicationsTrackerPage() {
               {/* Modal Body */}
               <div className="p-5 overflow-y-auto space-y-5">
                 {/* Visual Readiness Gauge Card */}
-                <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-sm">
+                <div className="bg-[#0B2A5B] text-white rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-sm">
                   <div className="space-y-1.5 text-center sm:text-left">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-brand-gold px-2 py-0.5 rounded bg-brand-gold/10 border border-brand-gold/20 inline-block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-100 px-2 py-0.5 rounded bg-white/10 border border-white/15 inline-block">
                       Admissions Board Readiness
                     </span>
                     <h4 className="text-xl font-bold">{tone.label}</h4>
-                    <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
+                    <p className="text-xs text-blue-100/80 max-w-sm leading-relaxed">
                       Complete all 6 international deliverables to maximize selection board competitiveness before submitting.
                     </p>
                     {deadline && (
                       <div className={`text-xs font-semibold pt-1 flex items-center justify-center sm:justify-start gap-1.5 ${
-                        deadlineStatus?.isPassed ? 'text-rose-400' : 'text-amber-300'
+                        deadlineStatus?.isPassed ? 'text-rose-200' : 'text-blue-200'
                       }`}>
                         <Clock size={13} />
                         <span>

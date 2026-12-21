@@ -18,19 +18,9 @@ export interface VerificationAssertionResult {
   parsedData: ParsedReceipt;
 }
 
-const OFFICIAL_CBE_NAMES = [
-  'GENENE TISE MEKONEN',
-  'GENENE TISE',
-  'GENENE TISE MOKONA',
-  'GENENE TISE MEKONNEN',
-];
-
 const OFFICIAL_TELEBIRR_NAMES = [
   'GENENE',
 ];
-
-const OFFICIAL_CBE_SUFFIX = '1353';
-const OFFICIAL_CBE_FULL_ACCOUNT = '1000272681353';
 
 /**
  * Parses OCR/extracted text string from Ethiopian bank & telecom receipts
@@ -124,13 +114,13 @@ export function parseReceiptText(text: string): ParsedReceipt {
   }
 
   // 4. Extract Recipient Name & Account Suffix
-  // CBE Pattern Light: "... for Genene Tise Mekonen ETB-1353"
+  // CBE Pattern Light: "... for Abebe Kebede ETB-0001"
   const cbeLightRecipientMatch = cleanText.match(/\bfor\s+([A-Za-z\s]+?)\s+ETB-(\d{4})/i);
   if (cbeLightRecipientMatch) {
     recipientName = cbeLightRecipientMatch[1].trim();
     recipientAccount = cbeLightRecipientMatch[2].trim();
   } else {
-    // CBE Dark Pattern: "Recipient Name Genene Tise Mekonen"
+    // CBE Dark Pattern: "Recipient Name Abebe Kebede"
     const cbeDarkNameMatch = cleanText.match(/Recipient Name[:\s]*([^\n]+)/i);
     if (cbeDarkNameMatch) {
       recipientName = cbeDarkNameMatch[1].replace(/^[:\s]+/, '').trim();
@@ -148,7 +138,7 @@ export function parseReceiptText(text: string): ParsedReceipt {
       }
     }
 
-    // CBE Birr Pattern: "... for Genene Tise Mokona on 25 Jun ..."
+    // CBE Birr Pattern: "... for Abebe Kebede on 25 Jun ..."
     if (!recipientName) {
       const cbeBirrForMatch = cleanText.match(/\bfor\s+([A-Za-z\s]+?)\s+on\b/i);
       if (cbeBirrForMatch) {
@@ -175,14 +165,23 @@ export function parseReceiptText(text: string): ParsedReceipt {
  */
 export function assertReceiptValidity(
   parsed: ParsedReceipt,
-  expectedProvider: 'telebirr' | 'cbe',
+  expectedProvider: 'telebirr',
   expectedAmountEtb: number
 ): VerificationAssertionResult {
   if (!parsed.isValidReceiptLayout) {
     return {
       isValid: false,
       status: 'rejected',
-      reason: 'Uploaded image is not a valid Telebirr or CBE receipt screenshot.',
+      reason: 'Uploaded image is not a valid Telebirr receipt screenshot.',
+      parsedData: parsed,
+    };
+  }
+
+  if (parsed.provider !== 'unknown' && parsed.provider !== expectedProvider) {
+    return {
+      isValid: false,
+      status: 'rejected',
+      reason: 'Only Telebirr payments to 0932508910 (Genene) are accepted.',
       parsedData: parsed,
     };
   }
@@ -190,44 +189,18 @@ export function assertReceiptValidity(
   // 1. Recipient Assertion
   if (parsed.recipientName) {
     const normRecipient = parsed.recipientName.toUpperCase();
-    if (expectedProvider === 'telebirr') {
-      const isTelebirrOk = OFFICIAL_TELEBIRR_NAMES.some(name => normRecipient.includes(name));
-      if (!isTelebirrOk) {
-        return {
-          isValid: false,
-          status: 'rejected',
-          reason: `Receipt recipient is "${parsed.recipientName}". Expected official Telebirr account "Genene".`,
-          parsedData: parsed,
-        };
-      }
-    } else {
-      const isCbeNameOk = OFFICIAL_CBE_NAMES.some(name => normRecipient.includes(name));
-      const isCbeAccOk = parsed.recipientAccount ? parsed.recipientAccount.endsWith(OFFICIAL_CBE_SUFFIX) : false;
-      if (!isCbeNameOk && !isCbeAccOk) {
-        return {
-          isValid: false,
-          status: 'rejected',
-          reason: `Receipt recipient is "${parsed.recipientName}" ${parsed.recipientAccount ? `(Account: ${parsed.recipientAccount})` : ''}. Expected official CBE account "Genene Tise" (ETB-1353).`,
-          parsedData: parsed,
-        };
-      }
-    }
-  }
-
-  // 2. Account Suffix Assertion (if parsed)
-  if (parsed.recipientAccount && expectedProvider === 'cbe') {
-    const accClean = parsed.recipientAccount.replace(/[^0-9]/g, '');
-    if (accClean.length >= 4 && !accClean.endsWith(OFFICIAL_CBE_SUFFIX)) {
+    const isTelebirrOk = OFFICIAL_TELEBIRR_NAMES.some(name => normRecipient.includes(name));
+    if (!isTelebirrOk) {
       return {
         isValid: false,
         status: 'rejected',
-        reason: `Receipt recipient account is ETB-${accClean.slice(-4)} (Expected official CBE account ending in 1353).`,
+        reason: `Receipt recipient is "${parsed.recipientName}". Expected official Telebirr account "Genene".`,
         parsedData: parsed,
       };
     }
   }
 
-  // 3. Amount Assertion
+  // 2. Amount Assertion
   if (parsed.amount !== null && parsed.amount < expectedAmountEtb) {
     return {
       isValid: false,

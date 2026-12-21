@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
   X, Loader2, Image as ImageIcon, GraduationCap, Globe, FileText, Settings,
-  DollarSign, Briefcase, Languages, ShieldCheck, CheckSquare, Plus, Trash2
+  DollarSign, Briefcase, Languages, ShieldCheck, CheckSquare, Plus, Trash2,
+  AlertTriangle, Sprout, Map, MapPin
 } from 'lucide-react';
 import {
   ALL_COUNTRIES, REGIONS, expandRegionsToCountries, getDevelopingCountriesList,
@@ -102,7 +103,7 @@ export default function ScholarshipForm({ scholarship, onClose, onSuccess }: Sch
     name: scholarship?.name || '',
     organization: scholarship?.organization || '',
     country: scholarship?.country || '',
-    country_flag: scholarship?.country_flag || '🌍',
+    country_flag: scholarship?.country_flag || '',
     description: scholarship?.description || '',
     requirements: (scholarship?.requirements || []).join('\n'),
     website_url: scholarship?.website_url || '',
@@ -432,7 +433,12 @@ export default function ScholarshipForm({ scholarship, onClose, onSuccess }: Sch
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {error && <div className="p-4 bg-red-50 text-red-600 rounded-xl border border-red-100 text-sm flex items-center gap-2"><span className="text-lg">⚠️</span> {error}</div>}
+          {error && (
+            <div className="p-4 bg-red-50 text-red-600 rounded-xl border border-red-100 text-sm flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
           
           <form id="scholarship-form" onSubmit={handleSubmit} className="space-y-6">
             
@@ -464,7 +470,7 @@ export default function ScholarshipForm({ scholarship, onClose, onSuccess }: Sch
                       if (selected) setFormData(prev => ({ ...prev, country: selected.name, country_flag: selected.flag }));
                     }} required className="w-full px-4 py-2.5 text-sm rounded-xl border border-gray-200 bg-white">
                       <option value="">Select Destination Country</option>
-                      {ALL_COUNTRIES.map(c => <option key={c.name} value={c.name}>{c.flag} {c.name}</option>)}
+                      {ALL_COUNTRIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                     </select>
                   </div>
                 </div>
@@ -477,24 +483,28 @@ export default function ScholarshipForm({ scholarship, onClose, onSuccess }: Sch
                 <label className="block text-sm font-medium text-gray-700 mb-2">Eligible Nationalities Mode</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: 'all', label: '🌍 All Countries' },
-                    { id: 'developing_countries', label: '🌱 Developing Countries' },
-                    { id: 'regions', label: '🗺️ Specific Regions' },
-                    { id: 'specific_countries', label: '📍 Specific Countries' },
-                  ].map(m => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => handleNationalityModeChange(m.id)}
-                      className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer text-center ${
-                        formData.eligible_nationalities_mode === m.id
-                          ? 'bg-brand-blue text-white border-brand-blue shadow-xs'
-                          : 'bg-white text-gray-700 border-gray-200 hover:border-brand-blue/30'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
+                    { id: 'all', label: 'All Countries', icon: Globe },
+                    { id: 'developing_countries', label: 'Developing Countries', icon: Sprout },
+                    { id: 'regions', label: 'Specific Regions', icon: Map },
+                    { id: 'specific_countries', label: 'Specific Countries', icon: MapPin },
+                  ].map(m => {
+                    const Icon = m.icon;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleNationalityModeChange(m.id)}
+                        className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          formData.eligible_nationalities_mode === m.id
+                            ? 'bg-brand-blue text-white border-brand-blue shadow-xs'
+                            : 'bg-white text-gray-700 border-gray-200 hover:border-brand-blue/30'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{m.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -562,16 +572,13 @@ export default function ScholarshipForm({ scholarship, onClose, onSuccess }: Sch
                     {formData.eligible_countries.length === 0 ? (
                       <p className="text-xs text-gray-400 p-1 italic">No countries selected yet.</p>
                     ) : (
-                      formData.eligible_countries.map((cName: string) => {
-                        const cObj = ALL_COUNTRIES.find(x => x.name === cName);
-                        return (
+                      formData.eligible_countries.map((cName: string) => (
                           <span key={cName} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-white text-gray-800 border border-gray-200 rounded-lg shadow-2xs">
-                            <span>{cObj?.flag || '🌍'}</span>
+                            <Globe className="w-3 h-3 text-gray-400 shrink-0" />
                             <span>{cName}</span>
                             <button type="button" onClick={() => removeCountry(cName)} className="text-gray-400 hover:text-red-600 font-bold ml-1">×</button>
                           </span>
-                        );
-                      })
+                      ))
                     )}
                   </div>
                 </div>
@@ -935,11 +942,11 @@ export default function ScholarshipForm({ scholarship, onClose, onSuccess }: Sch
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Verification Status</label>
                   <select name="verification_status" value={formData.verification_status} onChange={handleChange} className="w-full px-4 py-2.5 text-sm rounded-xl border border-gray-200 bg-white font-semibold text-brand-blue">
-                    <option value="verified">🟢 Verified & Published</option>
-                    <option value="under_review">🟡 Under Review</option>
-                    <option value="draft">⚪ Draft</option>
-                    <option value="needs_info">⚠️ Needs More Info</option>
-                    <option value="rejected">🔴 Rejected</option>
+                    <option value="verified">Verified &amp; Published</option>
+                    <option value="under_review">Under Review</option>
+                    <option value="draft">Draft</option>
+                    <option value="needs_info">Needs More Info</option>
+                    <option value="rejected">Rejected</option>
                   </select>
                 </div>
                 <InputField label="Confidence Score (0-100)" name="confidence_score" value={formData.confidence_score} onChange={handleChange} type="number" placeholder="100" />

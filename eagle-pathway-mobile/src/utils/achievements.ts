@@ -28,15 +28,15 @@ export function computeAchievements(input: {
   });
 
   return [
-    make('profile', 'Profile Pro', 'Complete your academic profile', '🧑‍🎓', !!input.user && !isProfileIncomplete(input.user)),
-    make('first_app', 'First Step', 'Start your first application', '🎯', apps.length >= 1),
-    make('doc_upload', 'Paperwork Started', 'Upload your first document', '📄', docs.length >= 1),
-    make('doc_verified', 'Verified', 'Get a document approved', '✅', docs.some(d => d.status === 'approved')),
-    make('sop', 'Storyteller', 'Draft a statement of purpose', '✍️', apps.some(a => ((a.sop_content || '') as string).trim().length > 0)),
-    make('session', 'Coached', 'Book a tutoring session', '👨‍🏫', bookings.length >= 1),
-    make('submitted', 'Submitted', 'Submit an application', '🚀', apps.some(a => ['submitted', 'interview', 'accepted'].includes(a.status))),
-    make('prolific', 'Go-Getter', 'Have 3+ applications going', '🔥', apps.length >= 3),
-    make('accepted', 'Winner', 'Receive a scholarship offer', '🏆', apps.some(a => a.status === 'accepted')),
+    make('profile', 'Profile Pro', 'Complete your academic profile', 'person-circle-outline', !!input.user && !isProfileIncomplete(input.user)),
+    make('first_app', 'First Step', 'Start your first application', 'flag-outline', apps.length >= 1),
+    make('doc_upload', 'Paperwork Started', 'Upload your first document', 'document-text-outline', docs.length >= 1),
+    make('doc_verified', 'Verified', 'Get a document approved', 'checkmark-circle-outline', docs.some(d => d.status === 'approved')),
+    make('sop', 'Storyteller', 'Draft a statement of purpose', 'create-outline', apps.some(a => ((a.sop_content || '') as string).trim().length > 0)),
+    make('session', 'Coached', 'Book a tutoring session', 'school-outline', bookings.length >= 1),
+    make('submitted', 'Submitted', 'Submit an application', 'rocket-outline', apps.some(a => ['submitted', 'interview', 'accepted'].includes(a.status))),
+    make('prolific', 'Go-Getter', 'Have 3+ applications going', 'flame-outline', apps.length >= 3),
+    make('accepted', 'Winner', 'Receive a scholarship offer', 'trophy-outline', apps.some(a => a.status === 'accepted')),
   ];
 }
 

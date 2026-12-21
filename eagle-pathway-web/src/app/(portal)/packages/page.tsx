@@ -13,6 +13,7 @@ import {
   Send,
   Loader2,
   AlertCircle,
+  Star,
 } from 'lucide-react';
 import { getErrorMessage } from '@/utils/errorHandler';
 
@@ -168,8 +169,9 @@ function PackagesContent() {
             }`}
           >
             {tier.popular && (
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-brand-gold text-slate-950 text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
-                ★ Most Popular
+              <span className="inline-flex items-center gap-1 absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-brand-gold text-slate-950 text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
+                <Star size={10} className="fill-slate-950 text-slate-950" />
+                <span>Most Popular</span>
               </span>
             )}
 

@@ -126,7 +126,7 @@ export default function RootLayout() {
                 pendingUpdateReady.current = true;
                 Toast.show({
                   type: 'info',
-                  text1: 'Update Ready ✨',
+                  text1: 'Update Ready',
                   text2: 'Tap to refresh now or updates will apply on next launch.',
                   visibilityTime: 6000,
                   onPress: () => {

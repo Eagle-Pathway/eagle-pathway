@@ -62,7 +62,7 @@ function normalizeTargetDegree(degree?: string): string {
 }
 
 const COUNTRY_DROPDOWN_OPTIONS: DropdownOption[] = [
-  { label: 'Any Location / Open to All', value: 'Any Location', icon: '🌍' },
+  { label: 'Any Location / Open to All', value: 'Any Location', icon: 'ion:globe-outline' },
   ...COUNTRIES.map(c => ({ label: c.name, value: c.name, icon: c.flag })),
 ];
 
@@ -125,9 +125,12 @@ const SESSION_FORMAT_OPTIONS: DropdownOption[] = [
   { label: 'Flexible / Either', value: 'Flexible / Either' },
 ];
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+const Section = ({ title, icon, children }: { title: string; icon?: keyof typeof Ionicons.glyphMap; children: React.ReactNode }) => (
   <View style={editProfStyles.section}>
-    <Text style={editProfStyles.sectionTitle}>{title}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.md }}>
+      {icon ? <Ionicons name={icon} size={18} color={Colors.blue} /> : null}
+      <Text style={[editProfStyles.sectionTitle, { marginBottom: 0 }]}>{title}</Text>
+    </View>
     {children}
   </View>
 );
@@ -361,10 +364,10 @@ export function EditProfileScreen() {
     }
   };
 
-  // 🎓 Student Fields
+  // Student Fields
   const renderStudentFields = () => (
     <>
-      <Section title="Academic Status">
+      <Section title="Academic Status" icon="school-outline">
         <Dropdown
           label="Current Academic Level *"
           options={CURRENT_LEVEL_OPTIONS}
@@ -411,7 +414,7 @@ export function EditProfileScreen() {
         </View>
       </Section>
 
-      <Section title="Study Abroad & Language Goals">
+      <Section title="Study Abroad & Language Goals" icon="globe-outline">
         <Dropdown
           label="Target Countries *"
           options={COUNTRY_DROPDOWN_OPTIONS}
@@ -430,9 +433,13 @@ export function EditProfileScreen() {
               <Text style={editProfStyles.switchTitle}>IELTS / TOEFL Score</Text>
               <Text style={editProfStyles.switchSub}>Do you have test scores ready?</Text>
             </View>
-            <Text style={{ fontSize: 24 }} onPress={() => setFormData(f => ({ ...f, has_ielts: !f.has_ielts }))}>
-              {formData.has_ielts ? '✅' : '⬜'}
-            </Text>
+            <TouchableOpacity onPress={() => setFormData(f => ({ ...f, has_ielts: !f.has_ielts }))} activeOpacity={0.7}>
+              <Ionicons
+                name={formData.has_ielts ? 'checkbox' : 'square-outline'}
+                size={24}
+                color={formData.has_ielts ? Colors.blue : Colors.textSecondary}
+              />
+            </TouchableOpacity>
           </View>
         </View>
         <View style={editProfStyles.switchCard}>
@@ -441,14 +448,18 @@ export function EditProfileScreen() {
               <Text style={editProfStyles.switchTitle}>English Medium Instruction</Text>
               <Text style={editProfStyles.switchSub}>Studied at an English medium school?</Text>
             </View>
-            <Text style={{ fontSize: 24 }} onPress={() => setFormData(f => ({ ...f, is_english_medium: !f.is_english_medium }))}>
-              {formData.is_english_medium ? '✅' : '⬜'}
-            </Text>
+            <TouchableOpacity onPress={() => setFormData(f => ({ ...f, is_english_medium: !f.is_english_medium }))} activeOpacity={0.7}>
+              <Ionicons
+                name={formData.is_english_medium ? 'checkbox' : 'square-outline'}
+                size={24}
+                color={formData.is_english_medium ? Colors.blue : Colors.textSecondary}
+              />
+            </TouchableOpacity>
           </View>
         </View>
       </Section>
 
-      <Section title=" Target Fields of Study">
+      <Section title="Target Fields of Study" icon="library-outline">
         <Dropdown
           label="Target Fields of Study *"
           options={FIELDS_OF_STUDY_OPTIONS}
@@ -496,7 +507,7 @@ export function EditProfileScreen() {
         )}
       </Section>
 
-      <Section title="✨ About You">
+      <Section title="About You" icon="sparkles-outline">
         <Text style={editProfStyles.fieldLabel}>Academic Summary / Bio</Text>
         <TextInput
           style={[editProfStyles.input, { minHeight: 100 }]}
@@ -510,10 +521,10 @@ export function EditProfileScreen() {
     </>
   );
 
-  // 👨‍🏫 Tutor Fields
+  // Tutor Fields
   const renderTutorFields = () => (
     <>
-      <Section title="📍 Location & Contact">
+      <Section title="Location & Contact" icon="location-outline">
         <Text style={editProfStyles.fieldLabel}>Living Address / Sub-city *</Text>
         <TextInput
           style={[editProfStyles.input, errors.living_address && editProfStyles.inputError]}
@@ -536,7 +547,7 @@ export function EditProfileScreen() {
         {errors.telegram_username && <Text style={editProfStyles.fieldError}>{errors.telegram_username}</Text>}
       </Section>
 
-      <Section title="🎓 Qualifications & Education">
+      <Section title="Qualifications & Education" icon="school-outline">
         <Text style={editProfStyles.fieldLabel}>University / College Name *</Text>
         <TextInput
           style={[editProfStyles.input, errors.university_name && editProfStyles.inputError]}
@@ -570,7 +581,7 @@ export function EditProfileScreen() {
         <Text style={{ fontSize: 11, color: Colors.textSecondary, marginTop: 4 }}>Out of 4.0</Text>
       </Section>
 
-      <Section title="📚 Teaching Experience & Subjects">
+      <Section title="Teaching Experience & Subjects" icon="book-outline">
         <Dropdown
           label="Teaching Experience"
           options={TEACHING_EXPERIENCE_DROPDOWN}
@@ -592,7 +603,7 @@ export function EditProfileScreen() {
         />
       </Section>
 
-      <Section title="💰 Tutoring Rate">
+      <Section title="Tutoring Rate" icon="cash-outline">
         <Text style={editProfStyles.fieldLabel}>Hourly Tutoring Rate (ETB / hour) *</Text>
         <TextInput
           style={[editProfStyles.input, errors.hourly_rate && editProfStyles.inputError]}
@@ -636,7 +647,7 @@ export function EditProfileScreen() {
         </View>
       </Section>
 
-      <Section title="✍️ About Yourself">
+      <Section title="About Yourself" icon="create-outline">
         <Text style={editProfStyles.fieldLabel}>Tutor Bio & Approach</Text>
         <TextInput
           style={[editProfStyles.input, { minHeight: 100 }]}
@@ -650,10 +661,10 @@ export function EditProfileScreen() {
     </>
   );
 
-  // 👨‍👩‍👧 Parent Fields
+  // Parent Fields
   const renderParentFields = () => (
     <>
-      <Section title="📍 Location & Residence">
+      <Section title="Location & Residence" icon="location-outline">
         <Text style={editProfStyles.fieldLabel}>Residence Sub-city / Neighborhood *</Text>
         <TextInput
           style={editProfStyles.input}
@@ -664,7 +675,7 @@ export function EditProfileScreen() {
         />
       </Section>
 
-      <Section title="👨‍👩‍👧 Family & Children Details">
+      <Section title="Family & Children Details" icon="people-outline">
         <Dropdown
           label="Children's Grade Levels"
           options={CHILDREN_GRADE_OPTIONS}
@@ -694,7 +705,7 @@ export function EditProfileScreen() {
         />
       </Section>
 
-      <Section title="✍️ Specific Tutor Requirements">
+      <Section title="Specific Tutor Requirements" icon="create-outline">
         <Text style={editProfStyles.fieldLabel}>Additional Notes for Eagle Tutorials</Text>
         <TextInput
           style={[editProfStyles.input, { minHeight: 100 }]}
@@ -723,7 +734,7 @@ export function EditProfileScreen() {
         <Text style={editProfStyles.title}>Edit Profile ({role.charAt(0).toUpperCase() + role.slice(1)})</Text>
       </View>
       <KeyboardAwareScreen contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 100 }}>
-        <Section title="👤 Personal Information">
+        <Section title="Personal Information" icon="person-outline">
           <Text style={editProfStyles.fieldLabel}>Full Name *</Text>
           <TextInput
             style={[editProfStyles.input, errors.full_name && editProfStyles.inputError]}

@@ -25,6 +25,8 @@ import {
   Globe,
   Home,
   Check,
+  Plus,
+  Banknote,
 } from 'lucide-react';
 
 const AVAILABLE_TUTOR_SUBJECTS = [
@@ -397,7 +399,8 @@ export default function ProfilePage() {
                 </span>
                 {isTutor && hourlyRate && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">
-                    💰 {hourlyRate} ETB / hr
+                    <Banknote size={12} />
+                    <span>{hourlyRate} ETB / hr</span>
                   </span>
                 )}
               </div>
@@ -473,7 +476,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* 🎓 ROLE: Student Fields */}
+        {/* ROLE: Student Fields */}
         {isStudent && (
           <div className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs space-y-6">
             <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
@@ -556,7 +559,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* 👨‍🏫 ROLE: Tutor Fields */}
+        {/* ROLE: Tutor Fields */}
         {isTutor && (
           <div id="tutor-details" className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs space-y-6">
             <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
@@ -756,7 +759,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* 👨‍👩‍👧 ROLE: Parent Fields */}
+        {/* ROLE: Parent Fields */}
         {isParent && (
           <div className="bg-white rounded-xl border border-slate-200/80 p-5 md:p-6 shadow-xs space-y-6">
             <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
@@ -824,14 +827,14 @@ export default function ProfilePage() {
                         type="button"
                         key={grade}
                         onClick={() => toggleGradeOption(grade)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                           isSelected
                             ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
-                        {isSelected ? '✓ ' : '+ '}
-                        {grade}
+                        {isSelected ? <Check size={12} /> : <Plus size={12} />}
+                        <span>{grade}</span>
                       </button>
                     );
                   })}
@@ -854,7 +857,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* ⚙️ ROLE: Admin Notice */}
+        {/* ROLE: Admin Notice */}
         {isAdmin && (
           <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 text-xs text-slate-600 flex items-center justify-between">
             <div>

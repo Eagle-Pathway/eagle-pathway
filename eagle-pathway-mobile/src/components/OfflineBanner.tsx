@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography } from '../utils/theme';
 
 /**
@@ -27,7 +28,10 @@ export function OfflineBanner() {
 
   return (
     <View style={[styles.banner, { paddingTop: insets.top + 6 }]} pointerEvents="none">
-      <Text style={styles.text}>⚠️  No internet connection</Text>
+      <View style={styles.row}>
+        <Ionicons name="warning-outline" size={16} color={Colors.white} />
+        <Text style={styles.text}>No internet connection</Text>
+      </View>
     </View>
   );
 }
@@ -44,6 +48,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 9999,
     elevation: 9999,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   text: {
     color: Colors.white,

@@ -383,22 +383,22 @@ function AdminCompaniesContent() {
 
     return `${headerTag}${job.vacancy_title ? ` — ${job.vacancy_title}` : ''}
 
-  🏫 Organization: ${job.company?.company_name || 'Verified Education Organization'}
-  ✅ Place: ${job.place || 'Addis Ababa'}
-  ✅ Grade : ${job.grade || 'Any'} Level
-  ✅ 📍 Online or in-person ${modeTag}
-  ✅ Subject : ${subjectsStr}
-  ✅ Session : ${job.session_hours || 2}hr/day
-  ✅ Days : ${job.days_per_week || 3} days/week
-  ✅ Start Time : ${formatJobStartTime(job.start_time)}
-  ✅ Hourly amount : ${job.hourly_rate || 500} birr / hr
-  ✅ Positions : ${job.positions_count || 1}
-  ✅ Who can apply : ${genderStr}
+- Organization: ${job.company?.company_name || 'Verified Education Organization'}
+- Place: ${job.place || 'Addis Ababa'}
+- Grade: ${job.grade || 'Any'} Level
+- Mode: Online or in-person ${modeTag}
+- Subject: ${subjectsStr}
+- Session: ${job.session_hours || 2}hr/day
+- Days: ${job.days_per_week || 3} days/week
+- Start Time: ${formatJobStartTime(job.start_time)}
+- Hourly amount: ${job.hourly_rate || 500} birr / hr
+- Positions: ${job.positions_count || 1}
+- Who can apply: ${genderStr}
 
-🗓 Available to start immediately
+Available to start immediately
 
-  🔗 View & Apply: ${shareUrl}
-  To Apply, Contact 👉@eagle_tutorials_services
+View & Apply: ${shareUrl}
+To Apply, Contact @eagle_tutorials_services
 Join Our Channel: https://t.me/EagleTutorialsServices`;
   }
 

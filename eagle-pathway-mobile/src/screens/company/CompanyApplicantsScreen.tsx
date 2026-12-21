@@ -228,10 +228,18 @@ export default function CompanyApplicantsScreen() {
                         {app.university_name || 'Verified Educator'}
                         {app.cgpa ? ` • CGPA ${app.cgpa}` : ''}
                       </Text>
-                      <Text style={s.rateText}>
-                        Proposed: {app.proposed_hourly_rate || 'Standard'} ETB/hr
-                        {app.rating ? ` • ★ ${Number(app.rating).toFixed(1)}` : ''}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                        <Text style={s.rateText}>
+                          Proposed: {app.proposed_hourly_rate || 'Standard'} ETB/hr
+                        </Text>
+                        {app.rating ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                            <Text style={s.rateText}>•</Text>
+                            <Ionicons name="star" size={11} color="#F59E0B" />
+                            <Text style={s.rateText}>{Number(app.rating).toFixed(1)}</Text>
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
                     <View style={s.statusBadge}>
                       <Text style={s.statusBadgeText}>

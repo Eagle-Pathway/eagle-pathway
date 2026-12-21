@@ -59,7 +59,7 @@ export function ProfileScreen() {
       setUploading(true);
       const asset = result.assets[0];
       await uploadAvatar(asset.uri, asset.name || 'avatar.jpg');
-      toast.success('Success', 'Profile picture updated! ✨');
+      toast.success('Success', 'Profile picture updated!');
     } catch (e: any) {
       showError(e, 'Failed to Update Avatar');
     } finally {
@@ -98,7 +98,7 @@ export function ProfileScreen() {
   const handleVerifyLink = async (linkId: string) => {
     try {
       await verifyLink(linkId);
-      toast.success('Verified! ✨', 'Link verified successfully!');
+      toast.success('Verified!', 'Link verified successfully!');
       const updated = await loadPendingLinks(user!.id, role as any);
       setPendingLinks(updated);
     } catch (e: any) {
@@ -240,7 +240,7 @@ export function ProfileScreen() {
                           </TouchableOpacity>
                         )}
                         <TouchableOpacity onPress={() => removeLink(link.id)} style={profStyles.cancelBtn}>
-                          <Text style={profStyles.cancelBtnText}>✕</Text>
+                          <Ionicons name="close" size={14} color={Colors.red} />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -302,7 +302,11 @@ export function ProfileScreen() {
           <Text style={[profStyles.menuLabel, { color: Colors.red, fontWeight: 'bold' }]}>Sign Out</Text>
         </TouchableOpacity>
 
-        <Text style={profStyles.version}>Eagle Pathway v1.0.0 · Made with ❤️ in Addis Ababa</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4, paddingTop: Spacing.lg, paddingBottom: Spacing.md }}>
+          <Text style={[profStyles.version, { paddingTop: 0, paddingBottom: 0 }]}>Eagle Pathway v1.0.0 · Made with</Text>
+          <Ionicons name="heart" size={12} color={Colors.red} />
+          <Text style={[profStyles.version, { paddingTop: 0, paddingBottom: 0 }]}>in Addis Ababa</Text>
+        </View>
       </ScrollView>
 
       {/* Styled Custom Modal for Sign Out */}

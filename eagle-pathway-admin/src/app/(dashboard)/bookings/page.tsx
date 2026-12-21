@@ -199,7 +199,7 @@ export default function BookingsPage() {
       if (booking.student_id) {
         supabase.from('notifications').insert({
           user_id: booking.student_id,
-          title: `Session ${newStatus === 'confirmed' ? 'Confirmed 🟢' : newStatus === 'cancelled' ? 'Cancelled 🔴' : 'Status Updated'}`,
+          title: `Session ${newStatus === 'confirmed' ? 'Confirmed' : newStatus === 'cancelled' ? 'Cancelled' : 'Status Updated'}`,
           body: `Your tutoring session with ${booking.tutor?.full_name || 'your tutor'} is now ${newStatus.toUpperCase()}.`,
           type: 'booking_update',
           is_read: false,

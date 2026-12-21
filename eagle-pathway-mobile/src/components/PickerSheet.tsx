@@ -12,6 +12,7 @@ import {
   Platform,
   DimensionValue,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 export interface PickerOption {
   label: string;
@@ -121,9 +122,14 @@ export default function PickerSheet({
               style={styles.closeBtn}
               activeOpacity={0.7}
             >
-              <Text style={isMultiSelect ? styles.doneText : styles.closeText}>
-                {isMultiSelect ? 'Done ✓' : '✕'}
-              </Text>
+              {isMultiSelect ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Text style={styles.doneText}>Done</Text>
+                  <Ionicons name="checkmark" size={16} color="#1e3a8a" />
+                </View>
+              ) : (
+                <Ionicons name="close" size={20} color="#6b7280" />
+              )}
             </TouchableOpacity>
           </View>
 
@@ -160,7 +166,15 @@ export default function PickerSheet({
                 >
                   <View style={styles.optionLeft}>
                     {(item.emoji || item.icon) ? (
-                      <Text style={styles.emoji}>{item.emoji || item.icon}</Text>
+                      (item.emoji || item.icon)?.startsWith('ion:') ? (
+                        <Ionicons
+                          name={(item.emoji || item.icon)!.slice(4) as any}
+                          size={20}
+                          color="#1e3a8a"
+                        />
+                      ) : (
+                        <Text style={styles.emoji}>{item.emoji || item.icon}</Text>
+                      )
                     ) : null}
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>
@@ -171,7 +185,7 @@ export default function PickerSheet({
                       ) : null}
                     </View>
                   </View>
-                  {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                  {isSelected && <Ionicons name="checkmark" size={18} color="#1e3a8a" />}
                 </Pressable>
               );
             }}

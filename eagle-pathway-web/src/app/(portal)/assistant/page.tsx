@@ -55,7 +55,7 @@ export default function AssistantPage() {
       id: 'init-1',
       role: 'assistant',
       content:
-        `Hello ${user?.full_name ? user.full_name.split(' ')[0] : 'there'}! 👋 I am **Eagle AI**, your dedicated academic counselor.\n\nI can assist you with:\n- **Scholarship Discovery**: Matching you with open international awards.\n- **SOP & Essay Guidance**: Structuring persuasive admissions essays.\n- **Tutoring Advice**: Recommending subject strategies for SAT, STEM, and IELTS.\n\nHow can I help you today? Select a prompt below or ask any question!`,
+        `Hello ${user?.full_name ? user.full_name.split(' ')[0] : 'there'}! I am **Eagle AI**, your dedicated academic counselor.\n\nI can assist you with:\n- **Scholarship Discovery**: Matching you with open international awards.\n- **SOP & Essay Guidance**: Structuring persuasive admissions essays.\n- **Tutoring Advice**: Recommending subject strategies for SAT, STEM, and IELTS.\n\nHow can I help you today? Select a prompt below or ask any question!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);

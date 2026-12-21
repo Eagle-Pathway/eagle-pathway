@@ -325,7 +325,7 @@ export default function DashboardPage() {
                       ? 'Your 999 ETB listing fee is already paid. Contact @eagle_tutorials_services on Telegram to restore verification.'
                       : isPending
                       ? `Your ${TUTOR_LISTING_FEE_ETB} ETB payment receipt is queued for verification. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.`
-                      : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (0932508910) or CBE (1000272681353) to activate your profile and apply to tutoring jobs.`}
+                      : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (0932508910 — Genene) to activate your profile and apply to tutoring jobs.`}
                   </p>
                 </div>
               </div>

@@ -64,7 +64,7 @@ export default function ChatListScreen() {
   const renderSupportHeader = () => (
     <View style={styles.supportCard}>
       <Text style={styles.welcomeText}>
-        👋 Welcome! Whether you need an Astegni / Tutor fast or Scholarship Guidance, we are here to help:
+        Welcome! Whether you need an Astegni / Tutor fast or Scholarship Guidance, we are here to help:
       </Text>
 
       <View style={styles.supportLinksContainer}>

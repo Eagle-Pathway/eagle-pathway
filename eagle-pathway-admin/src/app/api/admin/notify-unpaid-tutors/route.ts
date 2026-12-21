@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     }
 
     const title = `Activate Your Tutor Listing (${TUTOR_LISTING_FEE_ETB} ETB)`;
-    const body = `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}) or CBE (${EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}) and send your screenshot to ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram to unlock student tutoring jobs.`;
+    const body = `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr (${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}) and send your screenshot to ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram to unlock student tutoring jobs.`;
     const deepLinkUrl = '/tutor-activation';
 
     // 1. Insert in-app notifications in chunks

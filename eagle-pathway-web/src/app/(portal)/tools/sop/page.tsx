@@ -325,7 +325,7 @@ function SopReviewerInner() {
                         </option>
                       ))
                     )}
-                    <option value="__custom__">➕ Other / Custom Program (type manually)...</option>
+                    <option value="__custom__">Other / Custom Program (type manually)...</option>
                   </select>
                 ) : (
                   <input
@@ -754,7 +754,7 @@ function SopReviewerInner() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-brand-gold/20 text-brand-gold flex items-center justify-center font-black text-sm">
-                      ✨
+                      <Sparkles size={16} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

@@ -74,7 +74,7 @@ export function PackagesScreen() {
               {pkg.features.map(f => (
                 <View key={f} style={pkgStyles.featureRow}>
                   <View style={[pkgStyles.featureIconCircle, { backgroundColor: Colors.blueLight }]}>
-                    <Text style={{ color: Colors.blue, fontSize: 10, fontWeight: 'bold' }}>✓</Text>
+                    <Ionicons name="checkmark" size={12} color={Colors.blue} />
                   </View>
                   <Text style={pkgStyles.featureText}>{f}</Text>
                 </View>

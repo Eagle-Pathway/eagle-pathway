@@ -118,7 +118,7 @@ export function ProgressScreen() {
                 </View>
                 <View style={[progStyles.tagPill, { backgroundColor: app.status === 'accepted' ? Colors.greenLight : Colors.goldLight }]}>
                   <Text style={[progStyles.tagText, { color: app.status === 'accepted' ? Colors.green : Colors.goldDark }]}>
-                    {app.status === 'accepted' ? 'Accepted 🎉' : 'In Progress'}
+                    {app.status === 'accepted' ? 'Accepted' : 'In Progress'}
                   </Text>
                 </View>
               </View>
@@ -133,7 +133,12 @@ export function ProgressScreen() {
         <View style={progStyles.badgeGrid}>
           {achievements.map(a => (
             <View key={a.key} style={[progStyles.badge, !a.earned && progStyles.badgeLocked]}>
-              <Text style={[progStyles.badgeIcon, !a.earned && { opacity: 0.4 }]}>{a.earned ? a.icon : '🔒'}</Text>
+              <Ionicons
+                name={(a.earned ? a.icon : 'lock-closed-outline') as any}
+                size={26}
+                color={a.earned ? Colors.goldDark : Colors.textSecondary}
+                style={[progStyles.badgeIcon, !a.earned && { opacity: 0.4 }]}
+              />
               <Text style={[progStyles.badgeTitle, !a.earned && { color: Colors.textSecondary }]} numberOfLines={1}>{a.title}</Text>
               <Text style={progStyles.badgeDesc} numberOfLines={2}>{a.description}</Text>
             </View>
@@ -145,9 +150,11 @@ export function ProgressScreen() {
           {checklist.map((item, i) => (
             <View key={i} style={progStyles.checkItem}>
               <View style={[progStyles.checkBox, { backgroundColor: item.done ? Colors.greenLight : item.inProgress ? Colors.orangeLight : Colors.redLight }]}>
-                <Text style={{ fontSize: 10, color: item.done ? Colors.green : item.inProgress ? Colors.orange : Colors.red }}>
-                  {item.done ? '✓' : item.inProgress ? '~' : '+'}
-                </Text>
+                <Ionicons
+                  name={item.done ? 'checkmark' : item.inProgress ? 'ellipsis-horizontal' : 'add'}
+                  size={12}
+                  color={item.done ? Colors.green : item.inProgress ? Colors.orange : Colors.red}
+                />
               </View>
               <Text style={[progStyles.checkLabel, !item.done && { color: item.inProgress ? Colors.orange : Colors.red }]}>{item.label}</Text>
             </View>

@@ -183,7 +183,7 @@ export default function TutorJobsPage() {
   const [docViewerLoading, setDocViewerLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [fastApproveJob, setFastApproveJob] = useState<JobPost | null>(null);
-  const [fastApproveMethod, setFastApproveMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [fastApproveMethod, setFastApproveMethod] = useState<'telebirr'>('telebirr');
   const [fastApproveRef, setFastApproveRef] = useState('');
   const [fastApproving, setFastApproving] = useState(false);
 
@@ -350,20 +350,20 @@ export default function TutorJobsPage() {
 
     return `${headerTag}
 
-  ✅ Place: ${job.place || 'Addis Ababa'}
-  ✅ Grade : ${job.grade || 'Any'} Level
-  ✅ 📍 Online or in-person ${modeTag}
-  ✅ Subject : ${subjectsStr}
-  ✅ Session : ${job.session_hours || 2}hr/day
-  ✅ Days : ${job.days_per_week || 3} days/week
-  ✅ Start Time : ${formatJobStartTime(job.start_time)}
-  ✅ Hourly amount : ${job.hourly_rate || 500} birr / hr
-  ✅ Who can apply : ${genderStr}
+- Place: ${job.place || 'Addis Ababa'}
+- Grade: ${job.grade || 'Any'} Level
+- Mode: Online or in-person ${modeTag}
+- Subject: ${subjectsStr}
+- Session: ${job.session_hours || 2}hr/day
+- Days: ${job.days_per_week || 3} days/week
+- Start Time: ${formatJobStartTime(job.start_time)}
+- Hourly amount: ${job.hourly_rate || 500} birr / hr
+- Who can apply: ${genderStr}
 
-🗓 Available to start immediately
+Available to start immediately
 
-  🔗 View & Apply: ${shareUrl}
-  To Apply, Contact 👉@eagle_tutorials_services
+View & Apply: ${shareUrl}
+To Apply, Contact @eagle_tutorials_services
 Join Our Channel: https://t.me/EagleTutorialsServices`;
   }
 
@@ -417,7 +417,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
       if (error) throw error;
 
-      showToast('success', 'Job published to open jobs board! 🚀');
+      showToast('success', 'Job published to open jobs board!');
       fetchJobs();
       window.dispatchEvent(new Event('tutor_jobs_count_updated'));
 
@@ -460,7 +460,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to verify payment & publish job.');
 
-      showToast('success', `${JOB_POST_APPROVAL_FEE_ETB} ETB verified & job request published! 🚀`);
+      showToast('success', `${JOB_POST_APPROVAL_FEE_ETB} ETB verified & job request published!`);
       const publishedId = fastApproveJob.id;
       setFastApproveJob(null);
       setFastApproveRef('');
@@ -590,7 +590,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       if (error) throw error;
 
       const notifTitle =
-        nextStatus === 'contacted' ? 'Application Shortlisted! ⭐' : 'Application Status Update';
+        nextStatus === 'contacted' ? 'Application Shortlisted!' : 'Application Status Update';
       const notifBody =
         nextStatus === 'contacted'
           ? `Your application for Grade ${job.grade} (${job.place}) was shortlisted! Watch your phone or Telegram for coordination from Eagle Tutorials Services.`
@@ -725,7 +725,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
       if (rpcError) throw rpcError;
 
-      showToast('success', `Hired ${application.applicant?.full_name || 'Tutor'} and moved job to Hired! 🤝`);
+      showToast('success', `Hired ${application.applicant?.full_name || 'Tutor'} and moved job to Hired!`);
       await fetchJobs();
       window.dispatchEvent(new Event('tutor_jobs_count_updated'));
       if (selectedJob?.id === job.id) {
@@ -1626,8 +1626,9 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                         </div>
 
                         {app.status === 'hired' ? (
-                          <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
-                            Hired 🎓
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
+                            <GraduationCap className="w-3.5 h-3.5" />
+                            Hired
                           </span>
                         ) : app.status === 'rejected' ? (
                           <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200 self-start">
@@ -2016,7 +2017,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
                         className="px-2.5 py-1 rounded-lg text-xs font-medium bg-brand-blue text-white shadow-sm flex items-center gap-1"
                       >
                         {s}
-                        <span className="text-[10px] opacity-75">✕</span>
+                        <X className="w-3 h-3 opacity-75" />
                       </button>
                     ))}
 
@@ -2087,30 +2088,13 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Channel</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFastApproveMethod('telebirr')}
-                      className={`py-2 rounded-xl border text-xs font-semibold ${
-                        fastApproveMethod === 'telebirr'
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      Telebirr (0932508910)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFastApproveMethod('cbe')}
-                      className={`py-2 rounded-xl border text-xs font-semibold ${
-                        fastApproveMethod === 'cbe'
-                          ? 'border-purple-600 bg-purple-50 text-purple-800'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      CBE (1000272681353)
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFastApproveMethod('telebirr')}
+                    className="w-full py-2 rounded-xl border text-xs font-semibold border-emerald-600 bg-emerald-50 text-emerald-800"
+                  >
+                    Telebirr (0932508910 - Genene)
+                  </button>
                 </div>
 
                 <div>

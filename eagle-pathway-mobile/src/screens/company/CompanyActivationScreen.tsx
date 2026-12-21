@@ -140,7 +140,7 @@ export default function CompanyActivationScreen() {
             <Text style={s.stepDesc}>
               {isPaid
                 ? 'Your one-time 999 ETB activation fee is verified. No renewal or per-vacancy charges apply.'
-                : `Transfer ${COMPANY_LISTING_FEE_ETB} ETB via Telebirr or CBE and send your screenshot to ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram.`}
+                : `Transfer ${COMPANY_LISTING_FEE_ETB} ETB via Telebirr and send your screenshot to ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram.`}
             </Text>
           </View>
 
@@ -226,7 +226,7 @@ export default function CompanyActivationScreen() {
           {!isPaid && (
             <View style={s.card}>
               <Text style={s.sectionTitle}>
-                Official Payment Accounts ({COMPANY_LISTING_FEE_ETB} ETB One-Time)
+                Official Payment Account ({COMPANY_LISTING_FEE_ETB} ETB One-Time)
               </Text>
 
               {/* Telebirr */}
@@ -253,33 +253,6 @@ export default function CompanyActivationScreen() {
                 </Text>
                 <Text style={s.accountHolder}>
                   Account Holder: {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name}
-                </Text>
-              </View>
-
-              {/* CBE */}
-              <View style={[s.channelCard, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                <View style={s.rowBetween}>
-                  <Text style={[s.channelLabel, { color: '#065F46' }]}>
-                    {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.label}
-                  </Text>
-                  <TouchableOpacity
-                    style={s.copyBtn}
-                    onPress={() =>
-                      handleCopy(
-                        EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.label,
-                        EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber
-                      )
-                    }
-                  >
-                    <Ionicons name="copy-outline" size={14} color="#059669" />
-                    <Text style={[s.copyText, { color: '#059669' }]}>Copy</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={s.accountNumber}>
-                  {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}
-                </Text>
-                <Text style={s.accountHolder}>
-                  Account Holder: {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name}
                 </Text>
               </View>
 

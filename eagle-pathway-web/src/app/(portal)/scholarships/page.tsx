@@ -23,6 +23,7 @@ import {
   Shield,
   Rocket,
   FileCheck,
+  Wallet,
 } from 'lucide-react';
 import { formatDate, differenceInDays, getDeadlineStatus } from '@/lib/date';
 import { ScholarshipCardSkeleton } from '@/components/ui/Skeletons';
@@ -222,9 +223,9 @@ function ScholarshipsContent() {
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
             onClick={() => setShowStrategistModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
           >
-            <Sparkles size={14} className="text-amber-300" />
+            <Sparkles size={14} className="text-blue-200" />
             <span>Run AI Strategy Match</span>
           </button>
 
@@ -516,7 +517,7 @@ function ScholarshipsContent() {
                     <button
                       type="submit"
                       disabled={isMatching}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50"
                     >
                       {isMatching ? (
                         <>
@@ -525,7 +526,7 @@ function ScholarshipsContent() {
                         </>
                       ) : (
                         <>
-                          <Sparkles size={14} className="text-amber-300" />
+                          <Sparkles size={14} className="text-blue-200" />
                           <span>Generate Admissions Strategy Dossier</span>
                         </>
                       )}
@@ -536,7 +537,7 @@ function ScholarshipsContent() {
                 /* Strategy Dossier Result */
                 <div className="space-y-6 animate-in fade-in duration-200">
                   {/* Strategic Overview Card */}
-                  <div className="p-4 bg-indigo-50/70 border border-indigo-200/80 rounded-xl space-y-1.5">
+                  <div className="p-4 bg-blue-50/70 border border-blue-200/80 rounded-xl space-y-1.5">
                     <div className="flex items-center gap-2 text-indigo-950 font-bold text-xs uppercase tracking-wider">
                       <Compass size={14} className="text-indigo-600" />
                       <span>Executive Admissions Positioning</span>
@@ -564,10 +565,16 @@ function ScholarshipsContent() {
                                 {item.matchScore}% Match
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-500 flex gap-2">
-                              <span>📍 {item.country}</span>
+                            <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin size={11} className="text-slate-400 shrink-0" />
+                                <span>{item.country}</span>
+                              </span>
                               <span>•</span>
-                              <span>💰 {item.funding_type}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Wallet size={11} className="text-slate-400 shrink-0" />
+                                <span>{item.funding_type}</span>
+                              </span>
                             </div>
                             <p className="text-slate-700 text-[11px] leading-relaxed italic bg-white/70 p-2 rounded-lg border border-purple-100">
                               {item.strategicRationale}
@@ -597,10 +604,16 @@ function ScholarshipsContent() {
                                   {item.matchScore}% Match
                                 </span>
                               </div>
-                              <div className="text-[11px] text-slate-500 flex gap-2 mb-1.5">
-                                <span>📍 {item.country}</span>
+                              <div className="text-[11px] text-slate-500 flex items-center gap-2 mb-1.5">
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin size={11} className="text-slate-400 shrink-0" />
+                                  <span>{item.country}</span>
+                                </span>
                                 <span>•</span>
-                                <span>💰 {item.funding_type}</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Wallet size={11} className="text-slate-400 shrink-0" />
+                                  <span>{item.funding_type}</span>
+                                </span>
                               </div>
                               <p className="text-slate-700 text-[11px] leading-relaxed italic bg-white/70 p-2 rounded-lg border border-blue-100">
                                 {item.strategicRationale}
@@ -630,10 +643,16 @@ function ScholarshipsContent() {
                                 {item.matchScore}% Match
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-500 flex gap-2">
-                              <span>📍 {item.country}</span>
+                            <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin size={11} className="text-slate-400 shrink-0" />
+                                <span>{item.country}</span>
+                              </span>
                               <span>•</span>
-                              <span>💰 {item.funding_type}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Wallet size={11} className="text-slate-400 shrink-0" />
+                                <span>{item.funding_type}</span>
+                              </span>
                             </div>
                             <p className="text-slate-700 text-[11px] leading-relaxed italic bg-white/70 p-2 rounded-lg border border-emerald-100">
                               {item.strategicRationale}

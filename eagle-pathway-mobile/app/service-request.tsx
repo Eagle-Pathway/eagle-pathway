@@ -253,7 +253,7 @@ function NewRequestForm({
 
       if (error) throw error;
 
-      toast.success('Request Submitted ✅', 'We will review your request and contact you shortly.');
+      toast.success('Request Submitted', 'We will review your request and contact you shortly.');
       onSuccess();
     } catch (e: any) {
       console.error('[ServiceRequest] Submit error:', e?.message ?? 'unknown');

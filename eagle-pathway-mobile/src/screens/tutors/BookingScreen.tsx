@@ -131,7 +131,7 @@ export default function BookingScreen() {
 
       await loadBookings(user.id);
       const msg = isRecurring ? `Weekly sessions for the next ${bookingsToCreate} weeks are booked.` : `Your session with ${tutor.user?.full_name} is confirmed.`;
-      toast.success('Booking Confirmed! 🎉', msg);
+      toast.success('Booking Confirmed!', msg);
 
       await rateAppService.recordDelightAction();
       const shouldPrompt = await rateAppService.shouldPrompt();
@@ -421,7 +421,7 @@ export default function BookingScreen() {
           setRateModalVisible(false);
           router.push('/(tabs)/bookings');
         }}
-        title="Session Booked! 🎉"
+        title="Session Booked!"
         subtitle="Enjoying booking verified tutors on Eagle Pathway? Please rate us on Google Play — your feedback helps other students find great tutors!"
       />
     </SafeAreaView>

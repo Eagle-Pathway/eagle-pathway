@@ -32,7 +32,7 @@ import {
 
 interface PaymentRecord {
   id: string;
-  method: 'telebirr' | 'cbe';
+  method: string;
   amount: number;
   transaction_id: string;
   status: string;
@@ -79,7 +79,7 @@ export default function TutorActivationPage() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   // Form state
-  const [method, setMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const method = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -211,7 +211,7 @@ export default function TutorActivationPage() {
 
     const trimmedRef = transactionRef.trim();
     if (!trimmedRef && !receiptFile) {
-      setErrorMsg('Please enter your Telebirr/CBE Transaction ID or upload your receipt screenshot.');
+      setErrorMsg('Please enter your Telebirr Transaction ID or upload your receipt screenshot.');
       return;
     }
 
@@ -351,7 +351,7 @@ export default function TutorActivationPage() {
                 </div>
                 <div className="space-y-1">
                   <h2 className="text-sm font-bold text-emerald-950">
-                    Your Tutor Listing Is Active! 🎉
+                    Your Tutor Listing Is Active!
                   </h2>
                   <p className="text-xs text-emerald-900 leading-relaxed">
                     Your {TUTOR_LISTING_FEE_ETB} ETB registration fee is verified. Your profile is visible to students and you can apply to open tutoring jobs immediately.
@@ -553,7 +553,7 @@ export default function TutorActivationPage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
-                      <span>Fast payouts via CBE &amp; Telebirr</span>
+                      <span>Fast payouts via Telebirr</span>
                     </li>
                   </ul>
                 </div>
@@ -588,36 +588,13 @@ export default function TutorActivationPage() {
                     </p>
                   </div>
 
-                  {/* CBE */}
-                  <div className="p-3.5 rounded-xl bg-purple-50/70 border border-purple-200/80 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase text-purple-900">
-                        Commercial Bank of Ethiopia (CBE)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('cbe', EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-900 hover:underline"
-                      >
-                        {copiedKey === 'cbe' ? <Check size={12} /> : <Copy size={12} />}
-                        {copiedKey === 'cbe' ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                    <p className="text-sm font-black text-slate-900 tracking-wide">
-                      {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}
-                    </p>
-                    <p className="text-[11px] text-slate-600">
-                      Account Name: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name}</strong>
-                    </p>
-                  </div>
-
                   {/* Telegram Fast-Activation Box */}
                   <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
                     <p className="text-xs font-bold text-sky-950">
                       Fast Activation via Telegram
                     </p>
                     <p className="text-[11px] text-sky-900 leading-relaxed">
-                      After paying {TUTOR_LISTING_FEE_ETB} ETB via Telebirr or CBE, send your screenshot to{' '}
+                      After paying {TUTOR_LISTING_FEE_ETB} ETB via Telebirr, send your screenshot to{' '}
                       <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</strong> on Telegram (with your account phone/email) for manual verification &amp; activation.
                     </p>
                     <a
@@ -647,47 +624,27 @@ export default function TutorActivationPage() {
                 <form onSubmit={handleSubmitPayment} className="space-y-4">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
-                      Payment Method *
+                      Payment Method
                     </label>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setMethod('telebirr')}
-                        className={`p-3 rounded-xl border text-xs font-bold transition-all ${
-                          method === 'telebirr'
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600/30'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        Telebirr (0932508910)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMethod('cbe')}
-                        className={`p-3 rounded-xl border text-xs font-bold transition-all ${
-                          method === 'cbe'
-                            ? 'border-purple-600 bg-purple-50 text-purple-900 ring-1 ring-purple-600/30'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        CBE (1000272681353)
-                      </button>
+                    <div className="p-3 rounded-xl border border-emerald-600 bg-emerald-50 text-emerald-900 text-xs font-bold flex items-center justify-between">
+                      <span>
+                        Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber} — {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name})
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        Selected
+                      </span>
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
-                      Transaction Reference ID or Receipt Link
+                      Telebirr Transaction ID or Receipt Link
                     </label>
                     <input
                       type="text"
                       value={transactionRef}
                       onChange={(e) => setTransactionRef(e.target.value)}
-                      placeholder={
-                        method === 'telebirr'
-                          ? 'e.g. DHB2P3E7LW or transactioninfo.ethiotelecom.et link'
-                          : 'e.g. FT26222VM9M4 or mbreciept.cbe.com.et link'
-                      }
+                      placeholder="e.g. DHB2P3E7LW or transactioninfo.ethiotelecom.et link"
                       disabled={effectiveStatus === 'pending' || missingProfileFields.length > 0}
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/20 disabled:opacity-60"
                     />
@@ -707,7 +664,7 @@ export default function TutorActivationPage() {
                       <span>
                         {receiptFile
                           ? `Selected: ${receiptFile.name}`
-                          : 'Choose Telebirr or CBE receipt screenshot (PNG/JPG)'}
+                          : 'Choose Telebirr receipt screenshot (PNG/JPG)'}
                       </span>
                     </button>
                     <input

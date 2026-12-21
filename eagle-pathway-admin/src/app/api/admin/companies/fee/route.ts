@@ -9,10 +9,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { companyUserId, action, method, transactionId, notes } = body as {
+    const { companyUserId, action, transactionId, notes } = body as {
       companyUserId?: string;
       action?: 'approve' | 'refund';
-      method?: 'telebirr' | 'cbe';
+      method?: 'telebirr';
       transactionId?: string;
       notes?: string;
     };
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       p_action: action === 'refund' ? 'refund' : 'approve',
       p_payment_type: 'company_listing',
       p_target_id: companyUserId,
-      p_method: method === 'cbe' ? 'cbe' : 'telebirr',
+      p_method: 'telebirr',
       p_transaction_id: transactionId?.trim() || null,
       p_notes: notes?.trim() || null,
       p_admin_id: auth.userId,

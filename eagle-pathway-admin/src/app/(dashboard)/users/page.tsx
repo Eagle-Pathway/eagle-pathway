@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { supabase, getAuthHeaders } from '@/lib/supabase';
 import { roleOf } from '@/lib/role';
-import { Search, Mail, Phone, MapPin, MoreVertical, Download, ChevronLeft, ChevronRight, Filter, MessageSquare, Eye, Shield, Trash2, RotateCcw, Send, Building2 } from 'lucide-react';
+import { Search, Mail, Phone, MapPin, MoreVertical, Download, ChevronLeft, ChevronRight, Filter, MessageSquare, Eye, Shield, Trash2, RotateCcw, Send, Building2, X } from 'lucide-react';
 import Link from 'next/link';
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
@@ -812,8 +812,9 @@ export default function UsersPage() {
               <button
                 onClick={() => setShowBulkNotifyModal(false)}
                 className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+                aria-label="Close modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleBulkSendNotifySubmit} className="space-y-4">

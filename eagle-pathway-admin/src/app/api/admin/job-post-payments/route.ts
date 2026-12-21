@@ -13,14 +13,13 @@ export async function POST(req: NextRequest) {
     const {
       jobPostId,
       action = 'activate',
-      method = 'telebirr',
       transactionId,
       notes,
       approveAndPublish = true,
     } = body as {
       jobPostId?: string;
       action?: 'activate' | 'refund';
-      method?: 'telebirr' | 'cbe';
+      method?: 'telebirr';
       transactionId?: string;
       notes?: string;
       approveAndPublish?: boolean;
@@ -30,7 +29,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing jobPostId.' }, { status: 400 });
     }
 
-    const cleanMethod = method === 'cbe' ? 'cbe' : 'telebirr';
+    const cleanMethod = 'telebirr' as const;
     const adminSupabase = getStrictAdminClient();
     const nowIso = new Date().toISOString();
 
@@ -85,7 +84,7 @@ export async function POST(req: NextRequest) {
         await adminSupabase.from('notifications').insert({
           user_id: jobRow.posted_by,
           type: 'application_update',
-          title: 'Tutor Request Approved & Published! 🎉',
+          title: 'Tutor Request Approved & Published!',
           body: `Your ${JOB_POST_APPROVAL_FEE_ETB} ETB job request for Grade ${jobRow.grade} (${jobRow.place}) is now live for verified tutors.`,
           is_read: false,
         });

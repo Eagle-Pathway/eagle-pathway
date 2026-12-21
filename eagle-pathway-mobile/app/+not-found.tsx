@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '../src/utils/theme';
 import { Button } from '../src/components/common';
@@ -12,7 +13,7 @@ export default function NotFoundScreen() {
       
       <View style={styles.card}>
         <View style={styles.iconCircle}>
-          <Text style={styles.icon}>🧭</Text>
+          <Ionicons name="compass-outline" size={40} color={Colors.blue} />
         </View>
         <Text style={styles.title}>Page Not Found</Text>
         <Text style={styles.subtitle}>

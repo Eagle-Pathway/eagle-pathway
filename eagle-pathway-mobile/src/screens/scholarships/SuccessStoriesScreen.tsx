@@ -117,7 +117,10 @@ export function SuccessStoriesScreen() {
                 {/* 1. Screenshot of DM */}
                 {!!item.screenshot_url && (
                   <View style={s.mediaSection}>
-                    <Text style={s.mediaLabel}>💬 Student DM / Acceptance Proof:</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+                      <Ionicons name="chatbubble-outline" size={12} color={Colors.textSecondary} />
+                      <Text style={[s.mediaLabel, { marginBottom: 0 }]}>Student DM / Acceptance Proof:</Text>
+                    </View>
                     <TouchableOpacity
                       style={s.screenshotCard}
                       onPress={() => setSelectedScreenshot(item.screenshot_url || null)}

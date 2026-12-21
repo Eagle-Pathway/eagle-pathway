@@ -14,7 +14,8 @@ import {
   AlertCircle,
   Loader2,
   ExternalLink,
-  Cloud
+  Cloud,
+  Lock
 } from 'lucide-react';
 import { getFreshSignedUrl } from '@/lib/storageHelper';
 import { validateCloudDocumentUrl } from '@eagle-pathway/shared';
@@ -244,7 +245,8 @@ export function DocumentPreviewModal({ document, onClose, onUpdateStatus }: Docu
               </div>
               <div>
                 <div className="inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-full text-xs font-semibold mb-3">
-                  <span>🔒 Verified {providerName}</span>
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Verified {providerName}</span>
                 </div>
                 <h4 className="text-lg font-bold">{providerName} Dossier</h4>
                 <p className="text-xs text-gray-300 mt-2 max-w-sm">
@@ -261,7 +263,7 @@ export function DocumentPreviewModal({ document, onClose, onUpdateStatus }: Docu
                 className="inline-flex items-center px-6 py-3 bg-brand-blue text-white rounded-xl text-sm font-bold shadow-lg hover:bg-blue-600 transition-all hover:scale-105"
               >
                 <ExternalLink className="w-4 h-4 mr-2" />
-                Open {providerName} Dossier ↗
+                Open {providerName} Dossier
               </a>
             </div>
           ) : hasTextContent ? (

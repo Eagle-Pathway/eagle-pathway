@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, CommonStyles } from '../../src/utils/theme';
 import ScholarshipsScreen from '../../src/screens/scholarships/ScholarshipsScreen';
 import TutorsScreen from '../../src/screens/tutors/TutorsScreen';
@@ -34,8 +35,13 @@ export default function ExploreScreen() {
               onPress={() => setTutorTab('jobs')}
               activeOpacity={0.8}
             >
+              <Ionicons
+                name="briefcase-outline"
+                size={15}
+                color={tutorTab === 'jobs' ? Colors.blueDark : 'rgba(255,255,255,0.75)'}
+              />
               <Text style={[styles.segText, tutorTab === 'jobs' && styles.segTextActive]}>
-                💼 Tutoring Jobs
+                Tutoring Jobs
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -43,8 +49,13 @@ export default function ExploreScreen() {
               onPress={() => setTutorTab('scholarships')}
               activeOpacity={0.8}
             >
+              <Ionicons
+                name="school-outline"
+                size={15}
+                color={tutorTab === 'scholarships' ? Colors.blueDark : 'rgba(255,255,255,0.75)'}
+              />
               <Text style={[styles.segText, tutorTab === 'scholarships' && styles.segTextActive]}>
-                🎓 Scholarships
+                Scholarships
               </Text>
             </TouchableOpacity>
           </View>
@@ -67,8 +78,13 @@ export default function ExploreScreen() {
             onPress={() => setStudentTab('scholarships')}
             activeOpacity={0.8}
           >
+            <Ionicons
+              name="school-outline"
+              size={15}
+              color={studentTab === 'scholarships' ? Colors.blueDark : 'rgba(255,255,255,0.75)'}
+            />
             <Text style={[styles.segText, studentTab === 'scholarships' && styles.segTextActive]}>
-              🎓 Scholarships
+              Scholarships
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -76,8 +92,13 @@ export default function ExploreScreen() {
             onPress={() => setStudentTab('tutors')}
             activeOpacity={0.8}
           >
+            <Ionicons
+              name="people-outline"
+              size={15}
+              color={studentTab === 'tutors' ? Colors.blueDark : 'rgba(255,255,255,0.75)'}
+            />
             <Text style={[styles.segText, studentTab === 'tutors' && styles.segTextActive]}>
-              👨‍🏫 Tutors
+              Tutors
             </Text>
           </TouchableOpacity>
         </View>
@@ -105,8 +126,11 @@ const styles = StyleSheet.create({
   },
   segBtn: {
     flex: 1,
+    flexDirection: 'row',
+    gap: 6,
     paddingVertical: 9,
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 10,
   },
   segBtnActive: {

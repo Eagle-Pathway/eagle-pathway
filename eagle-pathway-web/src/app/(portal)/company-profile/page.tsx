@@ -17,6 +17,7 @@ import {
   AlertCircle,
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
   FileCheck,
   Loader2,
@@ -268,7 +269,7 @@ export default function CompanyProfilePage() {
       setSaveSuccess(
         reTriggeredReview
           ? 'Organization profile updated! Because core identity/location/legal details changed, Admin re-verification is now queued (your 999 ETB payment remains paid).'
-          : 'Organization profile saved! Next step: pay 999 ETB via Telebirr (0932508910) or CBE (1000272681353) and send your screenshot to @eagle_tutorials_services on Telegram.'
+          : 'Organization profile saved! Next step: pay 999 ETB via Telebirr (0932508910 — Genene) and send your screenshot to @eagle_tutorials_services on Telegram.'
       );
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -568,7 +569,15 @@ export default function CompanyProfilePage() {
                   ) : (
                     <Upload size={14} />
                   )}
-                  <span>{businessLicenseUrl ? 'Uploaded ✓ (Replace)' : 'Upload License'}</span>
+                  {businessLicenseUrl ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>Uploaded</span>
+                      <Check size={13} className="text-emerald-600" />
+                      <span>(Replace)</span>
+                    </span>
+                  ) : (
+                    <span>Upload License</span>
+                  )}
                   <input
                     type="file"
                     accept="image/*,.pdf"
@@ -588,7 +597,15 @@ export default function CompanyProfilePage() {
                   ) : (
                     <Upload size={14} />
                   )}
-                  <span>{tinCertificateUrl ? 'Uploaded ✓ (Replace)' : 'Upload TIN Cert'}</span>
+                  {tinCertificateUrl ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>Uploaded</span>
+                      <Check size={13} className="text-emerald-600" />
+                      <span>(Replace)</span>
+                    </span>
+                  ) : (
+                    <span>Upload TIN Cert</span>
+                  )}
                   <input
                     type="file"
                     accept="image/*,.pdf"

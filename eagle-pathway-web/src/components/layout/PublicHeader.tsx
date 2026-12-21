@@ -31,9 +31,9 @@ export function PublicHeader({
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-xl border-b border-slate-200/75 shadow-[0_4px_24px_-12px_rgba(11,42,91,0.12)] transition-all">
-      {/* Subtle Navy-to-Gold Brand Top Accent */}
-      <div className="h-[2.5px] w-full bg-gradient-to-r from-[#0B2A5B] via-[#1E4D9B] to-[#C9A84C]" />
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 transition-all">
+      {/* Subtle Brand Navy Top Accent */}
+      <div className="h-[2.5px] w-full bg-[#0B2A5B]" />
 
       <div className="max-w-7xl xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 h-[72px] flex items-center justify-between gap-4">
         {/* Brand Logo */}
@@ -95,9 +95,9 @@ export function PublicHeader({
           </Link>
           <Link
             href={`${prefix}#ai-suite`}
-            className="px-2.5 xl:px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-50 to-yellow-50/90 border border-amber-200/80 text-[#8B6B1E] hover:border-amber-300 shadow-2xs transition-all flex items-center gap-1 font-bold whitespace-nowrap"
+            className="px-2.5 xl:px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-[#0B2A5B] hover:bg-blue-100/70 transition-all flex items-center gap-1 font-semibold whitespace-nowrap"
           >
-            <Sparkles size={13} className="text-[#C9A84C]" />
+            <Sparkles size={13} className="text-[#1E4D9B]" />
             <span>Eagle AI</span>
           </Link>
           <Link
@@ -119,7 +119,7 @@ export function PublicHeader({
           {isAuthenticated ? (
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] hover:from-[#081F44] hover:to-[#163B7A] text-white text-xs font-semibold shadow-sm shadow-[#0B2A5B]/20 transition-all"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs transition-all"
             >
               <span>Go to Dashboard</span>
               <ArrowRight size={14} />
@@ -134,7 +134,7 @@ export function PublicHeader({
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] hover:from-[#081F44] hover:to-[#163B7A] text-white text-xs font-semibold shadow-sm shadow-[#0B2A5B]/20 transition-all"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs transition-all"
               >
                 <span>Get Started Free</span>
                 <ArrowRight size={14} />
@@ -195,9 +195,9 @@ export function PublicHeader({
             <Link
               href={`${prefix}#ai-suite`}
               onClick={() => setMobileMenuOpen(false)}
-              className="px-3.5 py-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-[#8B6B1E] font-bold flex items-center gap-1.5"
+              className="px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[#0B2A5B] font-semibold flex items-center gap-1.5"
             >
-              <Sparkles size={13} className="text-[#C9A84C]" />
+              <Sparkles size={13} className="text-[#1E4D9B]" />
               <span>Eagle AI</span>
             </Link>
             <Link
@@ -221,7 +221,7 @@ export function PublicHeader({
               <Link
                 href="/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] text-white text-center font-semibold text-xs shadow-xs"
+                className="w-full py-2.5 rounded-full bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-center font-semibold text-xs shadow-xs"
               >
                 Open Dashboard
               </Link>
@@ -237,7 +237,7 @@ export function PublicHeader({
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#0B2A5B] to-[#1E4D9B] text-white text-center font-semibold text-xs shadow-xs"
+                  className="w-full py-2.5 rounded-full bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-center font-semibold text-xs shadow-xs"
                 >
                   Get Started Free
                 </Link>

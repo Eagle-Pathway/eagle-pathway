@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius } from '../../utils/theme';
 import PickerField from '../PickerField';
 import PickerSheet, { PickerOption } from '../PickerSheet';
@@ -70,7 +71,12 @@ export const Dropdown: React.FC<DropdownProps> = ({
         onPress={() => setIsOpen(true)}
         error={!!error}
       />
-      {error ? <Text style={styles.errorText}>⚠️ {error}</Text> : null}
+      {error ? (
+        <View style={styles.errorRow}>
+          <Ionicons name="warning-outline" size={13} color={Colors.red} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : null}
 
       <PickerSheet
         isOpen={isOpen}
@@ -97,10 +103,15 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: Spacing.xs,
   },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: -10,
+    marginBottom: 8,
+  },
   errorText: {
     fontSize: Typography.xs,
     color: Colors.red,
-    marginTop: -10,
-    marginBottom: 8,
   },
 });

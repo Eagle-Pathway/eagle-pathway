@@ -100,8 +100,8 @@ export default function ServiceRequestsPage() {
           user_id: req.user_id,
           type: 'application_update',
           title: newStatus === 'approved'
-            ? `Service Request Approved ✅`
-            : `Service Request Rejected ❌`,
+            ? `Service Request Approved`
+            : `Service Request Rejected`,
           body: newStatus === 'approved'
             ? `Your ${serviceLabel} request of ${req.amount} ${req.from_currency} has been approved. We will process it shortly.`
             : `Your ${serviceLabel} request was rejected. ${adminNote ? `Reason: ${adminNote}` : 'Please contact support for more details.'}`,

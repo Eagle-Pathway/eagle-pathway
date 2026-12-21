@@ -1,5 +1,6 @@
 import React, { Component, ReactNode } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { logger } from '@eagle-pathway/shared';
 import { Colors, Typography, Spacing, Radius } from '../utils/theme';
 
@@ -43,7 +44,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
       return (
         <View style={styles.container}>
-          <Text style={styles.icon}>⚠️</Text>
+          <Ionicons name="warning-outline" size={48} color={Colors.goldDark} style={styles.icon} />
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.message}>
             We encountered an unexpected error. Please try again.
@@ -68,7 +69,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg,
   },
   icon: {
-    fontSize: 48,
     marginBottom: Spacing.lg,
   },
   title: {

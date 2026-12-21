@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { DollarSign, TrendingUp, Wallet, Loader2, Banknote, Eye, CheckCircle, XCircle, ExternalLink, ShieldCheck, Filter } from 'lucide-react';
+import { DollarSign, TrendingUp, Wallet, Loader2, Banknote, Eye, CheckCircle, XCircle, ExternalLink, ShieldCheck, Filter, Clock, RotateCcw } from 'lucide-react';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { calculateTutorLedgerSummary, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
 
@@ -29,7 +29,7 @@ export default function FinancePage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [companyFeeQueue, setCompanyFeeQueue] = useState<any[]>([]);
   const [companyFeeModal, setCompanyFeeModal] = useState<any | null>(null);
-  const [companyFeeMethod, setCompanyFeeMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const [companyFeeMethod, setCompanyFeeMethod] = useState<'telebirr'>('telebirr');
   const [companyFeeRef, setCompanyFeeRef] = useState('');
   const [companyFeeNotes, setCompanyFeeNotes] = useState('');
   const [processingCompanyFee, setProcessingCompanyFee] = useState(false);
@@ -126,7 +126,7 @@ export default function FinancePage() {
             if (newPayment) {
               const signed = await signReceiptUrl(newPayment);
               setPayments(prev => [signed, ...prev.filter(p => p.id !== signed.id)]);
-              showNotification('info', `New payment receipt received from ${signed.user?.full_name || 'student'}! 💵`);
+              showNotification('info', `New payment receipt received from ${signed.user?.full_name || 'student'}!`);
             }
           } else if (payload.eventType === 'UPDATE') {
             const { data: updatedPayment } = await supabase
@@ -228,7 +228,7 @@ export default function FinancePage() {
       const { error: notifError } = await supabase.from('notifications').insert({
         user_id: tutorUserId,
         type: 'tutor_application_update',
-        title: 'Payout completed 💸',
+        title: 'Payout completed',
         body: 'Your payout request has been processed and marked as completed.',
         data: { url: '/earnings' },
       });
@@ -606,7 +606,7 @@ export default function FinancePage() {
                                                                                           Company 999 ETB Fees — Telegram Verification Queue ({companyFeeQueue.length})
                                                                                         </h2>
                                                                                         <p className="text-[11px] text-indigo-800">
-                                                                                          Companies pay via Telebirr (0932508910 - Genene) or CBE (1000272681353 - Genene Tise) and send screenshots on Telegram (@eagle_tutorials_services). Verify fee independently of Admin profile approval.
+                                                                                          Companies pay via Telebirr (0932508910 - Genene) and send screenshots on Telegram (@eagle_tutorials_services). Verify fee independently of Admin profile approval.
                                                                                         </p>
                                                                                       </div>
                                                                                       <input
@@ -709,25 +709,25 @@ export default function FinancePage() {
                                                                                             onClick={() => setReceiptFilter('manual_review')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'manual_review' ? 'bg-amber-600 text-white shadow-xs' : 'bg-amber-50 text-amber-700 border border-amber-200/60 hover:bg-amber-100'}`}
                                                                                           >
-                                                                                            Pending ⏳ ({payments.filter(p => p.status === 'pending').length})
+                                                                                            <Clock className="w-3.5 h-3.5" /> Pending ({payments.filter(p => p.status === 'pending').length})
                                                                                           </button>
                                                                                           <button
                                                                                             onClick={() => setReceiptFilter('verified')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'verified' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/60 hover:bg-emerald-100'}`}
                                                                                           >
-                                                                                            Verified ✅ ({payments.filter(p => p.status === 'approved' || p.status === 'completed' || (p.verification_status === 'verified' && p.status !== 'refunded')).length})
+                                                                                            <CheckCircle className="w-3.5 h-3.5" /> Verified ({payments.filter(p => p.status === 'approved' || p.status === 'completed' || (p.verification_status === 'verified' && p.status !== 'refunded')).length})
                                                                                           </button>
                                                                                           <button
                                                                                             onClick={() => setReceiptFilter('rejected')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'rejected' ? 'bg-rose-600 text-white shadow-xs' : 'bg-rose-50 text-rose-700 border border-rose-200/60 hover:bg-rose-100'}`}
                                                                                           >
-                                                                                            Rejected ❌ ({payments.filter(p => p.status === 'rejected' || p.status === 'failed' || p.verification_status === 'rejected').length})
+                                                                                            <XCircle className="w-3.5 h-3.5" /> Rejected ({payments.filter(p => p.status === 'rejected' || p.status === 'failed' || p.verification_status === 'rejected').length})
                                                                                           </button>
                                                                                           <button
                                                                                             onClick={() => setReceiptFilter('refunded')}
                                                                                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${receiptFilter === 'refunded' ? 'bg-slate-800 text-white shadow-xs' : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'}`}
                                                                                           >
-                                                                                            Refunded ↩ ({payments.filter(p => p.status === 'refunded' || p.verification_status === 'refunded').length})
+                                                                                            <RotateCcw className="w-3.5 h-3.5" /> Refunded ({payments.filter(p => p.status === 'refunded' || p.verification_status === 'refunded').length})
                                                                                           </button>
                                                                                         </div>
                                                                                       </div>
@@ -822,7 +822,7 @@ export default function FinancePage() {
                                                                                                         <td className="px-4 py-3">
                                                                                                           {isRefunded ? (
                                                                                                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-300">
-                                                                                                                Refunded ↩
+                                                                                                                <RotateCcw className="w-3.5 h-3.5" /> Refunded
                                                                                                               </span>
                                                                                                           ) : isVerified ? (
                                                                                                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
@@ -909,21 +909,14 @@ export default function FinancePage() {
                 Recording fee approval for <strong>{companyFeeModal.company_name}</strong>. Profile verification in /companies remains separate.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {(['telebirr', 'cbe'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setCompanyFeeMethod(m)}
-                  className={`py-2 px-3 rounded-xl border text-xs font-bold ${
-                    companyFeeMethod === m
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-200'
-                  }`}
-                >
-                  {m === 'telebirr' ? 'Telebirr (0932508910)' : 'CBE (1000272681353)'}
-                </button>
-              ))}
+            <div>
+              <button
+                type="button"
+                onClick={() => setCompanyFeeMethod('telebirr')}
+                className="w-full py-2 px-3 rounded-xl border text-xs font-bold bg-slate-900 text-white border-slate-900"
+              >
+                Telebirr (0932508910 - Genene)
+              </button>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1025,24 +1018,27 @@ export default function FinancePage() {
                                                                                                                           <button
                                                                                                                             onClick={() => handleVerifyReceipt(selectedReceiptModal.id, 'rejected')}
                                                                                                                             disabled={reviewingPaymentId === selectedReceiptModal.id || selectedReceiptModal.status !== 'pending'}
-                                                                                                                            className="flex-1 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
+                                                                                                                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/60 text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
                                                                                                                           >
-                                                                                                                            Reject Receipt ❌
+                                                                                                                            <XCircle className="w-3.5 h-3.5" />
+                                                                                                                            Reject Receipt
                                                                                                                           </button>
                                                                                                                           <button
                                                                                                                             onClick={() => handleVerifyReceipt(selectedReceiptModal.id, 'approved')}
                                                                                                                             disabled={reviewingPaymentId === selectedReceiptModal.id || selectedReceiptModal.status !== 'pending'}
-                                                                                                                            className="flex-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-40"
+                                                                                                                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-40"
                                                                                                                           >
-                                                                                                                            Approve & Verify ✅
+                                                                                                                            <CheckCircle className="w-3.5 h-3.5" />
+                                                                                                                            Approve & Verify
                                                                                                                           </button>
                                                                                                                           {selectedReceiptModal.status === 'approved' && (
                                                                                                                             <button
                                                                                                                               onClick={() => handleVerifyReceipt(selectedReceiptModal.id, 'refunded')}
                                                                                                                               disabled={reviewingPaymentId === selectedReceiptModal.id}
-                                                                                                                              className="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
+                                                                                                                              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
                                                                                                                             >
-                                                                                                                              Mark as Refunded ↩
+                                                                                                                              <RotateCcw className="w-3.5 h-3.5" />
+                                                                                                                              Mark as Refunded
                                                                                                                             </button>
                                                                                                                           )}
                                                                                                                         </div>

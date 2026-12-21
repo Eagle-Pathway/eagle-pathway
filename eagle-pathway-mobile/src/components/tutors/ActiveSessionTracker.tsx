@@ -54,7 +54,7 @@ export function ActiveSessionTracker({
     setLoading(true);
     try {
       await confirmStartSession(session.id);
-      toast.success('Start Confirmed! ⏱️', 'You have confirmed the session start time.');
+      toast.success('Start Confirmed!', 'You have confirmed the session start time.');
       onSessionUpdated?.();
     } catch (e: any) {
       toast.error('Failed', e?.message || 'Could not confirm start time.');
@@ -75,7 +75,7 @@ export function ActiveSessionTracker({
         notes: topicsCovered.trim() || undefined,
       });
       setRecapModalVisible(false);
-      toast.success('Clock-out Submitted! ⏱️', 'Session summary logged. Waiting for student/parent to confirm.');
+      toast.success('Clock-out Submitted!', 'Session summary logged. Waiting for student/parent to confirm.');
       onSessionUpdated?.();
     } catch (e: any) {
       toast.error('Clock-out Failed', e?.message || 'Could not end session.');
@@ -88,7 +88,7 @@ export function ActiveSessionTracker({
     setLoading(true);
     try {
       await confirmEndSession(session.id);
-      toast.success('Session Completed! 🎉', 'Dual clock-out confirmed. Hours logged to ledger.');
+      toast.success('Session Completed!', 'Dual clock-out confirmed. Hours logged to ledger.');
       onSessionUpdated?.();
     } catch (e: any) {
       toast.error('Failed', e?.message || 'Could not confirm clock-out.');

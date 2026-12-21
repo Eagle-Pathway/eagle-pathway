@@ -24,6 +24,8 @@ import {
   Loader2,
   CreditCard,
   Send,
+  Banknote,
+  GraduationCap,
 } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { getErrorMessage } from '@/utils/errorHandler';
@@ -61,7 +63,7 @@ export default function TutorProfilePage() {
   const [sessionTime, setSessionTime] = useState('14:00');
   const [durationHours, setDurationHours] = useState(1);
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const paymentMethod = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
 
   const [bookingLoading, setBookingLoading] = useState(false);
@@ -282,7 +284,14 @@ export default function TutorProfilePage() {
                     <span>Verified Educator</span>
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold border border-emerald-200 shadow-xs">
-                    {hasConfiguredRate ? `💰 ${hourlyRate} ETB / hr` : 'Rate Not Configured'}
+                    {hasConfiguredRate ? (
+                      <>
+                        <Banknote size={13} className="text-emerald-700 shrink-0" />
+                        <span>{hourlyRate} ETB / hr</span>
+                      </>
+                    ) : (
+                      'Rate Not Configured'
+                    )}
                   </span>
                 </div>
 
@@ -297,8 +306,9 @@ export default function TutorProfilePage() {
                 </div>
 
                 {(tutor.education || (tutor.user as any)?.university_name) && (
-                  <p className="text-xs text-slate-500 font-medium">
-                    🎓 {tutor.education || (tutor.user as any)?.university_name}
+                  <p className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+                    <GraduationCap size={14} className="text-slate-400 shrink-0" />
+                    <span>{tutor.education || (tutor.user as any)?.university_name}</span>
                   </p>
                 )}
                 {(tutor.user as any)?.teaching_experience && (
@@ -549,47 +559,20 @@ export default function TutorProfilePage() {
                 <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                   Payment Method
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('telebirr')}
-                    className={`p-2 rounded-xl border font-semibold text-center transition-all ${paymentMethod === 'telebirr'
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/30'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                  >
-                    Telebirr
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('cbe')}
-                    className={`p-2 rounded-xl border font-semibold text-center transition-all ${paymentMethod === 'cbe'
-                        ? 'border-purple-600 bg-purple-50 text-purple-800 ring-1 ring-purple-600/30'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                  >
-                    CBE Bank
-                  </button>
+                <div className="p-2.5 rounded-xl border border-emerald-600 bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-between">
+                  <span>Telebirr</span>
+                  <span className="text-[10px] uppercase tracking-wider">Selected</span>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-100/80 text-[11px] text-slate-700 space-y-1">
-                  {paymentMethod === 'telebirr' ? (
-                    <p>
-                      Pay to Telebirr:{' '}
-                      <strong className="text-slate-900 font-bold">
-                        {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name} ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber})
-                      </strong>
-                    </p>
-                  ) : (
-                    <p>
-                      Pay to CBE Account:{' '}
-                      <strong className="text-slate-900 font-bold">
-                        {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber} ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name})
-                      </strong>
-                    </p>
-                  )}
+                  <p>
+                    Pay to Telebirr:{' '}
+                    <strong className="text-slate-900 font-bold">
+                      {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name} ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber})
+                    </strong>
+                  </p>
                   <p className="text-slate-500">
-                    Enter your transaction reference below and send your receipt screenshot to{' '}
+                    Enter your Telebirr transaction reference below and send your receipt screenshot to{' '}
                     <a
                       href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
                       target="_blank"
@@ -606,7 +589,7 @@ export default function TutorProfilePage() {
                   type="text"
                   value={transactionRef}
                   onChange={(e) => setTransactionRef(e.target.value)}
-                  placeholder="Transaction Ref / Screenshot Ref"
+                  placeholder="Telebirr Transaction Ref / Screenshot Ref"
                   className="w-full px-3 py-2 bg-slate-50/50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue"
                 />
               </div>

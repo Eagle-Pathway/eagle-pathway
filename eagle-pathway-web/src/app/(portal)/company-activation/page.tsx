@@ -146,7 +146,7 @@ export default function CompanyActivationPage() {
           <p className="text-xs text-slate-500 leading-relaxed">
             {isPaid
               ? 'Your one-time 999 ETB fee is approved. No renewal or extra vacancy fees apply.'
-              : 'Pay 999 ETB using Telebirr (0932508910) or CBE (1000272681353) and send your screenshot to @eagle_tutorials_services on Telegram.'}
+              : 'Pay 999 ETB using Telebirr (0932508910 — Genene) and send your screenshot to @eagle_tutorials_services on Telegram.'}
           </p>
         </div>
 
@@ -254,28 +254,6 @@ export default function CompanyActivationPage() {
                 Account Holder: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name}</strong>
               </p>
             </div>
-
-            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-emerald-800">
-                  {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.bankName}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('cbe', EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber)}
-                  className="text-[11px] font-bold text-emerald-800 inline-flex items-center gap-1"
-                >
-                  {copiedKey === 'cbe' ? <Check size={12} /> : <Copy size={12} />}
-                  {copiedKey === 'cbe' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <p className="text-lg font-extrabold text-slate-900 font-mono">
-                {EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}
-              </p>
-              <p className="text-[11px] text-slate-600">
-                Account Holder: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name}</strong>
-              </p>
-            </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between space-y-5">
@@ -288,7 +266,7 @@ export default function CompanyActivationPage() {
               </p>
               <ol className="space-y-2 text-xs text-slate-700 list-decimal pl-4">
                 <li>
-                  Transfer <strong>{COMPANY_LISTING_FEE_ETB} ETB</strong> to Telebirr (<strong>0932508910</strong>) or CBE (<strong>1000272681353</strong>).
+                  Transfer <strong>{COMPANY_LISTING_FEE_ETB} ETB</strong> to Telebirr (<strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}</strong> — <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name}</strong>).
                 </li>
                 <li>
                   Send your transfer screenshot along with your registered <strong>Company Name</strong> and{' '}

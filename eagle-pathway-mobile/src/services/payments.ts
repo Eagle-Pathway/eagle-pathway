@@ -34,7 +34,7 @@ export const paymentsService = {
     userId: string;
     referenceId?: string; // booking_id or application_id
     paymentType: 'scholarship_package' | 'tutor_booking' | 'tutor_listing' | 'job_post_fee';
-    method: 'telebirr' | 'cbe';
+    method: 'telebirr';
     amount: number;
     transactionId: string;
     fileUri?: string;

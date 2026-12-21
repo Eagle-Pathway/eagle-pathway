@@ -204,8 +204,9 @@ export default function ScholarshipDetailPage() {
                 {scholarship.degree_levels?.[0] || (scholarship as any).degree_level || 'All Degree Levels'}
               </span>
               {scholarship.country && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">
-                  📍 {scholarship.country}
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">
+                  <MapPin size={11} className="text-slate-500 shrink-0" />
+                  <span>{scholarship.country}</span>
                 </span>
               )}
             </div>
@@ -338,9 +339,9 @@ export default function ScholarshipDetailPage() {
 
             <Link
               href={`/packages?scholarshipId=${scholarship.id}&scholarshipName=${encodeURIComponent(scholarship.name)}`}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-blue text-white font-bold text-xs shadow-xs hover:bg-brand-blue/90 flex items-center justify-center gap-2 transition-all cursor-pointer text-center"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer text-center"
             >
-              <Sparkles size={14} className="text-amber-300" />
+              <Sparkles size={14} className="text-blue-200" />
               <span>Apply with Eagle Pathway</span>
             </Link>
 

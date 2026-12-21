@@ -20,6 +20,16 @@
 
 ---
 
+## No UI Emojis / Vector Icons Only Rule
+
+> [!IMPORTANT]
+> **STRICT UI ICON & VISUAL QUALITY MANDATE**
+> - **NEVER** use Unicode emojis (`🎓`, `👨‍🏫`, `👨‍👩‍👧`, `📍`, `💰`, `⚙️`, `🔍`, `🪄`, `🛡️`, `🎙️`, `🎉`, `🚀`, `⚠️`, `✅`, `✨`, `🌍`, etc.) as UI icons in components, navigation links, tabs, buttons, headings, section titles, status pills, filter chips, `<option>` labels, empty states, or toasts/alerts.
+> - **ALWAYS** use crisp vector/SVG icons (`lucide-react` or custom inline `<svg>` on **Web** and **Admin**; `@expo/vector-icons` (`Ionicons` / `MaterialCommunityIcons`) or `react-native-svg` on **Mobile**).
+> - Country metadata/flag dictionaries for non-UI helpers or plain-text external Telegram share copy may remain clean text, but interactive or visual UI chrome must strictly render vector icons.
+
+---
+
 ## Strict Planning Mandate Rule
 
 > [!IMPORTANT]

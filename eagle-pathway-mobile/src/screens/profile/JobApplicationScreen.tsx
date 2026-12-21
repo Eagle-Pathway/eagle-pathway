@@ -208,7 +208,7 @@ export function JobApplicationScreen() {
 
   const renderProfileGate = () => (
     <View style={profStyles.gateContainer}>
-      <Text style={profStyles.gateIcon}>✏️</Text>
+      <Ionicons name="create-outline" size={48} color={Colors.blue} style={profStyles.gateIcon} />
       <Text style={profStyles.gateTitle}>Complete Your Profile First</Text>
       <Text style={profStyles.gateText}>
         Complete your profile first to apply for tutor jobs. We'll pre-fill your application with your existing info so you don't repeat yourself.
@@ -229,7 +229,12 @@ export function JobApplicationScreen() {
     return (
       <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
         <View style={profStyles.gateContainer}>
-          <Text style={profStyles.gateIcon}>{isRevoked ? '⏸️' : '🛡️'}</Text>
+          <Ionicons
+            name={isRevoked ? 'pause-circle-outline' : 'shield-checkmark-outline'}
+            size={48}
+            color={isRevoked ? '#B45309' : Colors.blue}
+            style={profStyles.gateIcon}
+          />
           <Text style={profStyles.gateTitle}>
             {isRevoked
               ? 'Verification Paused / Under Review'
@@ -277,9 +282,13 @@ export function JobApplicationScreen() {
         {['Info', 'Docs', 'Agree'].map((label, i) => (
           <View key={label} style={profStyles.stepItem}>
             <View style={[profStyles.stepCircle, step === i + 1 && profStyles.stepCircleActive, step > i + 1 && profStyles.stepCircleDone]}>
-              <Text style={[profStyles.stepNumber, (step === i + 1 || step > i + 1) && profStyles.stepNumberActive]}>
-                {step > i + 1 ? '✓' : i + 1}
-              </Text>
+              {step > i + 1 ? (
+                <Ionicons name="checkmark" size={14} color={Colors.white} />
+              ) : (
+                <Text style={[profStyles.stepNumber, step === i + 1 && profStyles.stepNumberActive]}>
+                  {i + 1}
+                </Text>
+              )}
             </View>
             <Text style={[profStyles.stepLabel, step === i + 1 && profStyles.stepLabelActive]}>{label}</Text>
           </View>
@@ -364,13 +373,20 @@ export function JobApplicationScreen() {
               <Text style={profStyles.policyBullet}>• The name of college/university you are attending</Text>
               <Text style={profStyles.policyBullet}>• Your phone number</Text>
               <Text style={profStyles.policyBullet}>• Your Telegram username</Text>
-              <Text style={profStyles.policyDivider}>
-                🔏 By providing the above information, you will become an Eagle Tutorials family member.
-              </Text>
+              <View style={[profStyles.policyDividerWrap]}>
+                <Ionicons name="lock-closed-outline" size={16} color={Colors.text} />
+                <Text style={profStyles.policyDivider}>
+                  By providing the above information, you will become an Eagle Tutorials family member.
+                </Text>
+              </View>
             </View>
 
             <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL).catch(() => toast.error('Link Error', 'Could not open this link. Please check if you have a supported app installed.'))} style={profStyles.policyLink}>
-              <Text style={profStyles.policyLinkText}>📄 Read our full terms & policy →</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="document-text-outline" size={16} color={Colors.blue} />
+                <Text style={profStyles.policyLinkText}>Read our full terms & policy</Text>
+                <Ionicons name="arrow-forward" size={14} color={Colors.blue} />
+              </View>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -378,7 +394,7 @@ export function JobApplicationScreen() {
               onPress={() => setPolicyAgreed(!policyAgreed)}
             >
               <View style={[profStyles.checkbox, policyAgreed && profStyles.checkboxChecked]}>
-                {policyAgreed && <Text style={profStyles.checkmark}>✓</Text>}
+                {policyAgreed && <Ionicons name="checkmark" size={14} color={Colors.white} />}
               </View>
               <Text style={profStyles.checkboxLabel}>
                 I have read and agree to the Eagle Tutorials policy & terms
@@ -442,14 +458,15 @@ function DocUploader({ label, file, existingUrl, onPick, uploading }: {
           <ActivityIndicator size="small" color={Colors.blue} />
         ) : (
           <>
-            <Text style={profStyles.docPickerIcon}>📎</Text>
+            <Ionicons name="attach" size={20} color={Colors.blue} />
             <Text style={profStyles.docPickerText}>{file ? 'Change file' : existingUrl ? 'Re-upload' : 'Upload file'}</Text>
           </>
         )}
       </TouchableOpacity>
       {fileName && (
-        <View style={profStyles.fileInfo}>
-          <Text style={profStyles.fileName}>📄 {fileName}</Text>
+        <View style={[profStyles.fileInfo, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+          <Ionicons name="document-outline" size={15} color={Colors.textSecondary} />
+          <Text style={profStyles.fileName}>{fileName}</Text>
         </View>
       )}
     </View>
@@ -485,7 +502,8 @@ const profStyles = StyleSheet.create({
   policyCard: { backgroundColor: Colors.card, borderRadius: Radius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.lg },
   policyText: { fontSize: Typography.base, color: Colors.text, lineHeight: 20, marginBottom: Spacing.md },
   policyBullet: { fontSize: Typography.base, color: Colors.textSecondary, lineHeight: 20, marginBottom: 6, paddingLeft: Spacing.sm },
-  policyDivider: { fontSize: Typography.md, color: Colors.text, fontWeight: Typography.semibold, textAlign: 'center', marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.border },
+  policyDividerWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.border },
+  policyDivider: { flex: 1, fontSize: Typography.md, color: Colors.text, fontWeight: Typography.semibold, textAlign: 'center' },
   policyLink: { marginBottom: Spacing.lg },
   policyLinkText: { fontSize: Typography.md, color: Colors.blue, fontWeight: Typography.medium, textDecorationLine: 'underline' },
   checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.card, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.lg },

@@ -97,17 +97,17 @@ describe('Tutor Listing 999 ETB Access Control & Payment Verification', () => {
     const res = await paymentsService.submitPaymentReceipt({
       userId: 'tutor-user-1',
       paymentType: 'tutor_listing',
-      method: 'cbe',
+      method: 'telebirr',
       amount: 999,
-      transactionId: 'FT26222VM9M4',
-      fileUri: 'file:///tmp/cbe.png',
-      fileName: 'cbe.png',
+      transactionId: 'DHB2P3E7LW',
+      fileUri: 'file:///tmp/telebirr.png',
+      fileName: 'telebirr.png',
     });
 
     expect(insert).toHaveBeenCalledWith(
       expect.objectContaining({
         payment_type: 'tutor_listing',
-        method: 'cbe',
+        method: 'telebirr',
         amount: 999,
         status: 'pending',
       }),

@@ -166,8 +166,9 @@ export function RecommendationsScreen() {
                 </View>
                 <View style={s.actions}>
                   {item.status !== 'received' && (item.referee_phone || item.referee_email) && (
-                    <TouchableOpacity style={s.btnPrimary} onPress={() => remind(item)} activeOpacity={0.85}>
-                      <Text style={s.btnPrimaryText}>{item.referee_phone ? '💬 Remind' : '✉️ Remind'}</Text>
+                    <TouchableOpacity style={[s.btnPrimary, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} onPress={() => remind(item)} activeOpacity={0.85}>
+                      <Ionicons name={item.referee_phone ? 'chatbubble-outline' : 'mail-outline'} size={14} color={Colors.white} />
+                      <Text style={s.btnPrimaryText}>Remind</Text>
                     </TouchableOpacity>
                   )}
                   {item.status !== 'received' && (
@@ -193,7 +194,7 @@ export function RecommendationsScreen() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Request a Letter</Text>
-              <TouchableOpacity onPress={() => setModal(false)}><Text style={{ fontSize: 20 }}>✕</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setModal(false)}><Ionicons name="close" size={22} color={Colors.text} /></TouchableOpacity>
             </View>
             <Text style={s.label}>Referee name *</Text>
             <TextInput style={s.input} placeholder="e.g. Dr. Alemu Bekele" value={form.refereeName} onChangeText={t => setForm(f => ({ ...f, refereeName: t }))} placeholderTextColor={Colors.textSecondary} />

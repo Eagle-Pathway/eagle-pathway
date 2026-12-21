@@ -3,6 +3,7 @@ import {
   View, Text, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
@@ -14,7 +15,7 @@ import { COUNTRIES, FIELDS_OF_STUDY, validateAcademicScore } from '@eagle-pathwa
 export const ONBOARDED_KEY = '@eagle_onboarded';
 
 const ONBOARDING_COUNTRY_OPTIONS: DropdownOption[] = [
-  { label: 'Any Location / Open to All', value: 'Any Location', icon: '🌍' },
+  { label: 'Any Location / Open to All', value: 'Any Location', icon: 'ion:globe-outline' },
   ...COUNTRIES.map(c => ({ label: c.name, value: c.name, icon: c.flag })),
 ];
 
@@ -172,13 +173,19 @@ export function OnboardingScreen() {
             />
 
             {!scoreValidation.isValid && gpa.length > 0 && (
-              <Text style={s.errorText}>⚠️ {scoreValidation.error}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: Spacing.md }}>
+                <Ionicons name="warning-outline" size={15} color="#ef4444" />
+                <Text style={[s.errorText, { marginBottom: 0 }]}>{scoreValidation.error}</Text>
+              </View>
             )}
 
             {scoreValidation.isValid && gpa.length > 0 && scoreValidation.normalizedGpa != null && (
-              <Text style={s.validHintText}>
-                ✓ Equivalent to ~{scoreValidation.normalizedGpa.toFixed(2)} GPA on 4.0 scale
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: Spacing.md }}>
+                <Ionicons name="checkmark-circle" size={15} color="#16a34a" />
+                <Text style={[s.validHintText, { marginBottom: 0 }]}>
+                  Equivalent to ~{scoreValidation.normalizedGpa.toFixed(2)} GPA on 4.0 scale
+                </Text>
+              </View>
             )}
 
             <Text style={[s.label, { marginTop: Spacing.md }]}>Score Scale</Text>
@@ -232,14 +239,14 @@ export function OnboardingScreen() {
                 <Text style={s.toggleTitle}>I have an IELTS / TOEFL score</Text>
                 <Text style={s.toggleSub}>Or another recognized English test</Text>
               </View>
-              <Text style={s.check}>{hasIelts ? '✅' : '⬜'}</Text>
+              <Ionicons name={hasIelts ? 'checkbox' : 'square-outline'} size={24} color={hasIelts ? Colors.blue : Colors.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity style={[s.toggleRow, englishMedium && s.toggleRowActive]} onPress={() => setEnglishMedium(!englishMedium)} activeOpacity={0.8}>
               <View style={{ flex: 1 }}>
                 <Text style={s.toggleTitle}>I studied in English</Text>
                 <Text style={s.toggleSub}>My instruction was English-medium</Text>
               </View>
-              <Text style={s.check}>{englishMedium ? '✅' : '⬜'}</Text>
+              <Ionicons name={englishMedium ? 'checkbox' : 'square-outline'} size={24} color={englishMedium ? Colors.blue : Colors.textSecondary} />
             </TouchableOpacity>
           </View>
         )}

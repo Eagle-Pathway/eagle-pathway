@@ -29,6 +29,8 @@ import {
   Check,
   TrendingUp,
   GraduationCap,
+  Lightbulb,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -314,7 +316,7 @@ function MockInterviewInner() {
       lines.push(`Candidate Response: ${answersHistory[idx] || 'N/A'}`);
       if (fb) {
         lines.push(`Score: ${fb.score}/10 (${fb.verdict || 'Assessed'})`);
-        if (fb.redFlagWarning) lines.push(`⚠️ WARNING: ${fb.redFlagWarning}`);
+        if (fb.redFlagWarning) lines.push(`WARNING: ${fb.redFlagWarning}`);
         lines.push(`Strengths: ${fb.strengths}`);
         lines.push(`Ways to Improve: ${fb.improvements}`);
         lines.push(`Model Answer: "${fb.sampleAnswer}"`);
@@ -350,9 +352,10 @@ function MockInterviewInner() {
           <span>{errorBanner}</span>
           <button
             onClick={() => setErrorBanner(null)}
-            className="text-rose-400 hover:text-rose-600 ml-3 font-semibold"
+            aria-label="Dismiss error"
+            className="text-rose-400 hover:text-rose-600 ml-3 font-semibold inline-flex items-center justify-center"
           >
-            ✕
+            <X size={14} />
           </button>
         </div>
       )}
@@ -423,7 +426,7 @@ function MockInterviewInner() {
                     </option>
                   ))
                 )}
-                <option value="__custom__">➕ Other / Custom Program (type manually)...</option>
+                <option value="__custom__">Other / Custom Program (type manually)...</option>
               </select>
             ) : (
               <input
@@ -748,7 +751,8 @@ function MockInterviewInner() {
                   {currentFeedback.adaptiveScaffolding?.starGuidance && (
                     <div className="p-2.5 bg-white/90 border border-indigo-100 rounded-lg text-xs space-y-1">
                       <div className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-1">
-                        <span>💡 STAR Strategy Coaching</span>
+                        <Lightbulb size={12} className="text-indigo-700 shrink-0" />
+                        <span>STAR Strategy Coaching</span>
                       </div>
                       <p className="text-[11px] text-slate-600 leading-relaxed">
                         {currentFeedback.adaptiveScaffolding.starGuidance}
@@ -864,8 +868,8 @@ function MockInterviewInner() {
             </div>
           </div>
 
-          {/* Human-in-the-Loop Tutor Escalation Loop (Fab AI Quality Ingredient) */}
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          {/* Human-in-the-Loop Tutor Escalation Loop */}
+          <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <GraduationCap size={16} className="text-brand-blue" />

@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
       const notif = isVerified
         ? {
             user_id: userId,
-            title: "Verification Approved! 🎉",
+            title: 'Verification Approved!',
             body: 'Your tutor profile is now verified and live on Eagle Pathway. You can now apply for open tutoring jobs!',
             type: 'tutor_listing_activated',
             data: { url: '/tutor-jobs' },
@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
           }
         : {
             user_id: userId,
-            title: wasAlreadyVerified ? 'Verification Status Revoked ⚠️' : 'Tutor Application Not Approved ⚠️',
+            title: wasAlreadyVerified ? 'Verification Status Revoked' : 'Tutor Application Not Approved',
             body: cleanReason
               ? `Your tutor application was not approved. Reason: ${cleanReason}`
               : 'Your tutor verification status was not approved by an administrator. Contact @eagle_tutorials_services for review.',

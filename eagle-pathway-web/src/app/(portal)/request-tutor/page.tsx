@@ -39,6 +39,7 @@ import {
   RotateCcw,
   ExternalLink,
   X,
+  Plus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getErrorMessage } from '@/utils/errorHandler';
@@ -122,7 +123,7 @@ export default function RequestTutorPage() {
   // Step 2: 999 ETB Job Approval Payment State
   const [activeJob, setActiveJob] = useState<ActiveJobRequest | null>(null);
   const [creatingNewRequest, setCreatingNewRequest] = useState(false);
-  const [payMethod, setPayMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const payMethod = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [submittingPayment, setSubmittingPayment] = useState(false);
@@ -520,7 +521,7 @@ export default function RequestTutorPage() {
 
     const cleanRef = transactionRef.trim();
     if (!cleanRef && !receiptFile) {
-      setErrorMsg('Please enter your Telebirr/CBE Transaction ID or upload your receipt screenshot.');
+      setErrorMsg('Please enter your Telebirr Transaction ID or upload your receipt screenshot.');
       return;
     }
 
@@ -634,7 +635,7 @@ export default function RequestTutorPage() {
               <CheckCircle2 size={24} className="text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-sm font-bold text-emerald-950">
-                  Payment Verified &amp; Tutor Request Published! 🎉
+                  Payment Verified &amp; Tutor Request Published!
                 </h2>
                 <p className="text-xs text-emerald-900 mt-1 leading-relaxed">
                   Your {JOB_POST_APPROVAL_FEE_ETB} ETB payment is verified and your job request is now live for verified Eagle Pathway educators.
@@ -697,7 +698,7 @@ export default function RequestTutorPage() {
             <div>
               <h2 className="text-sm font-bold text-rose-900">Previous Payment Verification Failed</h2>
               <p className="text-xs text-rose-800 mt-1">
-                Please double-check your Telebirr/CBE receipt details or send your screenshot on Telegram to {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}.
+                Please double-check your Telebirr receipt details or send your screenshot on Telegram to {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}.
               </p>
             </div>
           </div>
@@ -736,7 +737,7 @@ export default function RequestTutorPage() {
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <Wallet size={14} className="text-brand-blue" />
-                  <span>Pay via Telebirr or CBE</span>
+                  <span>Pay via Telebirr</span>
                 </h3>
 
                 <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-1">
@@ -753,22 +754,6 @@ export default function RequestTutorPage() {
                   </div>
                   <p className="text-sm font-black text-slate-900">{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}</p>
                   <p className="text-[11px] text-slate-600">Name: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name}</strong></p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-purple-50/70 border border-purple-200/80 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase text-purple-900">CBE Bank</span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy('cbe', EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-900 hover:underline"
-                    >
-                      {copiedKey === 'cbe' ? <Check size={12} /> : <Copy size={12} />}
-                      {copiedKey === 'cbe' ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                  <p className="text-sm font-black text-slate-900">{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}</p>
-                  <p className="text-[11px] text-slate-600">Name: <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name}</strong></p>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
@@ -794,46 +779,30 @@ export default function RequestTutorPage() {
               <div>
                 <h2 className="text-base font-bold text-slate-900">Submit Payment Receipt</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Attach your Telebirr/CBE receipt screenshot or transaction ID here, or message {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for instant approval.
+                  Attach your Telebirr receipt screenshot or transaction ID here, or message {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for instant approval.
                 </p>
               </div>
 
               <form onSubmit={handleSubmitJobFeePayment} className="space-y-4">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setPayMethod('telebirr')}
-                    className={`p-3 rounded-xl border text-xs font-bold ${
-                      payMethod === 'telebirr'
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                        : 'border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPayMethod('cbe')}
-                    className={`p-3 rounded-xl border text-xs font-bold ${
-                      payMethod === 'cbe'
-                        ? 'border-purple-600 bg-purple-50 text-purple-900'
-                        : 'border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    CBE ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber})
-                  </button>
+                <div className="p-3 rounded-xl border border-emerald-600 bg-emerald-50 text-emerald-900 text-xs font-bold flex items-center justify-between">
+                  <span>
+                    Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber} — {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name})
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    Selected
+                  </span>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
-                    Transaction Reference ID
+                    Telebirr Transaction Reference ID
                   </label>
                   <input
                     type="text"
                     value={transactionRef}
                     onChange={(e) => setTransactionRef(e.target.value)}
                     disabled={payStatus === 'pending'}
-                    placeholder={payMethod === 'telebirr' ? 'e.g. DHB2P3E7LW' : 'e.g. FT26222VM9M4'}
+                    placeholder="e.g. DHB2P3E7LW"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none disabled:opacity-60"
                   />
                 </div>
@@ -1278,7 +1247,7 @@ export default function RequestTutorPage() {
             Job Posting &amp; Verification Fee: {JOB_POST_APPROVAL_FEE_ETB} ETB
           </p>
           <p className="text-slate-600 mt-0.5">
-            After submitting your request details below, complete the one-time {JOB_POST_APPROVAL_FEE_ETB} ETB payment via Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}) or CBE ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}) and send your screenshot on Telegram ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) so our team can approve and broadcast your request.
+            After submitting your request details below, complete the one-time {JOB_POST_APPROVAL_FEE_ETB} ETB payment via Telebirr ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber} — {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name}) and send your screenshot on Telegram ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}) so our team can approve and broadcast your request.
           </p>
         </div>
       </div>
@@ -1381,14 +1350,14 @@ export default function RequestTutorPage() {
                   type="button"
                   key={subj}
                   onClick={() => toggleSubject(subj)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                     selected
                       ? 'bg-slate-900 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  {selected ? '✓ ' : '+ '}
-                  {subj}
+                  {selected ? <Check size={12} /> : <Plus size={12} />}
+                  <span>{subj}</span>
                 </button>
               );
             })}

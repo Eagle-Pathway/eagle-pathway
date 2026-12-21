@@ -173,7 +173,7 @@ export function CompanyHome({
             <Text style={s.webSub}>
               {missingFields.length > 0
                 ? `Missing required profile details: ${missingFields.join(', ')}. Complete your profile and 999 ETB activation to start hiring.`
-                : 'Manage your organization profile, 999 ETB Telebirr/CBE verification, tutoring vacancies, and tutor applicants natively in the app.'}
+                : 'Manage your organization profile, 999 ETB Telebirr verification, tutoring vacancies, and tutor applicants natively in the app.'}
             </Text>
 
             <View style={{ width: '100%', gap: 10, marginTop: 4 }}>

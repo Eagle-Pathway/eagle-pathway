@@ -100,7 +100,7 @@ export function DocumentsScreen() {
         fileName: activeLabel,
       });
       setModalVisible(false);
-      toast.success('Saved to Vault! 📁', `${activeLabel} cloud document link attached.`);
+      toast.success('Saved to Vault!', `${activeLabel} cloud document link attached.`);
       load();
     } catch (e: any) {
       showError(e, 'Failed to Save');
@@ -317,7 +317,7 @@ export function DocumentsScreen() {
                       { color: validateCloudDocumentUrl(cloudUrlInput.trim()).isValid ? Colors.green : Colors.orange }
                     ]}>
                       {validateCloudDocumentUrl(cloudUrlInput.trim()).isValid 
-                        ? `${validateCloudDocumentUrl(cloudUrlInput.trim()).providerLabel || 'Cloud Link'} ✓` 
+                        ? `${validateCloudDocumentUrl(cloudUrlInput.trim()).providerLabel || 'Cloud Link'}` 
                         : 'Check Format'}
                     </Text>
                   </View>

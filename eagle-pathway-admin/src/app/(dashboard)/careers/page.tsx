@@ -418,8 +418,8 @@ export default function CareersManagementPage() {
                 className="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/50 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 text-slate-800 font-medium"
               >
                 <option value="all">All Statuses</option>
-                <option value="active">🟢 Active Only</option>
-                <option value="closed">🔴 Closed Only</option>
+                <option value="active">Active Only</option>
+                <option value="closed">Closed Only</option>
               </select>
 
               <button

@@ -17,6 +17,7 @@ import {
   Calendar,
   Globe,
   Home,
+  GraduationCap,
 } from 'lucide-react';
 import { TutorCardSkeleton } from '@/components/ui/Skeletons';
 import Avatar from '@/components/ui/Avatar';
@@ -257,8 +258,9 @@ function TutorsContent() {
 
                 {/* Bio & University preview */}
                 {(t.user?.university_name || t.education) && (
-                  <p className="text-[11px] font-medium text-brand-blue/90 truncate">
-                    🎓 {t.user?.university_name || t.education}
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-brand-blue/90 truncate max-w-full">
+                    <GraduationCap size={13} className="shrink-0" />
+                    <span className="truncate">{t.user?.university_name || t.education}</span>
                   </p>
                 )}
                 {(t.bio || (t.user as any)?.teaching_experience) && (

@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
         await adminSupabase.from('notifications').insert({
           user_id: targetUserId,
           type: 'application_update',
-          title: 'Payment Verified 100% ✅',
+          title: 'Payment Verified 100%',
           body: 'Your payment receipt has been verified by the admin team. Your package is now active!',
           is_read: false,
         });
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       await adminSupabase.from('notifications').insert({
         user_id: targetUserId,
         type: paymentType === 'company_listing' ? 'company_listing_update' : 'application_update',
-        title: 'Payment Verification Issue ⚠️',
+        title: 'Payment Verification Issue',
         body:
           paymentType === 'tutor_listing'
             ? `Your ${TUTOR_LISTING_FEE_ETB} ETB tutor listing receipt could not be verified. Please check your details and retry on Tutor Activation.`

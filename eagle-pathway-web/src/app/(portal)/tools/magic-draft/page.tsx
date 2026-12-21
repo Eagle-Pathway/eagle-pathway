@@ -18,6 +18,7 @@ import {
   Mail,
   Send,
   GraduationCap,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { MarkdownMessage } from '@/components/MarkdownMessage';
@@ -344,9 +345,10 @@ function MagicDraftInner() {
                 <button
                   type="button"
                   onClick={() => setErrorMsg(null)}
-                  className="text-rose-400 hover:text-rose-600 ml-2 font-bold"
+                  aria-label="Dismiss error"
+                  className="text-rose-400 hover:text-rose-600 ml-2 font-bold inline-flex items-center justify-center"
                 >
-                  ✕
+                  <X size={14} />
                 </button>
               </div>
             )}
@@ -395,7 +397,7 @@ function MagicDraftInner() {
                       </option>
                     ))
                   )}
-                  <option value="__custom__">➕ Other / Custom Program (type manually)...</option>
+                  <option value="__custom__">Other / Custom Program (type manually)...</option>
                 </select>
               ) : (
                 <input
@@ -583,7 +585,7 @@ function MagicDraftInner() {
             <button
               type="submit"
               disabled={generating}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#0B2A5B] hover:bg-[#1E4D9B] text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-all cursor-pointer"
             >
               {generating ? (
                 <>
@@ -592,7 +594,7 @@ function MagicDraftInner() {
                 </>
               ) : (
                 <>
-                  <Wand2 size={14} className="text-amber-300" />
+                  <Wand2 size={14} className="text-blue-200" />
                   <span>Generate {DOCUMENT_TYPES.find((d) => d.id === documentType)?.title}</span>
                 </>
               )}
@@ -656,10 +658,22 @@ function MagicDraftInner() {
                   Select your document type above, fill in your background metrics on the left, and click &quot;Generate&quot;.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-[10px] text-slate-400">
-                  <span className="px-2 py-0.5 rounded bg-slate-100">✓ SOP &amp; Motivation Letters</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-100">✓ Study Plans &amp; Research</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-100">✓ Professor Recommendation Packets</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-100">✓ Cold Outreach Emails</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100">
+                    <Check size={11} className="text-emerald-600 shrink-0" />
+                    <span>SOP &amp; Motivation Letters</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100">
+                    <Check size={11} className="text-emerald-600 shrink-0" />
+                    <span>Study Plans &amp; Research</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100">
+                    <Check size={11} className="text-emerald-600 shrink-0" />
+                    <span>Professor Recommendation Packets</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100">
+                    <Check size={11} className="text-emerald-600 shrink-0" />
+                    <span>Cold Outreach Emails</span>
+                  </span>
                 </div>
               </div>
             )}

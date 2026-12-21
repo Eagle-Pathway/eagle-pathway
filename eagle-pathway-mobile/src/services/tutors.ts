@@ -239,7 +239,7 @@ export const tutorsService = {
     await supabase.from('notifications').insert({
       user_id: tutorUserId,
       type: 'booking_request',
-      title: 'New Booking Request 📅',
+      title: 'New Booking Request',
       body: `${studentName} has requested a tutoring session with you.`,
       data: { tutor_id: tutorId, type: 'booking_request' },
     });
@@ -258,7 +258,7 @@ export const tutorsService = {
           .map(token => ({
             to: token,
             sound: 'default',
-            title: 'New Booking Request 📅',
+            title: 'New Booking Request',
             body: `${studentName} has requested a tutoring session with you.`,
             data: { url: '/(tabs)/activity' },
           }));
@@ -408,7 +408,7 @@ export const tutorsService = {
       try {
         await supabase.from('notifications').insert({
           user_id: targetUserId,
-          title: 'Session Rescheduled 📅',
+          title: 'Session Rescheduled',
           body: `${initiatorName || 'Your session partner'} requested to reschedule to ${newDate} at ${newTime}${reason ? `. Reason: ${reason}` : ''}.`,
           type: 'booking_confirmed',
           data: { url: '/(tabs)/activity' },

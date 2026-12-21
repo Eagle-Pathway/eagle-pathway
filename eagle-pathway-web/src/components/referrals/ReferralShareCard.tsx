@@ -86,10 +86,7 @@ export default function ReferralShareCard({
   };
 
   return (
-    <div className="rounded-2xl border border-[#1E4D9B]/20 bg-gradient-to-br from-[#0B2A5B] via-[#123A7A] to-[#1E4D9B] p-6 md:p-7 text-white shadow-sm relative overflow-hidden">
-      {/* Subtle decorative glow */}
-      <div className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-[#C9A84C]/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-blue-300/10 blur-3xl" />
+    <div className="rounded-2xl border border-[#1E4D9B]/20 bg-[#0B2A5B] p-6 md:p-7 text-white shadow-sm relative overflow-hidden">
 
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">

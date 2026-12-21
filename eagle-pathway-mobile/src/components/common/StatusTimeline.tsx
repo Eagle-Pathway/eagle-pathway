@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius } from '../../utils/theme';
 import { ApplicationStatus } from '../../types';
 
@@ -7,16 +8,16 @@ interface TimelineStep {
   status: ApplicationStatus;
   label: string;
   description: string;
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
 }
 
 const TIMELINE_STEPS: TimelineStep[] = [
-  { status: 'personal_info', label: 'Profile Verified', description: 'Your basic information is confirmed.', icon: '👤' },
-  { status: 'documents', label: 'Document Upload', description: 'Mandatory documents submitted.', icon: '📎' },
-  { status: 'sop', label: 'SOP Review', description: 'Statement of Purpose reviewed by AI and consultants.', icon: '📝' },
-  { status: 'submitted', label: 'Application Submitted', description: 'Sent to the university/organization.', icon: '🚀' },
-  { status: 'interview', label: 'Interview Phase', description: 'You have been shortlisted for an interview.', icon: '🤝' },
-  { status: 'accepted', label: 'Offer Received', description: 'Congratulations! You received an offer.', icon: '🎉' },
+  { status: 'personal_info', label: 'Profile Verified', description: 'Your basic information is confirmed.', icon: 'person-outline' },
+  { status: 'documents', label: 'Document Upload', description: 'Mandatory documents submitted.', icon: 'attach-outline' },
+  { status: 'sop', label: 'SOP Review', description: 'Statement of Purpose reviewed by AI and consultants.', icon: 'create-outline' },
+  { status: 'submitted', label: 'Application Submitted', description: 'Sent to the university/organization.', icon: 'rocket-outline' },
+  { status: 'interview', label: 'Interview Phase', description: 'You have been shortlisted for an interview.', icon: 'people-outline' },
+  { status: 'accepted', label: 'Offer Received', description: 'Congratulations! You received an offer.', icon: 'trophy-outline' },
 ];
 
 interface StatusTimelineProps {
@@ -44,7 +45,11 @@ export function StatusTimeline({ currentStatus, updatedAt }: StatusTimelineProps
                 isActive && styles.dotActive,
                 isFuture && styles.dotFuture
               ]}>
-                {isDone ? <Text style={styles.dotText}>✓</Text> : <Text style={styles.dotIcon}>{step.icon}</Text>}
+                <Ionicons
+                  name={isDone ? 'checkmark' : step.icon}
+                  size={16}
+                  color={isDone || isActive ? Colors.white : Colors.textSecondary}
+                />
               </View>
               {index < TIMELINE_STEPS.length - 1 && (
                 <View style={[styles.line, isDone && styles.lineDone]} />

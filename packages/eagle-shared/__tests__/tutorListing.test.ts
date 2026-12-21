@@ -8,11 +8,12 @@ import {
 } from '../src/index';
 
 describe('Tutor listing fee constants and activation helpers', () => {
-  it('enforces 999 ETB fee and exact official Telebirr, CBE, and Telegram details', () => {
+  it('enforces 999 ETB fee and exact official Telebirr and Telegram details (no CBE)', () => {
     expect(TUTOR_LISTING_FEE_ETB).toBe(999);
     expect(JOB_POST_APPROVAL_FEE_ETB).toBe(999);
     expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber).toBe('0932508910');
-    expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber).toBe('1000272681353');
+    expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.name).toBe('Genene');
+    expect('cbe' in EAGLE_OFFICIAL_PAYMENT_CHANNELS).toBe(false);
     expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle).toBe('@eagle_tutorials_services');
     expect(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url).toBe('https://t.me/eagle_tutorials_services');
   });

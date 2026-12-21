@@ -251,14 +251,14 @@ describe('Admin payment consistency, idempotency, and refund handling', () => {
     });
 
     const res = await jobPostPaymentsPost(
-      makeJsonReq({ jobPostId: 'job-1', method: 'cbe', approveAndPublish: true })
+      makeJsonReq({ jobPostId: 'job-1', method: 'telebirr', approveAndPublish: true })
     );
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.status).toBe('open');
     expect(mockRpc).toHaveBeenCalledWith(
       'admin_process_fee_payment',
-      expect.objectContaining({ p_action: 'approve', p_payment_type: 'job_post_fee', p_target_id: 'job-1', p_method: 'cbe' })
+      expect.objectContaining({ p_action: 'approve', p_payment_type: 'job_post_fee', p_target_id: 'job-1', p_method: 'telebirr' })
     );
     expect(updEq).toHaveBeenCalledWith('id', 'job-1');
     expect(notifInsert).toHaveBeenCalledTimes(1);

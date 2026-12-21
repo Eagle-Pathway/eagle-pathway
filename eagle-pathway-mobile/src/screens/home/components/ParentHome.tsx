@@ -81,7 +81,7 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
           <View style={styles.hero}>
             <View style={styles.heroTop}>
               <View>
-                <Text style={styles.greeting}>{greeting} 👨‍👩‍👧</Text>
+                <Text style={styles.greeting}>{greeting}</Text>
                 <Text style={styles.userName}>{firstName}</Text>
               </View>
               <View style={styles.heroActions}>
@@ -125,7 +125,7 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
           </View>
           <View style={styles.heroTop}>
             <View>
-              <Text style={styles.greeting}>{greeting} 👨‍👩‍👧</Text>
+              <Text style={styles.greeting}>{greeting}</Text>
               <Text style={styles.userName}>{firstName}</Text>
             </View>
             <View style={styles.heroActions}>
@@ -171,7 +171,8 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
         <View style={styles.tutorRequestBanner}>
           <View style={styles.tutorRequestLeft}>
             <View style={styles.tutorRequestBadge}>
-              <Text style={styles.tutorRequestBadgeText}>⚡ 1-ON-1 HOME &amp; ONLINE TUTORING</Text>
+              <Ionicons name="flash" size={11} color="#FBBF24" />
+              <Text style={styles.tutorRequestBadgeText}>1-ON-1 HOME &amp; ONLINE TUTORING</Text>
             </View>
             <Text style={styles.tutorRequestTitle}>Need a Tutor for Your Child?</Text>
             <Text style={styles.tutorRequestDesc}>
@@ -525,6 +526,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tutorRequestBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(201, 168, 76, 0.2)',
     paddingHorizontal: 8,

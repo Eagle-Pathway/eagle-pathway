@@ -120,7 +120,7 @@ export default function DocumentsPage() {
         supabase.from('notifications').insert({
           user_id: targetDoc.user_id,
           type: status === 'approved' ? 'document_approved' : 'document_rejected',
-          title: status === 'approved' ? 'Document Verified 🟢' : 'Document Rejected 🔴',
+          title: status === 'approved' ? 'Document Verified' : 'Document Rejected',
           body: status === 'approved'
             ? `Your ${targetDoc.document_type?.replace(/_/g, ' ')} has been verified.`
             : `Your ${targetDoc.document_type?.replace(/_/g, ' ')} was rejected. Reason: ${notes || 'Please upload a clearer copy.'}`,
@@ -132,7 +132,7 @@ export default function DocumentsPage() {
   };
 
   const handlePurgeStorage = async () => {
-    if (!window.confirm('⚠️ WARNING: This will permanently delete all raw binary files from Supabase Storage to reclaim 100% of storage space. Document metadata, Google Drive links, and text dossiers will remain intact. Proceed?')) {
+    if (!window.confirm('WARNING: This will permanently delete all raw binary files from Supabase Storage to reclaim 100% of storage space. Document metadata, Google Drive links, and text dossiers will remain intact. Proceed?')) {
       return;
     }
 

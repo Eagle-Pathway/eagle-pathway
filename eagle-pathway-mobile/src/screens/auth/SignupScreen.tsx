@@ -545,7 +545,7 @@ export default function SignupScreen() {
             <Text style={styles.label}>{role === 'company' ? 'Company / Office Phone' : 'Phone Number'}</Text>
             <View style={styles.inputContainer}>
               <View style={styles.flagBadge}>
-                <Text style={styles.flagText}>🇪🇹 +251</Text>
+                <Text style={styles.flagText}>ET +251</Text>
               </View>
               <TextInput
                 style={styles.textInput}

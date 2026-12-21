@@ -10,10 +10,7 @@ export default function AuthLayout({
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#F8FAFC]">
       {/* Left Hero Pane (Desktop) */}
-      <div className="hidden md:flex md:w-1/2 lg:w-5/12 bg-gradient-to-br from-[#0B2A5B] via-[#0D3472] to-[#1E4D9B] p-8 lg:p-10 text-white flex-col justify-between relative overflow-hidden">
-        {/* Subtle decorative glow */}
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-[#C9A84C]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="hidden md:flex md:w-1/2 lg:w-5/12 bg-[#0B2A5B] p-8 lg:p-10 text-white flex-col justify-between relative overflow-hidden">
 
         {/* Brand */}
         <div className="relative z-10 flex items-center gap-3">

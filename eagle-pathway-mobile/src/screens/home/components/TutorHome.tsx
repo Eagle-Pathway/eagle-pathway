@@ -115,7 +115,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
           <View style={styles.heroHeader}>
             <View style={styles.heroTop}>
               <View>
-                <Text style={styles.greeting}>{greeting} 👋</Text>
+                <Text style={styles.greeting}>{greeting}</Text>
                 <Text style={styles.userName}>{firstName}</Text>
               </View>
               <View style={styles.heroActions}>
@@ -191,7 +191,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
         <View style={styles.heroHeader}>
           <View style={styles.heroTop}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.greeting}>{greeting} 👨‍🏫</Text>
+              <Text style={styles.greeting}>{greeting}</Text>
               <Text style={styles.userName}>{firstName}</Text>
             </View>
             <View style={styles.heroActions}>
@@ -357,7 +357,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
                       ? 'Your 999 ETB listing fee is already paid. Contact @eagle_tutorials_services on Telegram to resolve verification—do not pay again.'
                       : isPending
                       ? 'Receipt queued for review. Send your screenshot to @eagle_tutorials_services on Telegram for fast activation.'
-                      : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr or CBE to go live and apply for tutoring jobs.`}
+                      : `Pay the one-time ${TUTOR_LISTING_FEE_ETB} ETB registration fee via Telebirr to go live and apply for tutoring jobs.`}
                   </Text>
                 </View>
               </View>
@@ -588,9 +588,12 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
                       </View>
 
                       <View style={styles.discoverFooter}>
-                        <View style={styles.tagFull}>
+                        <View style={[styles.tagFull, { flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                          {s.funding_type === 'fully_funded' && (
+                            <Ionicons name="sparkles" size={10} color="#2563EB" />
+                          )}
                           <Text style={styles.tagFullText}>
-                            {s.funding_type === 'fully_funded' ? '✨ Full Fund' : 'Partial'}
+                            {s.funding_type === 'fully_funded' ? 'Full Fund' : 'Partial'}
                           </Text>
                         </View>
                         {s.deadline && (

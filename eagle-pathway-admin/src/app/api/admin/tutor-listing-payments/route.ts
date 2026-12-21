@@ -13,14 +13,13 @@ export async function POST(req: NextRequest) {
     const {
       tutorUserId,
       action = 'activate',
-      method = 'telebirr',
       transactionId,
       notes,
       userUpdates,
     } = body as {
       tutorUserId?: string;
       action?: 'activate' | 'refund';
-      method?: 'telebirr' | 'cbe';
+      method?: 'telebirr';
       transactionId?: string;
       notes?: string;
       userUpdates?: Record<string, any>;
@@ -30,7 +29,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing tutorUserId.' }, { status: 400 });
     }
 
-    const cleanMethod = method === 'cbe' ? 'cbe' : 'telebirr';
+    const cleanMethod = 'telebirr' as const;
     const adminSupabase = getStrictAdminClient();
 
     const { data: targetUserRow } = await adminSupabase

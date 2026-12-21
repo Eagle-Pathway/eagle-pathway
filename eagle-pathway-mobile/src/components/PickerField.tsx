@@ -1,5 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, View, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 interface PickerFieldProps {
   label?: string;
@@ -27,7 +28,13 @@ export default function PickerField({
         activeOpacity={0.7}
       >
         <View style={styles.left}>
-          {emoji ? <Text style={styles.emoji}>{emoji}</Text> : null}
+          {emoji ? (
+            emoji.startsWith('ion:') ? (
+              <Ionicons name={emoji.slice(4) as any} size={18} color="#1e3a8a" />
+            ) : (
+              <Text style={styles.emoji}>{emoji}</Text>
+            )
+          ) : null}
           <Text
             style={[styles.value, !value && styles.placeholder]}
             numberOfLines={1}
@@ -38,7 +45,7 @@ export default function PickerField({
             {value || placeholder}
           </Text>
         </View>
-        <Text style={styles.chevron}>▼</Text>
+        <Ionicons name="chevron-down" size={14} color="#6b7280" style={{ marginLeft: 2 }} />
       </TouchableOpacity>
     </View>
   );

@@ -111,7 +111,7 @@ export function ScholarshipDetailScreen() {
     ? { text: `${eligibility.blockers} to address`, color: Colors.red, bg: Colors.redLight }
     : eligibility.hasProfileGaps
     ? { text: 'Finish profile to check', color: Colors.goldDark, bg: Colors.goldLight }
-    : { text: "You're eligible ✓", color: Colors.green, bg: Colors.greenLight };
+    : { text: "You're eligible", color: Colors.green, bg: Colors.greenLight };
   const sourceTone = sourceStatusTone(scholarship.source_status);
 
   const handleApplySelf = () => {
@@ -130,10 +130,10 @@ export function ScholarshipDetailScreen() {
       const deadlineStr = scholarship.deadline ? format(new Date(scholarship.deadline), 'MMM d, yyyy') : 'Open';
       const fundingStr = scholarship.funding_type === 'fully_funded' ? 'Fully Funded' : 'Financial Support Listed';
       const message =
-        `🎓 ${scholarship.name}\n` +
-        `🏛️ ${scholarship.organization}${scholarship.country ? ` · ${scholarship.country}` : ''}\n` +
-        `💰 Funding: ${fundingStr}\n` +
-        `📅 Deadline: ${deadlineStr}\n\n` +
+        `Scholarship: ${scholarship.name}\n` +
+        `Organization: ${scholarship.organization}${scholarship.country ? ` · ${scholarship.country}` : ''}\n` +
+        `Funding: ${fundingStr}\n` +
+        `Deadline: ${deadlineStr}\n\n` +
         `Explore requirements and get expert admission guidance on Eagle Pathway:\n` +
         `https://play.google.com/store/apps/details?id=com.eaglepathway.app`;
 
@@ -281,9 +281,9 @@ export function ScholarshipDetailScreen() {
                 <Text style={sdStyles.eligLabel}>Eligible Nationalities</Text>
                 <Text style={sdStyles.eligDetail}>
                   {scholarship.eligible_nationalities_mode === 'all' || !scholarship.eligible_nationalities_mode
-                    ? 'Open to applicants from all countries worldwide 🌍'
+                    ? 'Open to applicants from all countries worldwide'
                     : scholarship.eligible_nationalities_mode === 'developing_countries'
-                    ? 'Open to citizens of developing countries (including Ethiopia & Africa) 🌱'
+                    ? 'Open to citizens of developing countries (including Ethiopia & Africa)'
                     : scholarship.eligible_countries && scholarship.eligible_countries.length > 0
                     ? `Open to: ${scholarship.eligible_countries.slice(0, 5).join(', ')}${scholarship.eligible_countries.length > 5 ? ` +${scholarship.eligible_countries.length - 5} more` : ''}`
                     : 'Specific regional restrictions apply'}
@@ -313,14 +313,14 @@ export function ScholarshipDetailScreen() {
 
               {eligibility.criteria.map(c => {
                 const tone = c.status === 'met'
-                  ? { icon: '✓', color: Colors.green, bg: Colors.greenLight }
+                  ? { icon: 'checkmark' as const, color: Colors.green, bg: Colors.greenLight }
                   : c.status === 'unmet'
-                  ? { icon: '✕', color: Colors.red, bg: Colors.redLight }
-                  : { icon: '?', color: Colors.goldDark, bg: Colors.goldLight };
+                  ? { icon: 'close' as const, color: Colors.red, bg: Colors.redLight }
+                  : { icon: 'help' as const, color: Colors.goldDark, bg: Colors.goldLight };
                 return (
                   <View key={c.key} style={sdStyles.eligRow}>
                     <View style={[sdStyles.eligIcon, { backgroundColor: tone.bg }]}>
-                      <Text style={{ color: tone.color, fontSize: 12, fontWeight: 'bold' }}>{tone.icon}</Text>
+                      <Ionicons name={tone.icon} size={13} color={tone.color} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={sdStyles.eligLabel}>{c.label}</Text>

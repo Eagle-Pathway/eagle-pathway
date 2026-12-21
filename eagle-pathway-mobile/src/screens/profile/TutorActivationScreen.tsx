@@ -32,7 +32,7 @@ import { showError } from '@/utils/errorHandler';
 
 interface PaymentRow {
   id: string;
-  method: 'telebirr' | 'cbe';
+  method: string;
   amount: number;
   transaction_id: string;
   status: string;
@@ -49,7 +49,7 @@ export default function TutorActivationScreen() {
   const [tutorApp, setTutorApp] = useState<any | null>(null);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
 
-  const [method, setMethod] = useState<'telebirr' | 'cbe'>('telebirr');
+  const method = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
   const [receiptFile, setReceiptFile] = useState<{ uri: string; name: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -248,7 +248,7 @@ export default function TutorActivationScreen() {
             <View style={s.statusRow}>
               <Ionicons name="checkmark-circle" size={26} color="#059669" />
               <View style={{ flex: 1 }}>
-                <Text style={s.paidTitle}>Tutor Listing Active! 🎉</Text>
+                <Text style={s.paidTitle}>Tutor Listing Active!</Text>
                 <Text style={s.paidSub}>
                   Your one-time {TUTOR_LISTING_FEE_ETB} ETB registration fee is verified. You are visible to students and can apply to open tutoring jobs.
                 </Text>
@@ -369,18 +369,6 @@ export default function TutorActivationScreen() {
                 <Text style={s.accountNumber}>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telebirr.accountNumber}</Text>
               </View>
 
-              <View style={[s.accountBox, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE' }]}>
-                <View style={s.accountHeader}>
-                  <Text style={[s.accountLabel, { color: '#5B21B6' }]}>
-                    CBE ({EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.name})
-                  </Text>
-                  <TouchableOpacity onPress={() => copyAccount('CBE account', EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber)}>
-                    <Text style={[s.copyText, { color: '#5B21B6' }]}>Copy</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={s.accountNumber}>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.cbe.accountNumber}</Text>
-              </View>
-
               <TouchableOpacity
                 style={s.telegramBtn}
                 onPress={() => Linking.openURL(EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url)}
@@ -401,18 +389,9 @@ export default function TutorActivationScreen() {
               <Text style={s.cardTitle}>Submit Receipt for Verification</Text>
 
               <View style={s.methodRow}>
-                <TouchableOpacity
-                  style={[s.methodChip, method === 'telebirr' && s.methodActive]}
-                  onPress={() => setMethod('telebirr')}
-                >
-                  <Text style={[s.methodText, method === 'telebirr' && s.methodTextActive]}>Telebirr</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[s.methodChip, method === 'cbe' && s.methodActive]}
-                  onPress={() => setMethod('cbe')}
-                >
-                  <Text style={[s.methodText, method === 'cbe' && s.methodTextActive]}>CBE Bank</Text>
-                </TouchableOpacity>
+                <View style={[s.methodChip, s.methodActive]}>
+                  <Text style={[s.methodText, s.methodTextActive]}>Telebirr</Text>
+                </View>
               </View>
 
               <Text style={s.fieldLabel}>Transaction Reference ID (Optional if screenshot attached)</Text>
@@ -420,7 +399,7 @@ export default function TutorActivationScreen() {
                 style={s.input}
                 value={transactionRef}
                 onChangeText={setTransactionRef}
-                placeholder={method === 'telebirr' ? 'e.g. DHB2P3E7LW' : 'e.g. FT26222VM9M4'}
+                placeholder="e.g. DHB2P3E7LW"
                 placeholderTextColor={Colors.textSecondary}
                 editable={effectiveStatus !== 'pending' && missingProfileFields.length === 0}
               />

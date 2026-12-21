@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
           type: 'company_listing_update',
           title:
             company.listing_payment_status === 'paid'
-              ? 'Company Profile Re-Verified ✅'
+              ? 'Company Profile Re-Verified'
               : 'Company Profile Approved! Next Step: 999 ETB Fee',
           body:
             company.listing_payment_status === 'paid'
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
       await adminSupabase.from('notifications').insert({
         user_id: company.user_id,
         type: 'company_listing_update',
-        title: action === 'reject' ? 'Company Profile Needs Attention ⚠️' : 'Company Account Suspended ⚠️',
+        title: action === 'reject' ? 'Company Profile Needs Attention' : 'Company Account Suspended',
         body:
           action === 'reject'
             ? `Your company verification could not be approved: ${cleanReason}. Update your profile and contact @eagle_tutorials_services.`

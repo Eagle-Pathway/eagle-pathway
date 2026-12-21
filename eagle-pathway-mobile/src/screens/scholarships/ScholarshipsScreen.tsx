@@ -159,16 +159,19 @@ export default function ScholarshipsScreen({ hideBack = false }: { hideBack?: bo
         </View>
 
         <View style={styles.heroTop}>
-          <View>
-            <Text style={styles.heroTitle}>{showSavedOnly ? 'Saved Scholarships 🔖' : 'Scholarships'}</Text>
-            <Text style={styles.heroSub}>{filtered.length} opportunities available</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {showSavedOnly && <Ionicons name="bookmark" size={24} color={Colors.gold} />}
+            <View>
+              <Text style={styles.heroTitle}>{showSavedOnly ? 'Saved Scholarships' : 'Scholarships'}</Text>
+              <Text style={styles.heroSub}>{filtered.length} opportunities available</Text>
+            </View>
           </View>
           <TouchableOpacity style={styles.filterIconBtn} activeOpacity={0.8}>
-            <Text style={{ fontSize: 16, color: Colors.white }}>⚙️</Text>
+            <Ionicons name="options-outline" size={18} color={Colors.white} />
           </TouchableOpacity>
         </View>
         <View style={styles.searchBar}>
-          <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>🔍</Text>
+          <Ionicons name="search" size={16} color="rgba(255,255,255,0.5)" />
           <TextInput
             style={styles.searchInput}
             placeholder="Country, university, field..."
@@ -187,8 +190,11 @@ export default function ScholarshipsScreen({ hideBack = false }: { hideBack?: bo
                 onPress={() => toggleFilter(f)}
                 activeOpacity={0.8}
               >
+                {isActive && f !== 'All' && (
+                  <Ionicons name="checkmark" size={12} color={Colors.white} style={{ marginRight: 4 }} />
+                )}
                 <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                  {isActive && f !== 'All' ? `✓ ${f}` : f}
+                  {f}
                 </Text>
               </TouchableOpacity>
             );
@@ -354,7 +360,7 @@ const styles = StyleSheet.create({
   filterIconBtn: { width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   searchBar: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: Radius.lg, flexDirection: 'row', alignItems: 'center', padding: Spacing.md, gap: Spacing.sm, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   searchInput: { flex: 1, fontSize: Typography.md, color: Colors.white },
-  filterChip: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)', borderRadius: Radius.full, paddingHorizontal: Spacing.md, paddingVertical: 5, backgroundColor: 'transparent' },
+  filterChip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)', borderRadius: Radius.full, paddingHorizontal: Spacing.md, paddingVertical: 5, backgroundColor: 'transparent' },
   filterChipActive: { borderColor: 'rgba(255,255,255,0.5)', backgroundColor: 'rgba(255,255,255,0.15)' },
   filterChipText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: 'rgba(255,255,255,0.7)' },
   filterChipTextActive: { color: Colors.white },

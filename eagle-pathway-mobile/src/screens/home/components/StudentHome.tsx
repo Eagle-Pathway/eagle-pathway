@@ -120,7 +120,7 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
           <View style={styles.hero}>
             <View style={styles.heroTop}>
               <View>
-                <Text style={styles.greeting}>{greeting} 👋</Text>
+                <Text style={styles.greeting}>{greeting}</Text>
                 <Text style={styles.userName}>{firstName}</Text>
               </View>
               <View style={styles.heroActions}>
@@ -168,7 +168,7 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
           </View>
           <View style={styles.heroTop}>
             <View>
-              <Text style={styles.greeting}>{greeting} 👋</Text>
+              <Text style={styles.greeting}>{greeting}</Text>
               <Text style={styles.userName}>{firstName}</Text>
             </View>
             <View style={styles.heroActions}>
@@ -331,8 +331,11 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
 
                       <View style={styles.discoverFooter}>
                         <View style={[styles.discoverTag, s.funding_type === 'fully_funded' ? styles.tagFull : styles.tagPartial]}>
+                          {s.funding_type === 'fully_funded' && (
+                            <Ionicons name="sparkles" size={10} color="#2563EB" style={{ marginRight: 3 }} />
+                          )}
                           <Text style={[styles.discoverTagText, s.funding_type === 'fully_funded' ? styles.tagFullText : styles.tagPartialText]}>
-                            {s.funding_type === 'fully_funded' ? '✨ Full Fund' : 'Partial'}
+                            {s.funding_type === 'fully_funded' ? 'Full Fund' : 'Partial'}
                           </Text>
                         </View>
                         {s.deadline && (
@@ -356,7 +359,8 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
         <View style={styles.tutorRequestBanner}>
           <View style={styles.tutorRequestLeft}>
             <View style={styles.tutorRequestBadge}>
-              <Text style={styles.tutorRequestBadgeText}>⚡ 1-ON-1 TUTORING</Text>
+              <Ionicons name="flash" size={11} color="#FBBF24" />
+              <Text style={styles.tutorRequestBadgeText}>1-ON-1 TUTORING</Text>
             </View>
             <Text style={styles.tutorRequestTitle}>Need a Home or Online Tutor?</Text>
             <Text style={styles.tutorRequestDesc}>
@@ -513,7 +517,7 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
                   activeOpacity={0.8}
                 >
                   <View style={[styles.taskCheck, task.status === 'completed' && styles.taskCheckDone]}>
-                    <Text style={{ color: Colors.white, fontSize: 10 }}>{task.status === 'completed' ? '✓' : ''}</Text>
+                    {task.status === 'completed' && <Ionicons name="checkmark" size={11} color={Colors.white} />}
                   </View>
                   <View style={{ flex: 1, marginLeft: Spacing.md }}>
                     <Text style={[styles.taskTitle, task.status === 'completed' && styles.taskTextDone]}>{task.title}</Text>
@@ -807,6 +811,8 @@ const styles = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   discoverTag: { 
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 8, 
     paddingVertical: 4, 
     borderRadius: 6, 
@@ -852,6 +858,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tutorRequestBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(201, 168, 76, 0.2)',
     paddingHorizontal: 8,

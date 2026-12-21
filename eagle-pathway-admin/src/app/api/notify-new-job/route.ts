@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       const inAppNotifs = approvedUserIds.map(userId => ({
         user_id: userId,
         type: 'tutor_job_posted',
-        title: 'New Tutor Job Posted! 💼',
+        title: 'New Tutor Job Posted!',
         body: `New job posted in ${job.place} for ${job.grade} (${subjectText}). Tap to view & apply!`,
         data: { url: '/tutor-jobs', job_post_id: job.id },
         is_read: false,
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       await supabase.from('notifications').insert({
         user_id: job.posted_by,
         type: 'company_vacancy_approved',
-        title: 'Vacancy Approved & Published 🚀',
+        title: 'Vacancy Approved & Published',
         body: `Your vacancy "${(job as any).vacancy_title || `${job.grade} — ${job.subjects?.[0] || 'Tutoring'}`}" is now live to verified tutors.`,
         data: { url: '/company-vacancies', job_post_id: job.id },
         is_read: false,

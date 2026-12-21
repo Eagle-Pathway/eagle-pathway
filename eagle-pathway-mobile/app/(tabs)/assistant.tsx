@@ -39,9 +39,11 @@ interface QuickAction {
   description?: string;
 }
 
-const ROLE_ACTIONS: Record<string, { badge: string; description: string; actions: QuickAction[] }> = {
+const ROLE_ACTIONS: Record<string, { badge: string; shortRole: string; icon: keyof typeof Ionicons.glyphMap; description: string; actions: QuickAction[] }> = {
   student: {
-    badge: '🎓 Student Academic Guide',
+    badge: 'Student Academic Guide',
+    shortRole: 'Student',
+    icon: 'school-outline',
     description: 'I can help you review SOPs, discover verified scholarships, prepare visa documents, and choose the right Eagle pathway.',
     actions: [
       { id: 's1', label: 'Review my SOP', icon: 'create-outline', prompt: 'Can you help review and polish my Statement of Purpose for international applications?' },
@@ -52,7 +54,9 @@ const ROLE_ACTIONS: Record<string, { badge: string; description: string; actions
     ],
   },
   tutor: {
-    badge: '🧑‍🏫 Tutor Teaching Coach',
+    badge: 'Tutor Teaching Coach',
+    shortRole: 'Tutor',
+    icon: 'book-outline',
     description: 'I can help you structure engaging lesson plans, draft practice quizzes, boost student engagement, and understand payout policies.',
     actions: [
       { id: 't1', label: 'Lesson Plan Builder', icon: 'book-outline', prompt: 'Help me structure an interactive 1-hour STEM tutoring lesson with review checkpoints.' },
@@ -63,7 +67,9 @@ const ROLE_ACTIONS: Record<string, { badge: string; description: string; actions
     ],
   },
   parent: {
-    badge: '👨‍👩‍👧 Family Academic Advisor',
+    badge: 'Family Academic Advisor',
+    shortRole: 'Parent',
+    icon: 'people-outline',
     description: 'I can help you track your child\'s learning milestones, understand tutor screening, explore scholarship timelines, and pick packages.',
     actions: [
       { id: 'p1', label: 'Track Child\'s Progress', icon: 'stats-chart-outline', prompt: 'How can I monitor my child\'s academic growth and session history on Eagle Pathway?' },
@@ -74,7 +80,9 @@ const ROLE_ACTIONS: Record<string, { badge: string; description: string; actions
     ],
   },
   admin: {
-    badge: '⚡ Platform Operations Guide',
+    badge: 'Platform Operations Guide',
+    shortRole: 'Admin',
+    icon: 'flash-outline',
     description: 'Ecosystem navigation, applicant verification guidelines, and support tools.',
     actions: [
       { id: 'a1', label: 'Applicant Verification', icon: 'checkmark-done-circle-outline', prompt: 'What are the key criteria for verifying tutor and student documents?' },
@@ -457,8 +465,9 @@ export default function AssistantScreen() {
         <View style={styles.headerTitleContainer}>
           <View style={styles.headerBrandRow}>
             <Text style={styles.headerTitle}>Eagle AI Guide</Text>
-            <View style={styles.rolePill}>
-              <Text style={styles.rolePillText}>{roleConfig.badge.split(' ')[0]}</Text>
+            <View style={[styles.rolePill, { flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+              <Ionicons name={roleConfig.icon} size={11} color={Colors.blue} />
+              <Text style={styles.rolePillText}>{roleConfig.shortRole}</Text>
             </View>
           </View>
           <View style={styles.onlineBadge}>
@@ -499,7 +508,7 @@ export default function AssistantScreen() {
               <View style={styles.emptyIconBg}>
                 <Ionicons name="sparkles" size={32} color={Colors.blue} />
               </View>
-              <Text style={styles.emptyGreeting}>Hi {firstName} 👋</Text>
+              <Text style={styles.emptyGreeting}>Hi {firstName}</Text>
               <Text style={styles.emptyTitle}>How can I assist your journey?</Text>
               <Text style={styles.emptyDescription}>{roleConfig.description}</Text>
 
@@ -567,7 +576,7 @@ export default function AssistantScreen() {
             style={styles.input}
             value={input}
             onChangeText={setInput}
-            placeholder={`Ask Eagle AI (${roleConfig.badge.split(' ')[0]})...`}
+            placeholder={`Ask Eagle AI (${roleConfig.shortRole})...`}
             placeholderTextColor="#9ca3af"
             multiline
             maxLength={500}
