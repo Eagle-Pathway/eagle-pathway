@@ -1,11 +1,24 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle, Wallet, Send, X } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Shield, ShieldAlert, FileText, Download, Eye, UserCheck, UserX, ChevronLeft, ChevronRight, Trash2, AlertTriangle, Wallet, Send, X, MapPin, GraduationCap, Clock, Phone, Mail, Star, ExternalLink, BookOpen } from 'lucide-react';
 import { exportToCSV } from '@/utils/export';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { useToast, useConfirm } from '@/components/ui/Feedback';
-import { detectEmailTypo, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
+import { detectEmailTypo, getTutorMissingFields, TUTOR_LISTING_FEE_ETB } from '@eagle-pathway/shared';
+
+interface TutorUserDetails {
+  full_name: string;
+  phone: string;
+  email: string;
+  university_name?: string | null;
+  cgpa?: number | string | null;
+  living_address?: string | null;
+  city?: string | null;
+  telegram_username?: string | null;
+  academic_summary?: string | null;
+  created_at?: string | null;
+}
 
 interface TutorWithUser {
   id?: string;
@@ -13,11 +26,20 @@ interface TutorWithUser {
   is_verified: boolean;
   listing_payment_status?: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
   listing_fee_amount?: number | null;
+  listing_paid_at?: string | null;
   subjects: string[];
   education: string;
   location: string;
   hourly_rate: number | null;
-  users: { full_name: string; phone: string; email: string; };
+  bio?: string | null;
+  grade_levels?: string[] | null;
+  is_online?: boolean | null;
+  is_in_person?: boolean | null;
+  rating?: number | null;
+  total_reviews?: number | null;
+  total_sessions?: number | null;
+  created_at?: string | null;
+  users: TutorUserDetails;
 }
 
 interface TutorApplication {
@@ -73,6 +95,7 @@ export default function TutorsPage() {
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [selectedTutor, setSelectedTutor] = useState<TutorWithUser | null>(null);
   const [selectedApp, setSelectedApp] = useState<TutorApplication | null>(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectApp, setRejectApp] = useState<TutorApplication | null>(null);
@@ -87,12 +110,22 @@ export default function TutorsPage() {
   const [notifyingUnpaid, setNotifyingUnpaid] = useState(false);
 
   async function fetchTutors() {
-    const [{ data: tutorUsers }, { data: tutorProfiles, error }] = await Promise.all([
-      supabase.from('users').select('id, full_name, phone, email, role, roles, active_role'),
-      supabase.from('tutors').select('id, user_id, is_verified, listing_payment_status, listing_fee_amount, subjects, education, location, hourly_rate, users ( full_name, phone, email )').order('created_at', { ascending: false }),
+    const [{ data: tutorUsers, error: usersErr }, { data: tutorProfiles, error }] = await Promise.all([
+      supabase
+        .from('users')
+        .select('id, full_name, phone, email, role, roles, active_role, university_name, cgpa, living_address, city, telegram_username, academic_summary, created_at'),
+      supabase
+        .from('tutors')
+        .select('id, user_id, is_verified, listing_payment_status, listing_fee_amount, listing_paid_at, subjects, education, location, hourly_rate, bio, grade_levels, is_online, is_in_person, rating, total_reviews, total_sessions, response_rate, created_at, users ( full_name, phone, email, university_name, cgpa, living_address, city, telegram_username, academic_summary, created_at )')
+        .order('created_at', { ascending: false }),
     ]);
 
-    if (!error && tutorProfiles) {
+    if (error || usersErr) {
+      showToast('error', 'Could not load complete tutor profiles cleanly.');
+      return;
+    }
+
+    if (tutorProfiles) {
       const existingUserIds = new Set(tutorProfiles.map((t: any) => t.user_id));
       const tutorUsersList = (tutorUsers || []).filter(u =>
         u.role === 'tutor' || u.active_role === 'tutor' || (Array.isArray(u.roles) && u.roles.includes('tutor'))
@@ -107,14 +140,27 @@ export default function TutorsPage() {
           is_verified: false,
           listing_payment_status: 'unpaid' as const,
           subjects: [],
-          education: '',
-          location: '',
+          education: u.university_name || '',
+          location: u.living_address || u.city || '',
           hourly_rate: null,
-          users: { full_name: u.full_name, phone: u.phone, email: u.email }
+          created_at: u.created_at || null,
+          users: {
+            full_name: u.full_name,
+            phone: u.phone,
+            email: u.email,
+            university_name: u.university_name,
+            cgpa: u.cgpa,
+            living_address: u.living_address,
+            city: u.city,
+            telegram_username: u.telegram_username,
+            academic_summary: u.academic_summary,
+            created_at: u.created_at,
+          }
         }))
       ];
 
       setTutors(merged);
+      setSelectedTutor((prev) => (prev ? merged.find((item) => item.user_id === prev.user_id) || null : null));
     }
   }
 
@@ -615,11 +661,11 @@ export default function TutorsPage() {
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50/70 border-b border-slate-200/80">
                 <tr>
-                  <th className="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tutor Info</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Expertise &amp; Rate</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Verification</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Documents</th>
-                  <th className="relative px-5 py-3 text-right"><span className="sr-only">Actions</span></th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tutor Info</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Expertise &amp; Rate</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Verification</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Documents</th>
+                  <th className="relative px-4 py-3 text-right"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-slate-100">
@@ -631,8 +677,12 @@ export default function TutorsPage() {
                   const emailTypo = tutor.users?.email ? detectEmailTypo(tutor.users.email) : null;
                   const isDefaultUntouchedRate = tutor.hourly_rate === 400 && (!tutor.subjects || tutor.subjects.length === 0) && !tutor.education;
                   return (
-                    <tr key={tutor.id || tutor.user_id} className={`transition-colors ${isDupe || emailTypo ? 'bg-rose-50/30 hover:bg-rose-50/60' : 'hover:bg-slate-50/60'}`}>
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                    <tr
+                      key={tutor.id || tutor.user_id}
+                      onClick={() => setSelectedTutor(tutor)}
+                      className={`cursor-pointer transition-colors ${isDupe || emailTypo ? 'bg-rose-50/30 hover:bg-rose-50/60' : 'hover:bg-slate-50/60'}`}
+                    >
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="h-9 w-9 flex-shrink-0 bg-brand-gold/15 text-brand-gold ring-1 ring-brand-gold/30 rounded-full flex items-center justify-center font-bold text-xs">
                             {tutor.users?.full_name?.charAt(0) || '?'}
@@ -651,15 +701,15 @@ export default function TutorsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
+                            <div className="text-[11px] text-slate-500 mt-0.5 max-w-[220px] truncate">
                               {tutor.users?.phone || 'No phone'}
                               {tutor.users?.email ? ` · ${tutor.users.email}` : ''}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5">
-                        <div className="text-xs text-slate-900 max-w-xs truncate font-medium">{tutor.subjects?.join(', ') || 'None'}</div>
+                      <td className="px-4 py-3">
+                        <div className="text-xs text-slate-900 max-w-[210px] truncate font-medium">{tutor.subjects?.join(', ') || 'None'}</div>
                         <div className="text-[11px] font-semibold mt-0.5">
                           {tutor.hourly_rate && tutor.hourly_rate > 0 ? (
                             <span className={isDefaultUntouchedRate ? 'text-slate-400' : 'text-brand-gold'}>
@@ -670,7 +720,7 @@ export default function TutorsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {tutor.is_verified ? (
                             <div className="flex items-center text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full text-[11px] font-semibold w-max">
@@ -701,16 +751,17 @@ export default function TutorsPage() {
                               : 'Unpaid'}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-1 flex items-center">
-                          <FileText className="w-3 h-3 mr-1" /> {tutor.education || 'No background'}
+                        <div className="text-[11px] text-slate-400 mt-1 flex items-center max-w-[180px] truncate">
+                          <FileText className="w-3 h-3 mr-1 shrink-0" />
+                          <span className="truncate">{tutor.education || tutor.users?.university_name || 'No background'}</span>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {matchingApp ? (
                           <div className="flex items-center space-x-1.5">
                             {matchingApp.grade10_result_url && (
                               <button
-                                onClick={() => loadSignedDoc(matchingApp.grade10_result_url, `${matchingApp.id}_g10`, `Grade 10 Result - ${tutor.users?.full_name}`, matchingApp)}
+                                onClick={(e) => { e.stopPropagation(); loadSignedDoc(matchingApp.grade10_result_url, `${matchingApp.id}_g10`, `Grade 10 Result - ${tutor.users?.full_name}`, matchingApp); }}
                                 className="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-brand-blue text-[10px] font-semibold rounded-lg border border-blue-200/60 transition-colors flex items-center"
                               >
                                 <FileText className="w-3 h-3 mr-1" /> G10
@@ -718,7 +769,7 @@ export default function TutorsPage() {
                             )}
                             {matchingApp.grade12_result_url && (
                               <button
-                                onClick={() => loadSignedDoc(matchingApp.grade12_result_url, `${matchingApp.id}_g12`, `Grade 12 Result - ${tutor.users?.full_name}`, matchingApp)}
+                                onClick={(e) => { e.stopPropagation(); loadSignedDoc(matchingApp.grade12_result_url, `${matchingApp.id}_g12`, `Grade 12 Result - ${tutor.users?.full_name}`, matchingApp); }}
                                 className="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-brand-blue text-[10px] font-semibold rounded-lg border border-blue-200/60 transition-colors flex items-center"
                               >
                                 <FileText className="w-3 h-3 mr-1" /> G12
@@ -726,7 +777,7 @@ export default function TutorsPage() {
                             )}
                             {matchingApp.transcript_url && (
                               <button
-                                onClick={() => loadSignedDoc(matchingApp.transcript_url, `${matchingApp.id}_trans`, `Transcript - ${tutor.users?.full_name}`, matchingApp)}
+                                onClick={(e) => { e.stopPropagation(); loadSignedDoc(matchingApp.transcript_url, `${matchingApp.id}_trans`, `Transcript - ${tutor.users?.full_name}`, matchingApp); }}
                                 className="px-2 py-0.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-[10px] font-semibold rounded-lg border border-purple-200/60 transition-colors flex items-center"
                               >
                                 <FileText className="w-3 h-3 mr-1" /> Transcript
@@ -740,27 +791,42 @@ export default function TutorsPage() {
                           <span className="text-[11px] text-slate-400">No application</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-right">
+                      <td className="px-4 py-3 whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedTutor(tutor);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-brand-blue bg-blue-50 border border-blue-200/60 rounded-xl hover:bg-blue-100 transition-colors shadow-2xs"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> View
+                          </button>
                           {tutor.listing_payment_status !== 'paid' && (
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 setFastActivateTutor(tutor);
                                 setFastActivateMethod('telebirr');
                                 setFastActivateRef('');
                               }}
                               disabled={actionLoading === tutor.user_id}
                               title={`Confirm ${TUTOR_LISTING_FEE_ETB} ETB payment (Telebirr / Telegram) & activate tutor`}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 transition-all shadow-xs disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 transition-all shadow-xs disabled:opacity-50"
                             >
-                              <Wallet className="w-3.5 h-3.5" /> Activate ({TUTOR_LISTING_FEE_ETB})
+                              <Wallet className="w-3.5 h-3.5" /> Activate
                             </button>
                           )}
                           {(tutor.listing_payment_status === 'paid' || tutor.is_verified) && (
-                            <button onClick={() => toggleVerification(tutor.user_id, tutor.is_verified)}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleVerification(tutor.user_id, tutor.is_verified);
+                              }}
                               disabled={actionLoading === tutor.user_id}
-                              className={`inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
+                              className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-xs disabled:opacity-50 ${tutor.is_verified ? 'text-rose-700 bg-rose-50 border-rose-200/70 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 border-emerald-200/70 hover:bg-emerald-100'
                                 }`}>
                               {actionLoading === tutor.user_id ? 'Saving...' : tutor.is_verified ? 'Revoke' : 'Approve'}
                             </button>
@@ -768,7 +834,10 @@ export default function TutorsPage() {
                           {(isDupe || !tutor.is_verified) && (
                             <button
                               type="button"
-                              onClick={() => handlePurgeTutor(tutor)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePurgeTutor(tutor);
+                              }}
                               disabled={actionLoading === tutor.user_id}
                               title="Remove duplicate or ghost account"
                               className="inline-flex items-center p-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-700 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-all shadow-2xs disabled:opacity-50"
@@ -860,6 +929,365 @@ export default function TutorsPage() {
           </div>
         )}
       </div>
+
+      {/* Tutor Profile Dossier Modal */}
+      {selectedTutor && (() => {
+        const matchingApp = tutorApps.find((a) => a.tutor_id === selectedTutor.user_id);
+        const missingFields = getTutorMissingFields(selectedTutor.users, matchingApp || null, selectedTutor);
+        const isDupe = isDuplicateTutor(selectedTutor);
+        const emailTypo = selectedTutor.users?.email ? detectEmailTypo(selectedTutor.users.email) : null;
+        const university = selectedTutor.users?.university_name || selectedTutor.education || matchingApp?.university_name;
+        const cgpa = selectedTutor.users?.cgpa ?? matchingApp?.cgpa;
+        const address = selectedTutor.users?.living_address || selectedTutor.users?.city || selectedTutor.location || matchingApp?.living_address;
+        const telegram = (selectedTutor.users?.telegram_username || matchingApp?.telegram_username || '').replace(/^@/, '');
+        const joinedAt = selectedTutor.created_at || selectedTutor.users?.created_at;
+        const modes = [
+          selectedTutor.is_online ? 'Online' : null,
+          selectedTutor.is_in_person ? 'In-Person' : null,
+        ].filter(Boolean);
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs">
+            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+              {/* Header */}
+              <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/70">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="h-11 w-11 rounded-full bg-[#0B2A5B] text-white font-bold text-base flex items-center justify-center shrink-0">
+                    {selectedTutor.users?.full_name?.charAt(0) || '?'}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-lg font-bold text-slate-900 truncate">
+                        {selectedTutor.users?.full_name || 'Unknown Tutor'}
+                      </h2>
+                      {selectedTutor.is_verified ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                          <Shield className="w-3 h-3" /> Verified Tutor
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          <ShieldAlert className="w-3 h-3" /> Pending Approval
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          selectedTutor.listing_payment_status === 'paid'
+                            ? 'bg-blue-50 text-brand-blue border-blue-200/70'
+                            : selectedTutor.listing_payment_status === 'pending'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : selectedTutor.listing_payment_status === 'failed' || selectedTutor.listing_payment_status === 'refunded'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        <Wallet className="w-3 h-3" />
+                        {selectedTutor.listing_payment_status === 'paid'
+                          ? `${TUTOR_LISTING_FEE_ETB} ETB Fee Paid`
+                          : selectedTutor.listing_payment_status === 'pending'
+                          ? 'Fee Pending Review'
+                          : selectedTutor.listing_payment_status === 'failed'
+                          ? 'Fee Failed'
+                          : selectedTutor.listing_payment_status === 'refunded'
+                          ? 'Fee Refunded'
+                          : 'Listing Fee Unpaid'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                      {selectedTutor.users?.email || 'No email'} · {selectedTutor.users?.phone || 'No phone'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTutor(null)}
+                  className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+                  aria-label="Close tutor profile details"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 overflow-y-auto space-y-5 text-xs">
+                {(isDupe || emailTypo) && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">Account Attention Flags</p>
+                      {isDupe && <p>Multiple tutor accounts share this exact full name.</p>}
+                      {emailTypo && <p>{emailTypo.message}</p>}
+                    </div>
+                  </div>
+                )}
+
+                {missingFields.length > 0 ? (
+                  <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1.5">
+                    <div className="font-semibold text-amber-900 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Incomplete Profile ({missingFields.length} missing fields)</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {missingFields.map((f) => (
+                        <span key={f} className="px-2 py-0.5 rounded-md bg-white border border-amber-200 text-[11px] font-medium text-amber-900">
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-semibold flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 shrink-0" />
+                    <span>Profile is 100% complete and ready for public directory listing once fee &amp; verification pass.</span>
+                  </div>
+                )}
+
+                {/* Primary Contact & Academic Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <Phone className="w-3 h-3" /> Phone
+                    </div>
+                    <div className="font-semibold text-slate-900">{selectedTutor.users?.phone || 'Not provided'}</div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <Mail className="w-3 h-3" /> Email
+                    </div>
+                    <div className="font-semibold text-slate-900 truncate">{selectedTutor.users?.email || 'Not provided'}</div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <Send className="w-3 h-3" /> Telegram
+                    </div>
+                    {telegram ? (
+                      <a
+                        href={`https://t.me/${telegram}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-brand-blue hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>@{telegram}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <div className="text-slate-400">Not set</div>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <GraduationCap className="w-3 h-3" /> University / Education
+                    </div>
+                    <div className="font-semibold text-slate-900">{university || 'Not specified'}</div>
+                    {selectedTutor.education && selectedTutor.users?.university_name && selectedTutor.education !== selectedTutor.users.university_name && (
+                      <div className="text-[11px] text-slate-500">{selectedTutor.education}</div>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <BookOpen className="w-3 h-3" /> CGPA &amp; Stats
+                    </div>
+                    <div className="font-semibold text-slate-900">
+                      CGPA: {cgpa !== null && cgpa !== undefined && String(cgpa).trim() !== '' ? String(cgpa) : 'Not set'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                      <span className="inline-flex items-center gap-0.5">
+                        <Star className="w-3 h-3 text-amber-500" />
+                        {selectedTutor.rating ? Number(selectedTutor.rating).toFixed(1) : '5.0'}
+                      </span>
+                      <span>· {selectedTutor.total_sessions || 0} sessions</span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> Location / Address
+                    </div>
+                    <div className="font-semibold text-slate-900">{address || 'Not provided'}</div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <Wallet className="w-3 h-3" /> Hourly Rate
+                    </div>
+                    <div className="font-bold text-slate-900">
+                      {selectedTutor.hourly_rate && selectedTutor.hourly_rate > 0
+                        ? `${selectedTutor.hourly_rate} ETB / hr`
+                        : 'Not set'}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Mode: {modes.length > 0 ? modes.join(' & ') : 'Not configured'}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> Dates
+                    </div>
+                    <div className="text-slate-700">
+                      Joined: <span className="font-semibold text-slate-900">{joinedAt ? new Date(joinedAt).toLocaleDateString() : '—'}</span>
+                    </div>
+                    {selectedTutor.listing_paid_at && (
+                      <div className="text-[11px] text-slate-500">
+                        Paid: {new Date(selectedTutor.listing_paid_at).toLocaleDateString()}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Academic Summary</div>
+                    <div className="font-medium text-slate-900 line-clamp-2">
+                      {selectedTutor.users?.academic_summary || 'Not specified'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Subjects & Grade Levels */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl border border-slate-200 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Subjects Taught</p>
+                    {selectedTutor.subjects && selectedTutor.subjects.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedTutor.subjects.map((sub) => (
+                          <span key={sub} className="px-2.5 py-1 rounded-lg bg-blue-50 text-brand-blue border border-blue-200/70 text-[11px] font-semibold">
+                            {sub}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-slate-400 italic">No subjects selected yet.</p>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-slate-200 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Target Grade Levels</p>
+                    {selectedTutor.grade_levels && selectedTutor.grade_levels.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedTutor.grade_levels.map((g) => (
+                          <span key={g} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
+                            {g}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-slate-400 italic">No grade levels configured.</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bio */}
+                <div className="p-4 rounded-xl border border-slate-200 space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Tutor Bio &amp; Summary</p>
+                  <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                    {selectedTutor.bio?.trim() || 'This tutor has not added a bio yet.'}
+                  </p>
+                </div>
+
+                {/* Linked Application & Documents */}
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Onboarding Application &amp; Credentials
+                    </p>
+                    {matchingApp ? statusBadge(matchingApp.status) : (
+                      <span className="text-[11px] text-slate-400">No application submitted</span>
+                    )}
+                  </div>
+                  {matchingApp ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {[
+                        { label: 'Grade 10 Result', key: 'grade10', path: matchingApp.grade10_result_url },
+                        { label: 'Grade 12 Result', key: 'grade12', path: matchingApp.grade12_result_url },
+                        { label: 'Transcript', key: 'transcript', path: matchingApp.transcript_url },
+                      ].map((doc) => (
+                        <button
+                          key={doc.key}
+                          type="button"
+                          disabled={!doc.path}
+                          onClick={() => loadSignedDoc(doc.path, `${matchingApp.id}_${doc.key}`, `${doc.label} - ${selectedTutor.users?.full_name}`, matchingApp)}
+                          className={`flex items-center justify-between p-2.5 rounded-xl border text-left transition-colors ${
+                            doc.path
+                              ? 'bg-blue-50/70 hover:bg-blue-100/70 border-blue-200 text-brand-blue font-semibold'
+                              : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          <span className="truncate">{doc.label}</span>
+                          <FileText className="w-3.5 h-3.5 shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-slate-400 text-[11px]">
+                      This tutor registered a profile without submitting Grade 10/12 or transcript documents in an onboarding application.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  {(isDupe || !selectedTutor.is_verified) && (
+                    <button
+                      type="button"
+                      onClick={() => handlePurgeTutor(selectedTutor)}
+                      disabled={actionLoading === selectedTutor.user_id}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Remove Account
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {selectedTutor.listing_payment_status !== 'paid' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFastActivateTutor(selectedTutor);
+                        setFastActivateMethod('telebirr');
+                        setFastActivateRef('');
+                      }}
+                      disabled={actionLoading === selectedTutor.user_id}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50"
+                    >
+                      <Wallet className="w-3.5 h-3.5" /> Activate ({TUTOR_LISTING_FEE_ETB} ETB)
+                    </button>
+                  )}
+                  {(selectedTutor.listing_payment_status === 'paid' || selectedTutor.is_verified) && (
+                    <button
+                      type="button"
+                      onClick={() => toggleVerification(selectedTutor.user_id, selectedTutor.is_verified)}
+                      disabled={actionLoading === selectedTutor.user_id}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border disabled:opacity-50 ${
+                        selectedTutor.is_verified
+                          ? 'text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100'
+                          : 'text-white bg-emerald-600 border-emerald-600 hover:bg-emerald-700'
+                      }`}
+                    >
+                      {selectedTutor.is_verified ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                      {actionLoading === selectedTutor.user_id
+                        ? 'Saving...'
+                        : selectedTutor.is_verified
+                        ? 'Revoke Verification'
+                        : 'Approve Tutor'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTutor(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-white"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Application Detail Panel */}
       {selectedApp && (
