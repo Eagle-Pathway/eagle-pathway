@@ -81,7 +81,8 @@ export default function ApplicationsPage() {
     const { data: appData, error: appError } = await supabase
       .from('applications')
       .select('*, student:users!applications_student_id_fkey(id, full_name, email), scholarship:scholarships(name, organization), consultant:users!applications_consultant_id_fkey(full_name), documents(*)')
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .limit(250);
 
     if (appError) {
       console.error('Error fetching applications:', appError);
@@ -89,10 +90,11 @@ export default function ApplicationsPage() {
       console.log(`Fetched ${appData?.length || 0} applications`);
     }
 
-    // Fetch potential consultants (users with role tutor or admin)
+    // Fetch potential consultants (users with role tutor or admin) directly filtered in Postgres
     const { data: consData, error: consError } = await supabase
       .from('users')
-      .select('id, full_name, role, roles, active_role');
+      .select('id, full_name, role, roles, active_role')
+      .or('role.eq.tutor,role.eq.admin,active_role.eq.tutor,active_role.eq.admin,roles.cs.{tutor},roles.cs.{admin}');
 
     if (consError) {
       console.error('Error fetching consultants:', consError);

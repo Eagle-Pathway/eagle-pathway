@@ -66,14 +66,24 @@ export default function PortalLayout({
 
     fetchBadges();
 
+    let badgeTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleBadgeRefresh = () => {
+      if (badgeTimer) clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(() => {
+        badgeTimer = null;
+        fetchBadges();
+      }, 1000);
+    };
+
     const channel = supabase
       .channel(`portal-badges-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => fetchBadges())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, () => fetchBadges())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => fetchBadges())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `recipient_id=eq.${user.id}` }, scheduleBadgeRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants', filter: `user_id=eq.${user.id}` }, scheduleBadgeRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, scheduleBadgeRefresh)
       .subscribe();
 
     return () => {
+      if (badgeTimer) clearTimeout(badgeTimer);
       supabase.removeChannel(channel);
     };
   }, [user?.id]);

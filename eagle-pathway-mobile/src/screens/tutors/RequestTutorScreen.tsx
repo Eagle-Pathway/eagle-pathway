@@ -43,6 +43,22 @@ interface ActiveMobileJobRequest {
   applications_count?: number;
 }
 
+interface PendingMobileJobDraft {
+  requesterName: string;
+  requesterPhone: string;
+  grade: string;
+  mode: 'in-person' | 'online' | 'hybrid';
+  place: string;
+  subjects: string[];
+  sessionHours: number;
+  daysPerWeek: number;
+  startTime: string;
+  hourlyRate: number;
+  genderPreference: 'both' | 'female' | 'male';
+  tutorId: string | null;
+  notes: string | null;
+}
+
 const DEFAULT_SUBJECTS = [
   'All Subjects', 'Math', 'Physics', 'Chemistry', 'Biology', 'English', 'Amharic',
   'History', 'Geography', 'Civics', 'Economics', 'Business', 'ICT/Computer',
@@ -83,6 +99,7 @@ export function RequestTutorScreen() {
 
   // Step 2: 999 ETB Payment State
   const [activeJob, setActiveJob] = useState<ActiveMobileJobRequest | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<PendingMobileJobDraft | null>(null);
   const [creatingNew, setCreatingNew] = useState(false);
   const payMethod = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
@@ -102,7 +119,11 @@ export function RequestTutorScreen() {
       if (targetJobId) {
         query = query.eq('id', targetJobId);
       } else {
-        query = query.in('status', ['submitted', 'verified']).order('created_at', { ascending: false }).limit(1);
+        query = query
+          .in('status', ['submitted', 'verified'])
+          .neq('payment_status', 'unpaid')
+          .order('created_at', { ascending: false })
+          .limit(1);
       }
       const { data } = await query.maybeSingle();
       if (data && (!creatingNew || targetJobId)) {
@@ -363,50 +384,32 @@ export function RequestTutorScreen() {
     if (selectedSubjects.length === 0) return toast.warning('Subject Required', 'Please select at least one subject');
     if (!phone.trim()) return toast.warning('Phone Required', 'Please enter your phone number so our team can confirm your request.');
 
-    setLoading(true);
-    try {
-      const daysCount = selectedDays.length > 0 ? selectedDays.length : 3;
-      const combinedNotes = selectedDays.length > 0
-        ? (notes ? `${notes} | Preferred Days: ${selectedDays.join(', ')}` : `Preferred Days: ${selectedDays.join(', ')}`)
-        : notes.trim() || null;
+    const daysCount = selectedDays.length > 0 ? selectedDays.length : 3;
+    const combinedNotes = selectedDays.length > 0
+      ? (notes ? `${notes} | Preferred Days: ${selectedDays.join(', ')}` : `Preferred Days: ${selectedDays.join(', ')}`)
+      : notes.trim() || null;
 
-      const { data: createdJob, error } = await supabase
-        .from('tutor_job_posts')
-        .insert({
-          posted_by: user?.id,
-          requester_name: requesterName.trim() || user?.full_name || 'Parent',
-          requester_phone: phone.trim(),
-          place: place.trim(),
-          grade: grade.trim(),
-          mode,
-          subjects: selectedSubjects,
-          session_hours: parseFloat(sessionHours) || 2,
-          days_per_week: daysCount,
-          start_time: startTime.trim() || '4 LT',
-          hourly_rate: parseFloat(hourlyRate) || 500,
-          gender_preference: genderPreference,
-          tutor_id: targetTutor?.id || null,
-          notes: combinedNotes,
-          status: 'submitted',
-          payment_status: 'unpaid',
-          posting_fee_amount: JOB_POST_APPROVAL_FEE_ETB,
-        })
-        .select('id, grade, place, requester_phone, status, payment_status')
-        .single();
-
-      if (error) throw error;
-
-      setCreatingNew(false);
-      setActiveJob(createdJob as ActiveMobileJobRequest);
-      toast.info(
-        'Step 2: Approval Fee Required',
-        `Complete the ${JOB_POST_APPROVAL_FEE_ETB} ETB payment and send screenshot to @eagle_tutorials_services for approval.`
-      );
-    } catch (err: any) {
-      showError(err, 'Request Submission Failed');
-    } finally {
-      setLoading(false);
-    }
+    setCreatingNew(false);
+    setActiveJob(null);
+    setPendingDraft({
+      requesterName: requesterName.trim() || user?.full_name || 'Parent',
+      requesterPhone: phone.trim(),
+      place: place.trim(),
+      grade: grade.trim(),
+      mode: mode.toLowerCase() === 'online' ? 'online' : mode.toLowerCase() === 'hybrid' ? 'hybrid' : 'in-person',
+      subjects: selectedSubjects,
+      sessionHours: parseFloat(sessionHours) || 2,
+      daysPerWeek: daysCount,
+      startTime: startTime.trim() || '4 LT',
+      hourlyRate: parseFloat(hourlyRate) || 500,
+      genderPreference,
+      tutorId: targetTutor?.id || null,
+      notes: combinedNotes,
+    });
+    toast.info(
+      'Step 2: 999 ETB Payment Required',
+      `Complete the ${JOB_POST_APPROVAL_FEE_ETB} ETB Telebirr payment and attach your Ref ID or screenshot to submit your request.`
+    );
   };
 
   const copyAccount = async (label: string, val: string) => {
@@ -426,25 +429,80 @@ export function RequestTutorScreen() {
   };
 
   const handleSubmitJobFee = async () => {
-    if (!user?.id || !activeJob || submittingPayment) return;
-    const payStatus = activeJob.payment_status || 'unpaid';
-    if (payStatus === 'paid') {
+    if (!user?.id || (!activeJob && !pendingDraft) || submittingPayment) return;
+    const payStatus = activeJob ? activeJob.payment_status || 'unpaid' : 'unpaid';
+    if (activeJob && payStatus === 'paid') {
       toast.success('Already Verified', `Your ${JOB_POST_APPROVAL_FEE_ETB} ETB fee is already verified.`);
       return;
     }
-    if (payStatus === 'pending') {
+    if (activeJob && payStatus === 'pending') {
       toast.info('Verification Pending', 'Send your screenshot on Telegram (@eagle_tutorials_services) for fastest approval.');
       return;
     }
 
     const cleanRef = transactionRef.trim();
     if (!cleanRef && !receiptFile) {
-      toast.warning('Details Required', 'Enter your Telebirr transaction reference or attach your screenshot.');
+      toast.warning('Payment Proof Required', 'Enter your Telebirr transaction reference ID or attach your receipt screenshot before submitting.');
       return;
     }
 
     setSubmittingPayment(true);
     try {
+      if (pendingDraft && !activeJob) {
+        let proof: { filePath: string; signedUrl: string; receiptHash: string } | null = null;
+        if (receiptFile) {
+          proof = await paymentsService.uploadReceiptProof({
+            userId: user.id,
+            fileUri: receiptFile.uri,
+            fileName: receiptFile.name,
+            pathPrefix: 'job_post',
+          });
+        }
+
+        const { data: submittedRow, error: rpcErr } = await supabase.rpc('submit_tutor_job_with_payment', {
+          p_requester_name: pendingDraft.requesterName,
+          p_requester_phone: pendingDraft.requesterPhone,
+          p_grade: pendingDraft.grade,
+          p_mode: pendingDraft.mode,
+          p_place: pendingDraft.place,
+          p_subjects: pendingDraft.subjects,
+          p_session_hours: pendingDraft.sessionHours,
+          p_days_per_week: pendingDraft.daysPerWeek,
+          p_start_time: pendingDraft.startTime,
+          p_hourly_rate: pendingDraft.hourlyRate,
+          p_gender_preference: pendingDraft.genderPreference,
+          p_notes: pendingDraft.notes,
+          p_tutor_id: pendingDraft.tutorId,
+          p_transaction_id: cleanRef || null,
+          p_receipt_path: proof?.filePath || null,
+          p_receipt_url: proof?.signedUrl || null,
+          p_receipt_hash: proof?.receiptHash || null,
+        });
+
+        if (rpcErr) {
+          const msg = (rpcErr.message || '').toLowerCase();
+          if (msg.includes('idx_payments_receipt_hash')) {
+            throw new Error('This exact receipt screenshot has already been submitted on Eagle Pathway.');
+          }
+          if (rpcErr.code === '23505' || msg.includes('unique')) {
+            throw new Error('This transaction reference ID has already been redeemed.');
+          }
+          throw rpcErr;
+        }
+
+        setPendingDraft(null);
+        setActiveJob(submittedRow as ActiveMobileJobRequest);
+        setTransactionRef('');
+        setReceiptFile(null);
+        await loadMyRequests();
+        toast.info(
+          'Request & Payment Submitted',
+          `Send your screenshot to ${EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for approval.`
+        );
+        return;
+      }
+
+      if (!activeJob) return;
       const finalTxnId = cleanRef || `SCREENSHOT_${Date.now()}_${activeJob.id.slice(0, 6)}`;
       await paymentsService.submitPaymentReceipt({
         userId: user.id,
@@ -472,27 +530,54 @@ export function RequestTutorScreen() {
     }
   };
 
-  if (activeJob) {
-    const payStatus = activeJob.payment_status || 'unpaid';
-    const isApprovedLive = activeJob.status === 'open';
+  if (activeJob || pendingDraft) {
+    const isDraftPayment = Boolean(pendingDraft && !activeJob);
+    const payStatus = activeJob ? activeJob.payment_status || 'unpaid' : 'unpaid';
+    const isApprovedLive = activeJob?.status === 'open';
+    const summaryGrade = activeJob?.grade || pendingDraft?.grade || '';
+    const summaryPlace = activeJob?.place || pendingDraft?.place || '';
     return (
       <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <TouchableOpacity
+            onPress={() => {
+              if (isDraftPayment) {
+                setPendingDraft(null);
+              } else {
+                router.back();
+              }
+            }}
+            style={styles.backBtn}
+          >
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Job Approval Fee ({JOB_POST_APPROVAL_FEE_ETB} ETB)</Text>
-          <TouchableOpacity onPress={() => loadLatestJobRequest(activeJob.id)} disabled={refreshingJob} style={styles.backBtn}>
-            <Ionicons name="refresh" size={20} color={Colors.blue} />
-          </TouchableOpacity>
+          <Text style={styles.headerTitle}>
+            {isDraftPayment ? `Pay ${JOB_POST_APPROVAL_FEE_ETB} ETB to Submit` : `Job Approval Fee (${JOB_POST_APPROVAL_FEE_ETB} ETB)`}
+          </Text>
+          {isDraftPayment ? (
+            <View style={{ width: 40 }} />
+          ) : (
+            <TouchableOpacity onPress={() => activeJob && loadLatestJobRequest(activeJob.id)} disabled={refreshingJob} style={styles.backBtn}>
+              <Ionicons name="refresh" size={20} color={Colors.blue} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {isApprovedLive && payStatus === 'paid' ? (
+          {isDraftPayment ? (
+            <View style={[styles.statusCard, { backgroundColor: '#EFF6FF', borderColor: '#93C5FD' }]}>
+              <Text style={[styles.statusTitle, { color: '#1E3A8A' }]}>
+                Payment Required Before Submission ({JOB_POST_APPROVAL_FEE_ETB} ETB)
+              </Text>
+              <Text style={[styles.statusBody, { color: '#1E40AF' }]}>
+                Grade {summaryGrade} · {summaryPlace}. Pay {JOB_POST_APPROVAL_FEE_ETB} ETB via Telebirr below and attach your Ref ID or receipt screenshot to submit your request.
+              </Text>
+            </View>
+          ) : isApprovedLive && payStatus === 'paid' ? (
             <View style={[styles.statusCard, { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' }]}>
               <Text style={[styles.statusTitle, { color: '#065F46' }]}>Approved &amp; Published!</Text>
               <Text style={[styles.statusBody, { color: '#047857' }]}>
-                Your {JOB_POST_APPROVAL_FEE_ETB} ETB payment is verified and your Grade {activeJob.grade} request is now live for verified tutors.
+                Your {JOB_POST_APPROVAL_FEE_ETB} ETB payment is verified and your Grade {summaryGrade} request is now live for verified tutors.
               </Text>
               <Button
                 title="Review Applicants & Manage"
@@ -500,7 +585,7 @@ export function RequestTutorScreen() {
                   const target = activeJob;
                   setActiveJob(null);
                   setViewMode('my_requests');
-                  loadMyRequests(target.id);
+                  loadMyRequests(target?.id);
                 }}
                 style={{ marginTop: 12 }}
               />
@@ -516,7 +601,7 @@ export function RequestTutorScreen() {
             <View style={[styles.statusCard, { backgroundColor: '#FFFBEB', borderColor: '#FCD34D' }]}>
               <Text style={[styles.statusTitle, { color: '#92400E' }]}>Verification Pending</Text>
               <Text style={[styles.statusBody, { color: '#B45309' }]}>
-                Receipt received for Request {activeJob.id.slice(0, 8)}. Message {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for fastest approval.
+                Receipt received for Request {activeJob?.id.slice(0, 8)}. Message {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle} on Telegram for fastest approval.
               </Text>
             </View>
           ) : (
@@ -554,7 +639,9 @@ export function RequestTutorScreen() {
               </View>
 
               <View style={styles.card}>
-                <Text style={styles.label}>Submit Receipt In-App (Optional)</Text>
+                <Text style={styles.label}>
+                  {isDraftPayment ? 'Attach Payment Proof to Submit' : 'Submit Receipt In-App'}
+                </Text>
                 <View style={[styles.modeRow, { marginBottom: 10 }]}>
                   <View style={[styles.modeBtn, styles.modeBtnActive]}>
                     <Text style={[styles.modeBtnText, styles.modeBtnTextActive]}>Telebirr</Text>
@@ -582,7 +669,13 @@ export function RequestTutorScreen() {
                 </TouchableOpacity>
 
                 <Button
-                  title={payStatus === 'pending' ? 'Verification Pending…' : `Submit ${JOB_POST_APPROVAL_FEE_ETB} ETB Payment`}
+                  title={
+                    payStatus === 'pending'
+                      ? 'Verification Pending…'
+                      : isDraftPayment
+                      ? `Pay ${JOB_POST_APPROVAL_FEE_ETB} ETB & Submit Request`
+                      : `Submit ${JOB_POST_APPROVAL_FEE_ETB} ETB Payment`
+                  }
                   onPress={handleSubmitJobFee}
                   loading={submittingPayment}
                   disabled={submittingPayment || payStatus === 'pending'}
@@ -595,18 +688,20 @@ export function RequestTutorScreen() {
             onPress={() => {
               setCreatingNew(true);
               setActiveJob(null);
+              setPendingDraft(null);
               setViewMode('new');
             }}
             style={{ alignItems: 'center', paddingVertical: 14 }}
           >
             <Text style={{ color: Colors.blue, fontWeight: Typography.bold, fontSize: Typography.sm }}>
-              + Post Another Job Request
+              {isDraftPayment ? 'Edit Request Form' : '+ Post Another Job Request'}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => {
               setActiveJob(null);
+              setPendingDraft(null);
               setViewMode('my_requests');
               loadMyRequests();
             }}

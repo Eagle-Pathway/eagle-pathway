@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { createClient } from '@supabase/supabase-js';
@@ -50,7 +51,7 @@ interface PublicTutorJob {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function fetchPublicTutorJob(id: string): Promise<PublicTutorJob | null> {
+const fetchPublicTutorJob = cache(async (id: string): Promise<PublicTutorJob | null> => {
   if (!UUID_REGEX.test(id)) return null;
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -69,7 +70,7 @@ async function fetchPublicTutorJob(id: string): Promise<PublicTutorJob | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function generateMetadata({
   params,

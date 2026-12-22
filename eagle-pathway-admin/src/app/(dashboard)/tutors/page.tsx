@@ -113,11 +113,14 @@ export default function TutorsPage() {
     const [{ data: tutorUsers, error: usersErr }, { data: tutorProfiles, error }] = await Promise.all([
       supabase
         .from('users')
-        .select('id, full_name, phone, email, role, roles, active_role, university_name, cgpa, living_address, city, telegram_username, academic_summary, created_at'),
+        .select('id, full_name, phone, email, role, roles, active_role, university_name, cgpa, living_address, city, telegram_username, academic_summary, created_at')
+        .or('role.eq.tutor,active_role.eq.tutor,roles.cs.{tutor}')
+        .limit(500),
       supabase
         .from('tutors')
         .select('id, user_id, is_verified, listing_payment_status, listing_fee_amount, listing_paid_at, subjects, education, location, hourly_rate, bio, grade_levels, is_online, is_in_person, rating, total_reviews, total_sessions, response_rate, created_at, users ( full_name, phone, email, university_name, cgpa, living_address, city, telegram_username, academic_summary, created_at )')
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(500),
     ]);
 
     if (error || usersErr) {
@@ -168,7 +171,8 @@ export default function TutorsPage() {
     const { data, error } = await supabase
       .from('tutor_applications')
       .select('*, tutor:users!tutor_id(full_name, phone, email)')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(300);
     if (!error && data) setTutorApps(data as unknown as TutorApplication[]);
   }
 

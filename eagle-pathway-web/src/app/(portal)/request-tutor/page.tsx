@@ -72,6 +72,21 @@ interface ActiveJobRequest {
   applicant_count?: number;
 }
 
+interface PendingJobDraft {
+  requesterName: string;
+  requesterPhone: string;
+  grade: string;
+  mode: 'in-person' | 'online' | 'hybrid';
+  place: string;
+  subjects: string[];
+  sessionHours: number;
+  daysPerWeek: number;
+  startTime: string;
+  hourlyRate: number;
+  genderPreference: 'both' | 'female' | 'male';
+  notes: string | null;
+}
+
 const POPULAR_SUBJECTS = [
   'Math (Algebra/Calculus)',
   'Physics',
@@ -122,6 +137,7 @@ export default function RequestTutorPage() {
 
   // Step 2: 999 ETB Job Approval Payment State
   const [activeJob, setActiveJob] = useState<ActiveJobRequest | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<PendingJobDraft | null>(null);
   const [creatingNewRequest, setCreatingNewRequest] = useState(false);
   const payMethod = 'telebirr' as const;
   const [transactionRef, setTransactionRef] = useState('');
@@ -302,6 +318,7 @@ export default function RequestTutorPage() {
         } else {
           query = query
             .in('status', ['submitted', 'verified'])
+            .neq('payment_status', 'unpaid')
             .order('created_at', { ascending: false })
             .limit(1);
         }
@@ -422,106 +439,57 @@ export default function RequestTutorPage() {
       return;
     }
 
-    setLoading(true);
+    const daysCount = selectedDays.length > 0 ? selectedDays.length : 3;
+    const preferredDaysStr = selectedDays.length > 0 ? `Preferred Days: ${selectedDays.join(', ')}` : '';
+    const combinedNotes = [notes.trim(), preferredDaysStr].filter(Boolean).join(' | ');
 
-    try {
-      const daysCount = selectedDays.length > 0 ? selectedDays.length : 3;
-      const preferredDaysStr = selectedDays.length > 0 ? `Preferred Days: ${selectedDays.join(', ')}` : '';
-      const combinedNotes = [notes.trim(), preferredDaysStr].filter(Boolean).join(' | ');
-
-      const payload = {
-        posted_by: user?.id || null,
-        requester_name: requesterName.trim() || user?.full_name || 'Parent/Student',
-        requester_phone: phone.trim(),
-        grade: grade.trim(),
-        mode:
-          deliveryMode.toLowerCase() === 'online'
-            ? 'online'
-            : deliveryMode.toLowerCase() === 'hybrid'
-            ? 'hybrid'
-            : 'in-person',
-        place: deliveryMode === 'Online' ? 'Online' : area.trim() || 'Addis Ababa',
-        subjects: selectedSubjects,
-        session_hours: Number(hoursPerSession) || 2,
-        days_per_week: daysCount,
-        start_time: startTime || '4:00 PM',
-        hourly_rate: Number(hourlyBudget) || 500,
-        gender_preference: genderPreference,
-        notes: combinedNotes || null,
-        status: 'submitted',
-        payment_status: 'unpaid',
-        posting_fee_amount: JOB_POST_APPROVAL_FEE_ETB,
-      };
-
-      let createdJob: ActiveJobRequest | null = null;
-      const { data: insertedRow, error } = await supabase
-        .from('tutor_job_posts')
-        .insert(payload)
-        .select('id, requester_name, requester_phone, grade, mode, place, subjects, hourly_rate, status, payment_status, created_at')
-        .single();
-
-      if (error) {
-        // Fallback retry for minimal database instances
-        if (error.code === 'PGRST204' || error.message?.includes('column')) {
-          const fallbackPayload = {
-            posted_by: user?.id || null,
-            place: deliveryMode === 'Online' ? 'Online' : area.trim() || 'Addis Ababa',
-            grade: grade.trim(),
-            subjects: selectedSubjects,
-            notes: `${requesterName.trim()} (${phone.trim()}) - Rate: ${hourlyBudget} ETB/hr - ${combinedNotes}`,
-            status: 'submitted',
-          };
-          const { data: fallbackRow, error: fallbackErr } = await supabase
-            .from('tutor_job_posts')
-            .insert(fallbackPayload)
-            .select('id, place, grade, subjects, status, created_at')
-            .single();
-          if (fallbackErr) throw fallbackErr;
-          createdJob = {
-            ...(fallbackRow as any),
-            requester_name: requesterName.trim(),
-            requester_phone: phone.trim(),
-            hourly_rate: Number(hourlyBudget) || 500,
-            payment_status: 'unpaid',
-          };
-        } else {
-          throw error;
-        }
-      } else {
-        createdJob = insertedRow as ActiveJobRequest;
-      }
-
-      setCreatingNewRequest(false);
-      setActiveJob(createdJob);
-      setPaymentMessage(null);
-    } catch (err: any) {
-      console.error('Submit tutor request error:', err);
-      setErrorMsg(getErrorMessage(err, 'Failed to post request. Please check your inputs and try again.'));
-    } finally {
-      setLoading(false);
+    setCreatingNewRequest(false);
+    setActiveJob(null);
+    setPaymentMessage(null);
+    setPendingDraft({
+      requesterName: requesterName.trim() || user?.full_name || 'Parent/Student',
+      requesterPhone: phone.trim(),
+      grade: grade.trim(),
+      mode:
+        deliveryMode.toLowerCase() === 'online'
+          ? 'online'
+          : deliveryMode.toLowerCase() === 'hybrid'
+          ? 'hybrid'
+          : 'in-person',
+      place: deliveryMode === 'Online' ? 'Online' : area.trim() || 'Addis Ababa',
+      subjects: selectedSubjects,
+      sessionHours: Number(hoursPerSession) || 2,
+      daysPerWeek: daysCount,
+      startTime: startTime || '4:00 PM',
+      hourlyRate: Number(hourlyBudget) || 500,
+      genderPreference,
+      notes: combinedNotes || null,
+    });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handleSubmitJobFeePayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.id || !activeJob || submittingPayment) return;
+    if (!user?.id || (!activeJob && !pendingDraft) || submittingPayment) return;
 
     setErrorMsg('');
     setPaymentMessage(null);
 
-    const jobPayStatus = activeJob.payment_status || 'unpaid';
-    if (jobPayStatus === 'paid') {
+    const jobPayStatus = activeJob ? activeJob.payment_status || 'unpaid' : 'unpaid';
+    if (activeJob && jobPayStatus === 'paid') {
       setPaymentMessage('Your 999 ETB job posting payment is already verified.');
       return;
     }
-    if (jobPayStatus === 'pending') {
+    if (activeJob && jobPayStatus === 'pending') {
       setErrorMsg('Your payment receipt is already awaiting verification. You can also message @eagle_tutorials_services on Telegram for fast approval.');
       return;
     }
 
     const cleanRef = transactionRef.trim();
     if (!cleanRef && !receiptFile) {
-      setErrorMsg('Please enter your Telebirr Transaction ID or upload your receipt screenshot.');
+      setErrorMsg('Please enter your Telebirr Transaction ID or upload your receipt screenshot before submitting your request.');
       return;
     }
 
@@ -534,7 +502,8 @@ export default function RequestTutorPage() {
       if (receiptFile) {
         receiptHash = await computeFileSha256(receiptFile);
         const ext = receiptFile.name.split('.').pop()?.toLowerCase() || 'png';
-        filePath = `${user.id}/job_post_${activeJob.id}_${Date.now()}.${ext}`;
+        const tempRef = activeJob?.id || `draft_${Date.now()}`;
+        filePath = `${user.id}/job_post_${tempRef}_${Date.now()}.${ext}`;
 
         const { error: uploadErr } = await supabase.storage
           .from('receipts')
@@ -552,6 +521,48 @@ export default function RequestTutorPage() {
         signedUrl = signedData?.signedUrl || null;
       }
 
+      if (pendingDraft && !activeJob) {
+        const { data: submittedRow, error: rpcErr } = await supabase.rpc('submit_tutor_job_with_payment', {
+          p_requester_name: pendingDraft.requesterName,
+          p_requester_phone: pendingDraft.requesterPhone,
+          p_grade: pendingDraft.grade,
+          p_mode: pendingDraft.mode,
+          p_place: pendingDraft.place,
+          p_subjects: pendingDraft.subjects,
+          p_session_hours: pendingDraft.sessionHours,
+          p_days_per_week: pendingDraft.daysPerWeek,
+          p_start_time: pendingDraft.startTime,
+          p_hourly_rate: pendingDraft.hourlyRate,
+          p_gender_preference: pendingDraft.genderPreference,
+          p_notes: pendingDraft.notes,
+          p_tutor_id: null,
+          p_transaction_id: cleanRef || null,
+          p_receipt_path: filePath,
+          p_receipt_url: signedUrl,
+          p_receipt_hash: receiptHash,
+        });
+
+        if (rpcErr) {
+          const msg = (rpcErr.message || '').toLowerCase();
+          if (msg.includes('idx_payments_receipt_hash')) {
+            throw new Error('This exact receipt screenshot has already been submitted. Please upload a valid new receipt.');
+          }
+          if (rpcErr.code === '23505' || msg.includes('unique')) {
+            throw new Error('This transaction reference ID has already been redeemed.');
+          }
+          throw rpcErr;
+        }
+
+        setPendingDraft(null);
+        setActiveJob(submittedRow as ActiveJobRequest);
+        setTransactionRef('');
+        setReceiptFile(null);
+        setPaymentMessage('Request and 999 ETB payment submitted for verification! Please send your screenshot on Telegram to @eagle_tutorials_services for fast approval.');
+        await loadMyRequests();
+        return;
+      }
+
+      if (!activeJob) return;
       const finalTxnId = cleanRef || `SCREENSHOT_${Date.now()}_${activeJob.id.slice(0, 6)}`;
 
       const { error: insertErr } = await supabase
@@ -598,9 +609,13 @@ export default function RequestTutorPage() {
     }
   };
 
-  if (activeJob) {
-    const payStatus = activeJob.payment_status || 'unpaid';
-    const isApprovedLive = activeJob.status === 'open';
+  if (activeJob || pendingDraft) {
+    const isDraftPayment = Boolean(pendingDraft && !activeJob);
+    const payStatus = activeJob ? activeJob.payment_status || 'unpaid' : 'unpaid';
+    const isApprovedLive = activeJob?.status === 'open';
+    const summaryGrade = activeJob?.grade || pendingDraft?.grade || '';
+    const summaryPlace = activeJob?.place || pendingDraft?.place || '';
+    const summaryPhone = activeJob?.requester_phone || pendingDraft?.requesterPhone || phone;
 
     return (
       <div className="max-w-4xl mx-auto py-6 space-y-6 pb-16 animate-in fade-in duration-200">
@@ -608,28 +623,61 @@ export default function RequestTutorPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-blue mb-1">
               <ShieldCheck size={14} />
-              <span>Step 2 · Parent / Job Approval Payment</span>
+              <span>Step 2 · {isDraftPayment ? 'Pay 999 ETB to Submit Request' : 'Parent / Job Approval Payment'}</span>
             </div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
               Complete {JOB_POST_APPROVAL_FEE_ETB} ETB Job Approval Fee
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Request ID: <span className="font-mono font-semibold text-slate-700">{activeJob.id.slice(0, 8)}</span> · Grade {activeJob.grade} · {activeJob.place}
+              {activeJob ? (
+                <>
+                  Request ID: <span className="font-mono font-semibold text-slate-700">{activeJob.id.slice(0, 8)}</span> ·{' '}
+                </>
+              ) : (
+                <>Draft Ready · </>
+              )}
+              Grade {summaryGrade} · {summaryPlace}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => loadLatestJobRequest(activeJob.id)}
-            disabled={refreshingJob}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs self-start"
-          >
-            <RefreshCw size={13} className={refreshingJob ? 'animate-spin' : ''} />
-            <span>Refresh Status</span>
-          </button>
+          {isDraftPayment ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPendingDraft(null);
+                setErrorMsg('');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs self-start"
+            >
+              <ChevronLeft size={14} />
+              <span>Edit Request Details</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => activeJob && loadLatestJobRequest(activeJob.id)}
+              disabled={refreshingJob}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs self-start"
+            >
+              <RefreshCw size={13} className={refreshingJob ? 'animate-spin' : ''} />
+              <span>Refresh Status</span>
+            </button>
+          )}
         </div>
 
         {/* Live Status Banner */}
-        {isApprovedLive && payStatus === 'paid' ? (
+        {isDraftPayment ? (
+          <div className="rounded-2xl bg-blue-50 border-2 border-blue-200 p-5 flex items-start gap-3">
+            <Wallet size={22} className="text-brand-blue shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Payment Required Before Request Submission
+              </h2>
+              <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                Your tutoring request will only be sent for Admin approval after you pay {JOB_POST_APPROVAL_FEE_ETB} ETB via Telebirr and enter your Transaction Reference ID or attach your receipt screenshot below.
+              </p>
+            </div>
+          </div>
+        ) : isApprovedLive && payStatus === 'paid' ? (
           <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 size={24} className="text-emerald-600 shrink-0 mt-0.5" />
@@ -688,7 +736,7 @@ export default function RequestTutorPage() {
                 >
                   {EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}
                 </a>{' '}
-                with your name/phone ({activeJob.requester_phone || phone}).
+                with your name/phone ({summaryPhone}).
               </p>
             </div>
           </div>
@@ -759,7 +807,7 @@ export default function RequestTutorPage() {
                 <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
                   <p className="text-xs font-bold text-sky-950">Send Screenshot for Approval</p>
                   <p className="text-[11px] text-sky-900 leading-relaxed">
-                    Send your {JOB_POST_APPROVAL_FEE_ETB} ETB transfer screenshot to <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</strong> on Telegram (mention Request ID <span className="font-mono">{activeJob.id.slice(0, 8)}</span> &amp; phone).
+                    Send your {JOB_POST_APPROVAL_FEE_ETB} ETB transfer screenshot to <strong>{EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.handle}</strong> on Telegram (mention {activeJob ? <>Request ID <span className="font-mono">{activeJob.id.slice(0, 8)}</span></> : <>phone <span className="font-mono">{summaryPhone}</span></>}).
                   </p>
                   <a
                     href={EAGLE_OFFICIAL_PAYMENT_CHANNELS.telegram.url}
@@ -844,7 +892,11 @@ export default function RequestTutorPage() {
                   ) : (
                     <>
                       <FileCheck2 size={15} className="text-[#C9A84C]" />
-                      <span>Submit {JOB_POST_APPROVAL_FEE_ETB} ETB Payment for Approval</span>
+                      <span>
+                        {isDraftPayment
+                          ? `Pay & Submit Request (${JOB_POST_APPROVAL_FEE_ETB} ETB)`
+                          : `Submit ${JOB_POST_APPROVAL_FEE_ETB} ETB Payment for Approval`}
+                      </span>
                     </>
                   )}
                 </button>
@@ -859,6 +911,7 @@ export default function RequestTutorPage() {
             onClick={() => {
               setCreatingNewRequest(true);
               setActiveJob(null);
+              setPendingDraft(null);
               setPaymentMessage(null);
               setErrorMsg('');
             }}

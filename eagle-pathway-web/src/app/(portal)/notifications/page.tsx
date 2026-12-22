@@ -38,9 +38,10 @@ export default function NotificationsPage() {
       try {
         const { data, error } = await supabase
           .from('notifications')
-          .select('*')
+          .select('id, user_id, title, body, is_read, created_at, type, data')
           .eq('user_id', user!.id)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(60);
 
         if (error) throw error;
         setNotifications((data as any) || []);

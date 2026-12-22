@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { exportToCSV } from '@/utils/export';
 import { DocumentPreviewModal, PreviewableDocument } from '@/components/documents/DocumentPreviewModal';
-import { getFreshSignedUrl } from '@/lib/storageHelper';
 
 interface UserDocument extends PreviewableDocument {
   id: string;
@@ -70,27 +69,17 @@ export default function DocumentsPage() {
   // In-app Document Viewer Modal state
   const [previewDoc, setPreviewDoc] = useState<UserDocument | null>(null);
 
-  const signDocumentUrl = async (document: UserDocument): Promise<UserDocument> => {
-    if (document.cloud_url || document.file_path === 'cloud_link' || document.text_content) {
-      return document;
-    }
-    const rawPath = document.file_path || document.file_url;
-    const signedUrl = await getFreshSignedUrl(rawPath, 'documents');
-    return {
-      ...document,
-      file_url: signedUrl || document.file_url,
-    };
-  };
-
   async function fetchDocuments() {
     setLoading(true);
     const { data, error } = await supabase
       .from('documents')
       .select('*, user:users(full_name, email, phone)')
-      .order('uploaded_at', { ascending: false });
+      .order('uploaded_at', { ascending: false })
+      .limit(250);
 
     if (!error && data) {
-      setDocuments(await Promise.all((data as UserDocument[]).map(signDocumentUrl)));
+      // DocumentPreviewModal lazily signs storage URLs when opened.
+      setDocuments(data as UserDocument[]);
     }
     setLoading(false);
   }

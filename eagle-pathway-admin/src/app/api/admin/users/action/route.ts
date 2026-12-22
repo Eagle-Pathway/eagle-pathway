@@ -12,8 +12,178 @@ export async function POST(req: NextRequest) {
     const { action, userId, newPassword, title, message } = body;
 
     const supabaseAdmin = getStrictAdminClient();
+    const USER_LIST_COLUMNS = 'id, full_name, email, phone, role, roles, active_role, city, created_at';
 
-    // 0. GET ALL USERS WITH LIVE SUSPENSION & ARCHIVED STATUS
+    const fetchAllAuthUsers = async () => {
+      const all: any[] = [];
+      let page = 1;
+      const perPage = 1000;
+      while (true) {
+        const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+        if (error) {
+          console.error('Error listing auth users page', page, error);
+          break;
+        }
+        if (!data?.users || data.users.length === 0) break;
+        all.push(...data.users);
+        if (data.users.length < perPage) break;
+        page++;
+      }
+      return all;
+    };
+
+    const hydrateAuthUserRow = (u: any, authUser: any) => {
+      const isBanned = !!(authUser?.banned_until && new Date(authUser.banned_until) > new Date());
+      const isDeleted = !!(authUser?.user_metadata?.is_deleted || u.role === 'archived');
+      const deletedAt = authUser?.user_metadata?.deleted_at || null;
+
+      return {
+        ...u,
+        is_suspended: isBanned && !isDeleted,
+        is_deleted: isDeleted,
+        deleted_at: deletedAt,
+        previous_role: authUser?.user_metadata?.previous_role || u.role || 'student',
+        last_sign_in_at: authUser?.last_sign_in_at || null,
+      };
+    };
+
+    // 0A. PAGINATED USERS QUERY (reduces DB payload/memory by ~95%)
+    if (action === 'get_users_page') {
+      try {
+        const safePage = Math.max(1, Number(body.page) || 1);
+        const safePageSize = Math.min(100, Math.max(1, Number(body.pageSize) || 15));
+        const cleanSearch = String(body.search || '').replace(/[%(),]/g, ' ').trim();
+        const roleFilter = String(body.roleFilter || 'all');
+        const cityFilter = String(body.cityFilter || 'all');
+        const statusFilter = String(body.statusFilter || 'all');
+
+        const allowedRoles = new Set(['student', 'parent', 'tutor', 'company', 'admin', 'archived']);
+        const validRoleFilter = allowedRoles.has(roleFilter) ? roleFilter : 'all';
+
+        const [authUsers, summaryRes] = await Promise.all([
+          fetchAllAuthUsers(),
+          supabaseAdmin.from('users').select('id, role, roles, active_role, city').limit(5000),
+        ]);
+
+        const authUserMap = new Map<string, any>();
+        const suspendedIds: string[] = [];
+        const deletedAuthIds: string[] = [];
+
+        for (const au of authUsers) {
+          authUserMap.set(au.id, au);
+          const isDeleted = Boolean(au?.user_metadata?.is_deleted);
+          const isBanned = Boolean(au?.banned_until && new Date(au.banned_until) > new Date());
+          if (isDeleted) deletedAuthIds.push(au.id);
+          else if (isBanned) suspendedIds.push(au.id);
+        }
+
+        const deletedSet = new Set(deletedAuthIds);
+        const suspendedSet = new Set(suspendedIds);
+        const summaryRows = summaryRes.data || [];
+
+        let totalUsersCount = 0;
+        let totalStudentsCount = 0;
+        let totalTutorsCount = 0;
+        let totalSuspendedCount = 0;
+        const citySet = new Set<string>();
+
+        for (const row of summaryRows) {
+          if (row.city) citySet.add(row.city);
+          const isDel = row.role === 'archived' || deletedSet.has(row.id);
+          if (isDel) continue;
+          totalUsersCount += 1;
+          const effRole =
+            row.role ||
+            row.active_role ||
+            (Array.isArray(row.roles) && row.roles[0]) ||
+            'student';
+          if (effRole === 'student') totalStudentsCount += 1;
+          else if (effRole === 'tutor') totalTutorsCount += 1;
+          if (suspendedSet.has(row.id)) totalSuspendedCount += 1;
+        }
+
+        const cities = Array.from(citySet).sort();
+        const summary = {
+          totalUsersCount,
+          totalStudentsCount,
+          totalTutorsCount,
+          totalSuspendedCount,
+        };
+
+        if (statusFilter === 'suspended' && suspendedIds.length === 0) {
+          return NextResponse.json({
+            users: [],
+            totalCount: 0,
+            page: safePage,
+            pageSize: safePageSize,
+            cities,
+            summary,
+          });
+        }
+
+        let query = supabaseAdmin
+          .from('users')
+          .select(USER_LIST_COLUMNS, { count: 'exact' });
+
+        if (cleanSearch) {
+          query = query.or(
+            `full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%,phone.ilike.%${cleanSearch}%`
+          );
+        }
+        if (validRoleFilter !== 'all') {
+          query = query.or(
+            `role.eq.${validRoleFilter},active_role.eq.${validRoleFilter},roles.cs.{${validRoleFilter}}`
+          );
+        }
+        if (cityFilter !== 'all') {
+          query = query.eq('city', cityFilter);
+        }
+
+        if (statusFilter === 'deleted') {
+          if (deletedAuthIds.length > 0 && deletedAuthIds.length <= 200) {
+            query = query.or(`role.eq.archived,id.in.(${deletedAuthIds.join(',')})`);
+          } else {
+            query = query.eq('role', 'archived');
+          }
+        } else if (statusFilter === 'suspended') {
+          query = query.in('id', suspendedIds.slice(0, 200)).neq('role', 'archived');
+        } else if (statusFilter === 'active') {
+          query = query.neq('role', 'archived');
+          const excludeIds = [...deletedAuthIds, ...suspendedIds].slice(0, 200);
+          if (excludeIds.length > 0) {
+            query = query.not('id', 'in', `(${excludeIds.join(',')})`);
+          }
+        } else {
+          query = query.neq('role', 'archived');
+          if (deletedAuthIds.length > 0 && deletedAuthIds.length <= 200) {
+            query = query.not('id', 'in', `(${deletedAuthIds.join(',')})`);
+          }
+        }
+
+        const from = (safePage - 1) * safePageSize;
+        const to = from + safePageSize - 1;
+        const { data: pageRows, count, error } = await query
+          .order('created_at', { ascending: false })
+          .range(from, to);
+
+        if (error) throw error;
+
+        const hydrated = (pageRows || []).map((u: any) => hydrateAuthUserRow(u, authUserMap.get(u.id)));
+        return NextResponse.json({
+          users: hydrated,
+          totalCount: count ?? hydrated.length,
+          page: safePage,
+          pageSize: safePageSize,
+          cities,
+          summary,
+        });
+      } catch (err: any) {
+        console.error('Error fetching paginated users in admin action:', err);
+        return NextResponse.json({ error: err.message || 'Failed to fetch users' }, { status: 500 });
+      }
+    }
+
+    // 0B. GET ALL USERS WITH LIVE SUSPENSION & ARCHIVED STATUS (kept for backwards compatibility)
     if (action === 'get_all_users') {
       const fetchAllDbUsers = async () => {
         const all: any[] = [];
@@ -22,7 +192,7 @@ export async function POST(req: NextRequest) {
         while (true) {
           const { data, error } = await supabaseAdmin
             .from('users')
-            .select('*')
+            .select(USER_LIST_COLUMNS)
             .order('created_at', { ascending: false })
             .range(from, from + batchSize - 1);
           if (error) throw error;
@@ -30,24 +200,6 @@ export async function POST(req: NextRequest) {
           all.push(...data);
           if (data.length < batchSize) break;
           from += batchSize;
-        }
-        return all;
-      };
-
-      const fetchAllAuthUsers = async () => {
-        const all: any[] = [];
-        let page = 1;
-        const perPage = 1000;
-        while (true) {
-          const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
-          if (error) {
-            console.error('Error listing auth users page', page, error);
-            break;
-          }
-          if (!data?.users || data.users.length === 0) break;
-          all.push(...data.users);
-          if (data.users.length < perPage) break;
-          page++;
         }
         return all;
       };
@@ -67,21 +219,7 @@ export async function POST(req: NextRequest) {
           authUserMap.set(u.id, u);
         }
 
-        const usersWithStatus = uniqueDbUsers.map((u: any) => {
-          const authUser = authUserMap.get(u.id);
-          const isBanned = !!(authUser?.banned_until && new Date(authUser.banned_until) > new Date());
-          const isDeleted = !!(authUser?.user_metadata?.is_deleted || u.role === 'archived');
-          const deletedAt = authUser?.user_metadata?.deleted_at || null;
-
-          return {
-            ...u,
-            is_suspended: isBanned && !isDeleted,
-            is_deleted: isDeleted,
-            deleted_at: deletedAt,
-            previous_role: authUser?.user_metadata?.previous_role || u.role || 'student',
-            last_sign_in_at: authUser?.last_sign_in_at || null,
-          };
-        });
+        const usersWithStatus = uniqueDbUsers.map((u: any) => hydrateAuthUserRow(u, authUserMap.get(u.id)));
 
         return NextResponse.json({ users: usersWithStatus });
       } catch (err: any) {

@@ -123,4 +123,25 @@ describe('paymentsService.submitPaymentReceipt', () => {
       /This transaction reference ID has already been redeemed/,
     );
   });
+
+  it('uploads receipt proof separately for atomic payment-first job submission', async () => {
+    const { upload, createSignedUrl } = mockStorage({ signedUrl: 'https://signed/job_proof.jpg' });
+
+    const proof = await paymentsService.uploadReceiptProof({
+      userId: 'user-1',
+      fileUri: 'file:///tmp/job.jpg',
+      fileName: 'job.jpg',
+      pathPrefix: 'job_post',
+    });
+
+    expect(upload).toHaveBeenCalledWith(
+      expect.stringMatching(/^user-1\/job_post_\d+\.jpg$/),
+      'decoded:BASE64DATA',
+      { contentType: 'image/jpeg', upsert: true },
+    );
+    expect(createSignedUrl).toHaveBeenCalled();
+    expect(proof.filePath).toMatch(/^user-1\/job_post_\d+\.jpg$/);
+    expect(proof.signedUrl).toBe('https://signed/job_proof.jpg');
+    expect(proof.receiptHash).toBeTruthy();
+  });
 });

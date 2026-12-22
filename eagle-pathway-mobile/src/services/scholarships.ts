@@ -126,7 +126,10 @@ export const scholarshipsService = {
         query = query.eq('funding_type', filters.fundingType);
       }
 
-      const { data, error } = await query.order('created_at', { ascending: false });
+      const ordered = query.order('created_at', { ascending: false });
+      const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+        ? (ordered as any).limit(100)
+        : ordered);
       if (error) throw error;
 
       // Save to local offline cache if this was a general list fetch (no search filter)

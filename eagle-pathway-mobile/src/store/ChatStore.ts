@@ -32,6 +32,23 @@ function appendUniqueMessage(list: Message[], message: Message): Message[] {
   return [...list, message];
 }
 
+// Singleton Realtime channel state so multiple screens mounting subscribeToMessages
+// share a single Supabase channel instead of opening 2-3 duplicate connections per device.
+let activeChatChannel: ReturnType<typeof supabase.channel> | null = null;
+let activeChatUserId: string | null = null;
+let chatSubscriberCount = 0;
+let conversationsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleConversationsRefresh(userId: string, loadFn: (uid: string) => Promise<void>) {
+  if (conversationsDebounceTimer) {
+    clearTimeout(conversationsDebounceTimer);
+  }
+  conversationsDebounceTimer = setTimeout(() => {
+    conversationsDebounceTimer = null;
+    loadFn(userId);
+  }, 600);
+}
+
 export const useChatStore = create<ChatState>((set, get) => ({
   conversations: [],
   activeMessages: [],
@@ -131,41 +148,69 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   subscribeToMessages: (userId: string) => {
-    const channelId = `user_messages_store_${userId}_${Math.random().toString(36).substring(7)}`;
-    const subscription = supabase
-      .channel(channelId)
-      .on(
-        'postgres_changes' as any,
-        {
-          event: '*',
-          schema: 'public',
-          table: 'messages',
-        },
-        (payload: any) => {
-          if (payload.eventType === 'INSERT') {
-            const newMsg = payload.new as Message;
-            const { activeIsRoom, activeConversationId } = get();
-            const isActiveRoomMsg = activeIsRoom && activeConversationId === newMsg.conversation_id;
-            const isDirectToMe = newMsg.recipient_id === userId || newMsg.sender_id === userId;
+    if (activeChatChannel && activeChatUserId !== userId) {
+      supabase.removeChannel(activeChatChannel);
+      activeChatChannel = null;
+      activeChatUserId = null;
+      chatSubscriberCount = 0;
+    }
 
-            if (isActiveRoomMsg || isDirectToMe || Boolean(newMsg.conversation_id)) {
-              get().addMessage(newMsg, userId);
-              get().loadConversations(userId);
+    if (!activeChatChannel) {
+      activeChatUserId = userId;
+      activeChatChannel = supabase
+        .channel(`user_messages_store_${userId}`)
+        .on(
+          'postgres_changes' as any,
+          {
+            event: '*',
+            schema: 'public',
+            table: 'messages',
+          },
+          (payload: any) => {
+            if (payload.eventType === 'INSERT') {
+              const newMsg = payload.new as Message;
+              const { activeIsRoom, activeConversationId, conversations } = get();
+              const isActiveRoomMsg = activeIsRoom && activeConversationId === newMsg.conversation_id;
+              const isDirectToMe =
+                !newMsg.conversation_id &&
+                (newMsg.recipient_id === userId || newMsg.sender_id === userId);
+              const isKnownRoomMsg =
+                Boolean(newMsg.conversation_id) &&
+                conversations.some((c) => c.conversation_id === newMsg.conversation_id);
+
+              if (isActiveRoomMsg || isDirectToMe || isKnownRoomMsg) {
+                get().addMessage(newMsg, userId);
+                scheduleConversationsRefresh(userId, get().loadConversations);
+              }
+            } else if (payload.eventType === 'UPDATE') {
+              const updatedMsg = payload.new as Message;
+              set((state) => ({
+                activeMessages: state.activeMessages.map((m) =>
+                  m.id === updatedMsg.id ? { ...m, is_read: updatedMsg.is_read } : m
+                ),
+              }));
             }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedMsg = payload.new as Message;
-            set((state) => ({
-              activeMessages: state.activeMessages.map((m) =>
-                m.id === updatedMsg.id ? { ...m, is_read: updatedMsg.is_read } : m
-              ),
-            }));
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
+    }
+
+    chatSubscriberCount += 1;
+    let cleanedUp = false;
 
     return () => {
-      supabase.removeChannel(subscription);
+      if (cleanedUp) return;
+      cleanedUp = true;
+      chatSubscriberCount = Math.max(0, chatSubscriberCount - 1);
+      if (chatSubscriberCount === 0 && activeChatChannel) {
+        if (conversationsDebounceTimer) {
+          clearTimeout(conversationsDebounceTimer);
+          conversationsDebounceTimer = null;
+        }
+        supabase.removeChannel(activeChatChannel);
+        activeChatChannel = null;
+        activeChatUserId = null;
+      }
     };
   },
 }));

@@ -74,10 +74,8 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
     };
   }
 
-  // 2. Instantiate Service Role Client & Verify JWT Token
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  // 2. Reuse cached Service Role Client & Verify JWT Token
+  const adminClient = getStrictAdminClient();
 
   const { data: authData, error: authErr } = await adminClient.auth.getUser(token);
 
@@ -121,9 +119,12 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
   };
 }
 
+let cachedAdminClient: ReturnType<typeof createClient<any>> | null = null;
+let cachedClientKey = '';
+
 /**
  * Returns an authenticated Supabase Admin client using SUPABASE_SERVICE_ROLE_KEY.
- * Throws an explicit error if credentials are missing.
+ * Reuses a module-level singleton per environment pair to avoid recreating HTTP clients per request.
  */
 export function getStrictAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -132,7 +133,14 @@ export function getStrictAdminClient() {
   if (!supabaseUrl || !serviceRoleKey) {
     throw new Error('Server Configuration Error: Missing SUPABASE_SERVICE_ROLE_KEY or NEXT_PUBLIC_SUPABASE_URL in Vercel environment variables.');
   }
-  return createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+
+  const key = `${supabaseUrl}|${serviceRoleKey}`;
+  if (!cachedAdminClient || cachedClientKey !== key) {
+    cachedAdminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    cachedClientKey = key;
+  }
+
+  return cachedAdminClient;
 }

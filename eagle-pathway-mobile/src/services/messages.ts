@@ -39,10 +39,11 @@ export const messageService = {
         .from('messages')
         .select('*, sender:users!messages_sender_id_fkey(id, full_name, role)')
         .eq('conversation_id', targetId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false })
+        .limit(150);
 
       if (error) throw error;
-      return (data || []) as Message[];
+      return ((data || []) as Message[]).slice().reverse();
     }
 
     const { data, error } = await supabase
@@ -50,10 +51,11 @@ export const messageService = {
       .select('*')
       .is('conversation_id', null)
       .or(`and(sender_id.eq.${userId},recipient_id.eq.${targetId}),and(sender_id.eq.${targetId},recipient_id.eq.${userId})`)
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: false })
+      .limit(150);
 
     if (error) throw error;
-    return (data || []) as Message[];
+    return ((data || []) as Message[]).slice().reverse();
   },
 
   async sendMessage(
@@ -110,21 +112,6 @@ export const messageService = {
       .eq('is_read', false);
 
     if (error) throw error;
-  },
-
-  subscribeToMessages(userId: string, callback: (payload: any) => void) {
-    return supabase
-      .channel(`user_messages_${userId}`)
-      .on(
-        'postgres_changes' as any,
-        {
-          event: '*',
-          schema: 'public',
-          table: 'messages',
-        },
-        callback
-      )
-      .subscribe();
   },
 
   async getConversations(userId: string): Promise<ChatConversationItem[]> {

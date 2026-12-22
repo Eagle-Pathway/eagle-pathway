@@ -30,6 +30,41 @@ async function computeImageHash(str: string): Promise<string> {
 }
 
 export const paymentsService = {
+  async uploadReceiptProof(params: {
+    userId: string;
+    fileUri: string;
+    fileName: string;
+    pathPrefix?: string;
+  }): Promise<{ filePath: string; signedUrl: string; receiptHash: string }> {
+    const fileExt = params.fileName.split('.').pop() || 'png';
+    const prefix = params.pathPrefix ? `${params.pathPrefix}_` : '';
+    const filePath = `${params.userId}/${prefix}${Date.now()}.${fileExt}`;
+
+    const base64 = await FileSystem.readAsStringAsync(params.fileUri, { encoding: 'base64' });
+    const receiptHash = await computeImageHash(base64);
+
+    const { error: uploadError } = await supabase.storage
+      .from('receipts')
+      .upload(filePath, decode(base64), {
+        contentType: `image/${fileExt === 'png' ? 'png' : 'jpeg'}`,
+        upsert: true,
+      });
+
+    if (uploadError) throw new Error('Failed to upload receipt image. ' + uploadError.message);
+
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from('receipts')
+      .createSignedUrl(filePath, SIGNED_URL_TTL_SECONDS);
+
+    if (signedError) throw new Error('Failed to secure receipt preview. ' + signedError.message);
+
+    return {
+      filePath,
+      signedUrl: signedData.signedUrl,
+      receiptHash,
+    };
+  },
+
   async submitPaymentReceipt(params: {
     userId: string;
     referenceId?: string; // booking_id or application_id
@@ -46,27 +81,14 @@ export const paymentsService = {
 
     // 1. Upload screenshot if user attached an image asset & compute image fingerprint
     if (params.fileUri && params.fileName) {
-      const fileExt = params.fileName.split('.').pop() || 'png';
-      filePath = `${params.userId}/${Date.now()}.${fileExt}`;
-      
-      const base64 = await FileSystem.readAsStringAsync(params.fileUri, { encoding: 'base64' });
-      receiptHash = await computeImageHash(base64);
-
-      const { error: uploadError } = await supabase.storage
-        .from('receipts')
-        .upload(filePath, decode(base64), {
-          contentType: `image/${fileExt === 'png' ? 'png' : 'jpeg'}`,
-          upsert: true
-        });
-
-      if (uploadError) throw new Error('Failed to upload receipt image. ' + uploadError.message);
-
-      const { data: signedData, error: signedError } = await supabase.storage
-        .from('receipts')
-        .createSignedUrl(filePath, SIGNED_URL_TTL_SECONDS);
-
-      if (signedError) throw new Error('Failed to secure receipt preview. ' + signedError.message);
-      signedUrl = signedData.signedUrl;
+      const uploaded = await this.uploadReceiptProof({
+        userId: params.userId,
+        fileUri: params.fileUri,
+        fileName: params.fileName,
+      });
+      filePath = uploaded.filePath;
+      signedUrl = uploaded.signedUrl;
+      receiptHash = uploaded.receiptHash;
     }
 
     // 2. Insert the payment record into Supabase PostgreSQL (Enforcing Reference & Image Hash Uniqueness)

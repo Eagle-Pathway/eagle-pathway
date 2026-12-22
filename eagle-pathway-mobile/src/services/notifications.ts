@@ -64,9 +64,10 @@ export const notificationsService = {
   async getNotifications(userId: string): Promise<Notification[]> {
     const { data, error } = await supabase
       .from('notifications')
-      .select('*')
+      .select('id, user_id, type, title, body, data, is_read, created_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(60);
     if (error) throw error;
     return data as Notification[];
   },

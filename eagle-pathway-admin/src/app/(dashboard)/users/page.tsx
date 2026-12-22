@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase, getAuthHeaders } from '@/lib/supabase';
 import { roleOf } from '@/lib/role';
 import { Search, Mail, Phone, MapPin, MoreVertical, Download, ChevronLeft, ChevronRight, Filter, MessageSquare, Eye, Shield, Trash2, RotateCcw, Send, Building2, X } from 'lucide-react';
@@ -31,11 +31,22 @@ export default function UsersPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [users, setUsers] = useState<User[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [cities, setCities] = useState<string[]>([]);
+  const [summaryCounts, setSummaryCounts] = useState({
+    totalUsersCount: 0,
+    totalStudentsCount: 0,
+    totalTutorsCount: 0,
+    totalSuspendedCount: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [cityFilter, setCityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
   const [savingRole, setSavingRole] = useState<string | null>(null);
 
   // Interactive menu & detail modal state
@@ -49,51 +60,63 @@ export default function UsersPage() {
   const [bulkNotifyTitle, setBulkNotifyTitle] = useState('');
   const [bulkNotifyMessage, setBulkNotifyMessage] = useState('');
 
-  async function fetchUsers() {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const headers = await getAuthHeaders();
       const res = await fetch('/api/admin/users/action', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ action: 'get_all_users' }),
+        body: JSON.stringify({
+          action: 'get_users_page',
+          page: currentPage,
+          pageSize: itemsPerPage,
+          search: debouncedSearch,
+          roleFilter,
+          cityFilter,
+          statusFilter,
+        }),
       });
       const json = await res.json();
       if (res.ok && json.users) {
         setUsers(json.users);
+        setTotalCount(Number(json.totalCount ?? json.users.length));
+        if (Array.isArray(json.cities)) setCities(json.cities);
+        if (json.summary) setSummaryCounts(json.summary);
       } else {
-        const fallbackUsers: User[] = [];
-        let from = 0;
-        while (true) {
-          const { data } = await supabase.from('users').select('*').order('created_at', { ascending: false }).range(from, from + 999);
-          if (!data || data.length === 0) break;
-          fallbackUsers.push(...(data as User[]));
-          if (data.length < 1000) break;
-          from += 1000;
-        }
-        if (fallbackUsers.length > 0) {
-          const deduped = Array.from(new Map(fallbackUsers.map((u) => [u.id, u])).values());
-          setUsers(deduped);
+        const from = (currentPage - 1) * itemsPerPage;
+        const { data, count } = await supabase
+          .from('users')
+          .select('id, full_name, email, phone, role, roles, active_role, city, created_at', { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range(from, from + itemsPerPage - 1);
+        if (data) {
+          setUsers(data as User[]);
+          setTotalCount(count ?? data.length);
         }
       }
     } catch {
-      const fallbackUsers: User[] = [];
-      let from = 0;
-      while (true) {
-        const { data } = await supabase.from('users').select('*').order('created_at', { ascending: false }).range(from, from + 999);
-        if (!data || data.length === 0) break;
-        fallbackUsers.push(...(data as User[]));
-        if (data.length < 1000) break;
-        from += 1000;
-      }
-      if (fallbackUsers.length > 0) {
-        const deduped = Array.from(new Map(fallbackUsers.map((u) => [u.id, u])).values());
-        setUsers(deduped);
+      const from = (currentPage - 1) * itemsPerPage;
+      const { data, count } = await supabase
+        .from('users')
+        .select('id, full_name, email, phone, role, roles, active_role, city, created_at', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, from + itemsPerPage - 1);
+      if (data) {
+        setUsers(data as User[]);
+        setTotalCount(count ?? data.length);
       }
     } finally {
       setLoading(false);
     }
-  }
+  }, [currentPage, itemsPerPage, debouncedSearch, roleFilter, cityFilter, statusFilter]);
 
   // Bulk selection helpers
   const toggleSelectUser = (id: string) => {
@@ -321,49 +344,16 @@ export default function UsersPage() {
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
-  const filtered = users.filter(u => {
-    const matchesSearch =
-      u.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-      u.email?.toLowerCase().includes(search.toLowerCase()) ||
-      u.phone?.includes(search);
-    const matchesRole = roleFilter === 'all' || roleOf(u) === roleFilter;
-    const matchesCity = cityFilter === 'all' || u.city === cityFilter;
-    const matchesStatus =
-      statusFilter === 'all'
-        ? !u.is_deleted
-        : statusFilter === 'suspended'
-          ? u.is_suspended && !u.is_deleted
-          : statusFilter === 'active'
-            ? !u.is_suspended && !u.is_deleted
-            : statusFilter === 'deleted'
-              ? u.is_deleted
-              : true;
+  const totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
 
-    return matchesSearch && matchesRole && matchesCity && matchesStatus;
-  });
-
-  const cities = [...new Set(users.map(u => u.city).filter(Boolean))].sort();
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
-  const totalPages = Math.ceil(filtered.length / itemsPerPage);
-
-  const paginatedUsers = filtered.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
-  // Reset to page 1 on active search
+  // Reset to page 1 on active filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, roleFilter, cityFilter, statusFilter]);
+  }, [debouncedSearch, roleFilter, cityFilter, statusFilter]);
 
-  const totalUsersCount = users.filter(u => !u.is_deleted).length;
-  const totalStudentsCount = users.filter(u => !u.is_deleted && roleOf(u) === 'student').length;
-  const totalTutorsCount = users.filter(u => !u.is_deleted && roleOf(u) === 'tutor').length;
-  const totalSuspendedCount = users.filter(u => u.is_suspended && !u.is_deleted).length;
+  const { totalUsersCount, totalStudentsCount, totalTutorsCount, totalSuspendedCount } = summaryCounts;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -475,7 +465,7 @@ export default function UsersPage() {
             </select>
             <button
               onClick={() => exportToCSV(
-                selectedUserIds.size > 0 ? users.filter(u => selectedUserIds.has(u.id)) : filtered,
+                selectedUserIds.size > 0 ? users.filter(u => selectedUserIds.has(u.id)) : users,
                 'users_export'
               )}
               className="flex items-center px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl shadow-xs hover:bg-slate-50 transition-colors text-xs font-semibold whitespace-nowrap"
@@ -491,14 +481,14 @@ export default function UsersPage() {
               <div className="flex items-center space-x-3 text-xs font-semibold text-brand-blue">
                 <div className="flex items-center space-x-1.5">
                   <span className="bg-brand-blue text-white px-2 py-0.5 rounded-full font-bold">{selectedUserIds.size}</span>
-                  <span>of {filtered.length} users selected</span>
+                  <span>of {users.length} users selected</span>
                 </div>
-                {selectedUserIds.size < filtered.length && (
+                {selectedUserIds.size < users.length && (
                   <button
-                    onClick={() => setSelectedUserIds(new Set(filtered.map(u => u.id)))}
+                    onClick={() => setSelectedUserIds(new Set(users.map(u => u.id)))}
                     className="underline text-brand-blue hover:text-blue-800 text-xs font-bold"
                   >
-                    Select all {filtered.length} users
+                    Select page ({users.length})
                   </button>
                 )}
               </div>
@@ -545,15 +535,15 @@ export default function UsersPage() {
                 <th scope="col" className="px-4 py-3 text-left">
                   <input
                     type="checkbox"
-                    checked={filtered.length > 0 && filtered.every(u => selectedUserIds.has(u.id))}
+                    checked={users.length > 0 && users.every(u => selectedUserIds.has(u.id))}
                     onChange={(e) => {
                       if (e.target.checked) {
-                        setSelectedUserIds(new Set(filtered.map(u => u.id)));
+                        setSelectedUserIds(new Set(users.map(u => u.id)));
                       } else {
                         setSelectedUserIds(new Set());
                       }
                     }}
-                    title="Select all filtered users"
+                    title="Select all users on this page"
                     className="rounded border-slate-300 text-brand-blue focus:ring-brand-blue h-4 w-4 cursor-pointer"
                   />
                 </th>
@@ -567,12 +557,12 @@ export default function UsersPage() {
             <tbody className="bg-white divide-y divide-slate-100">
               {loading ? (
                 <TableSkeleton cols={6} rows={5} />
-              ) : filtered.length === 0 ? (
+              ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-10 text-center text-xs text-slate-500">No users found.</td>
                 </tr>
               ) : (
-                paginatedUsers.map((user) => {
+                users.map((user) => {
                   const primaryRole = roleOf(user);
                   const isSelected = selectedUserIds.has(user.id);
                   return (
@@ -761,10 +751,10 @@ export default function UsersPage() {
         </div>
 
         {/* Pagination Controls */}
-        {!loading && filtered.length > 0 && (
+        {!loading && totalCount > 0 && (
           <div className="px-5 py-3.5 border-t border-slate-200/80 bg-slate-50/50 flex items-center justify-between text-xs">
             <div className="text-slate-500">
-              Showing <span className="font-semibold text-slate-900">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-semibold text-slate-900">{Math.min(currentPage * itemsPerPage, filtered.length)}</span> of <span className="font-semibold text-slate-900">{filtered.length}</span> users
+              Showing <span className="font-semibold text-slate-900">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-semibold text-slate-900">{Math.min(currentPage * itemsPerPage, totalCount)}</span> of <span className="font-semibold text-slate-900">{totalCount}</span> users
             </div>
             <div className="flex items-center space-x-1.5">
               <button

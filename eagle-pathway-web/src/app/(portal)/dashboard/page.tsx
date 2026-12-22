@@ -89,9 +89,10 @@ export default function DashboardPage() {
               .limit(4),
             supabase
               .from('bookings')
-              .select('*, student:users(*)')
+              .select('id, student_id, tutor_id, subject, session_date, session_time, duration_hours, session_type, status, total_amount, student:users(id, full_name, avatar_url)')
               .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`)
-              .order('session_date', { ascending: false }),
+              .order('session_date', { ascending: false })
+              .limit(100),
             supabase
               .from('scholarships')
               .select('*')

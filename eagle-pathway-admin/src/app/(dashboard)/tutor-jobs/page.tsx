@@ -170,6 +170,7 @@ export default function TutorJobsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'open' | 'inbox' | 'submitted' | 'direct' | 'closed'>('open');
+  const [showUnpaidDrafts, setShowUnpaidDrafts] = useState(false);
 
   // Modals & Panels
   const [showNewModal, setShowNewModal] = useState(false);
@@ -786,12 +787,16 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
 
       if (activeTab === 'open') return j.status === 'open' && !j.tutor_id;
       if (activeTab === 'inbox') return false;
-      if (activeTab === 'submitted') return j.status === 'submitted' || j.status === 'verified';
+      if (activeTab === 'submitted') {
+        const isPending = j.status === 'submitted' || j.status === 'verified';
+        if (!isPending) return false;
+        return showUnpaidDrafts ? j.payment_status === 'unpaid' : j.payment_status !== 'unpaid';
+      }
       if (activeTab === 'direct') return !!j.tutor_id && j.status !== 'hired' && j.status !== 'closed';
       if (activeTab === 'closed') return j.status === 'hired' || j.status === 'closed';
       return false;
     });
-  }, [jobs, search, activeTab]);
+  }, [jobs, search, activeTab, showUnpaidDrafts]);
 
   // Chronological Applicant Inbox (pending / contacted across active open jobs)
   const inboxApplications = useMemo(() => {
@@ -819,10 +824,15 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
       ['pending', 'contacted'].includes((a.status || '').toLowerCase()) &&
       (!a.job_post || a.job_post.status === 'open')
     ).length;
-    const submitted = jobs.filter(j => j.status === 'submitted' || j.status === 'verified').length;
+    const submitted = jobs.filter(
+      j => (j.status === 'submitted' || j.status === 'verified') && j.payment_status !== 'unpaid'
+    ).length;
+    const unpaidDrafts = jobs.filter(
+      j => (j.status === 'submitted' || j.status === 'verified') && j.payment_status === 'unpaid'
+    ).length;
     const direct = jobs.filter(j => !!j.tutor_id && j.status !== 'hired' && j.status !== 'closed').length;
     const closed = jobs.filter(j => j.status === 'hired' || j.status === 'closed').length;
-    return { open, inbox, submitted, direct, closed };
+    return { open, inbox, submitted, unpaidDrafts, direct, closed };
   }, [jobs, allApplications]);
 
   return (
@@ -998,7 +1008,7 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
         </div>
 
         {/* Search Bar */}
-        <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4">
+        <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative w-full max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Search className="h-4 w-4 text-slate-400" />
@@ -1011,6 +1021,29 @@ Join Our Channel: https://t.me/EagleTutorialsServices`;
               className="block w-full pl-9 pr-3 py-2 bg-slate-50/50 border border-slate-200 rounded-xl text-xs placeholder-slate-400 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue transition-all"
             />
           </div>
+
+          {activeTab === 'submitted' && counts.unpaidDrafts > 0 && (
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/70 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowUnpaidDrafts(false)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  !showUnpaidDrafts ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Paid / Pending Receipts ({counts.submitted})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowUnpaidDrafts(true)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  showUnpaidDrafts ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Legacy Unpaid Drafts ({counts.unpaidDrafts})
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Main Content Area */}

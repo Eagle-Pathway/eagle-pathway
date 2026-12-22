@@ -26,6 +26,7 @@ export default function FinancePage() {
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [providerFilter, setProviderFilter] = useState<'all' | 'telebirr' | 'cbe'>('all');
   const [selectedReceiptModal, setSelectedReceiptModal] = useState<any | null>(null);
+  const [signingReceipt, setSigningReceipt] = useState(false);
   const [payments, setPayments] = useState<any[]>([]);
   const [companyFeeQueue, setCompanyFeeQueue] = useState<any[]>([]);
   const [companyFeeModal, setCompanyFeeModal] = useState<any | null>(null);
@@ -55,39 +56,62 @@ export default function FinancePage() {
     return data?.signedUrl ? { ...payment, receipt_url: data.signedUrl } : payment;
   };
 
+  const handleOpenReceiptModal = async (payment: any) => {
+    setSelectedReceiptModal(payment);
+    if (payment.receipt_path) {
+      setSigningReceipt(true);
+      try {
+        const signed = await signReceiptUrl(payment);
+        setSelectedReceiptModal((prev: any) => (prev?.id === payment.id ? signed : prev));
+        setPayments((prev) => prev.map((row) => (row.id === payment.id ? signed : row)));
+      } finally {
+        setSigningReceipt(false);
+      }
+    }
+  };
+
   async function fetchData() {
     setLoading(true);
     try {
-      const { data: tutorData } = await supabase
-        .from('tutors')
-        .select(`id, user_id, hourly_rate, total_sessions, users ( full_name, phone )`)
-        .order('total_sessions', { ascending: false });
-
-      const { data: transData } = await supabase
-        .from('bookings')
-        .select('*, student:users!bookings_student_id_fkey(full_name), tutor:tutors(id, users(full_name))')
-        .neq('status', 'cancelled')
-        .order('created_at', { ascending: false });
-
-      const { data: paymentsData } = await supabase
-        .from('payments')
-        .select('*, user:users(full_name, phone)')
-        .order('created_at', { ascending: false });
-
-      const { data: payRequests } = await supabase
-        .from('tutor_payouts')
-        .select('*, tutor:tutors(id, user_id, users(full_name, phone))')
-        .order('created_at', { ascending: false });
-
-      const { data: companiesData } = await supabase
-        .from('companies')
-        .select('id, user_id, company_name, contact_phone, contact_email, verification_status, listing_payment_status, created_at')
-        .neq('listing_payment_status', 'paid')
-        .order('created_at', { ascending: false });
+      const [
+        { data: tutorData },
+        { data: transData },
+        { data: paymentsData },
+        { data: payRequests },
+        { data: companiesData },
+      ] = await Promise.all([
+        supabase
+          .from('tutors')
+          .select(`id, user_id, hourly_rate, total_sessions, users ( full_name, phone )`)
+          .order('total_sessions', { ascending: false })
+          .limit(200),
+        supabase
+          .from('bookings')
+          .select('*, student:users!bookings_student_id_fkey(full_name), tutor:tutors(id, users(full_name))')
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: false })
+          .limit(250),
+        supabase
+          .from('payments')
+          .select('*, user:users(full_name, phone)')
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('tutor_payouts')
+          .select('*, tutor:tutors(id, user_id, users(full_name, phone))')
+          .order('created_at', { ascending: false })
+          .limit(150),
+        supabase
+          .from('companies')
+          .select('id, user_id, company_name, contact_phone, contact_email, verification_status, listing_payment_status, created_at')
+          .neq('listing_payment_status', 'paid')
+          .order('created_at', { ascending: false })
+          .limit(150),
+      ]);
 
       if (tutorData) setTutors(tutorData as any[]);
       if (transData) setTransactions(transData);
-      if (paymentsData) setPayments(await Promise.all(paymentsData.map(signReceiptUrl)));
+      if (paymentsData) setPayments(paymentsData);
       if (payRequests) setPayoutRequests(payRequests);
       if (companiesData) setCompanyFeeQueue(companiesData);
     } catch (error: any) {
@@ -124,9 +148,8 @@ export default function FinancePage() {
               .eq('id', payload.new.id)
               .single();
             if (newPayment) {
-              const signed = await signReceiptUrl(newPayment);
-              setPayments(prev => [signed, ...prev.filter(p => p.id !== signed.id)]);
-              showNotification('info', `New payment receipt received from ${signed.user?.full_name || 'student'}!`);
+              setPayments(prev => [newPayment, ...prev.filter(p => p.id !== newPayment.id)]);
+              showNotification('info', `New payment receipt received from ${newPayment.user?.full_name || 'student'}!`);
             }
           } else if (payload.eventType === 'UPDATE') {
             const { data: updatedPayment } = await supabase
@@ -135,8 +158,7 @@ export default function FinancePage() {
               .eq('id', payload.new.id)
               .single();
             if (updatedPayment) {
-              const signed = await signReceiptUrl(updatedPayment);
-              setPayments(prev => prev.map(p => p.id === signed.id ? signed : p));
+              setPayments(prev => prev.map(p => p.id === updatedPayment.id ? updatedPayment : p));
             }
           }
         }
@@ -840,9 +862,9 @@ export default function FinancePage() {
                                                                                                                 </td>
 
                                                                                                                 <td className="px-4 py-3 text-center">
-                                                                                                                  {p.receipt_url ? (
+                                                                                                                  {p.receipt_url || p.receipt_path ? (
                                                                                                                     <button
-                                                                                                                      onClick={() => setSelectedReceiptModal(p)}
+                                                                                                                      onClick={() => handleOpenReceiptModal(p)}
                                                                                                                       className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-brand-blue hover:bg-blue-100 border border-blue-200/60 text-xs font-semibold rounded-lg transition-colors"
                                                                                                                     >
                                                                                                                       <Eye className="w-3.5 h-3.5" /> View Receipt
@@ -986,7 +1008,11 @@ export default function FinancePage() {
 
                                                                                                                 <div className="flex-1 overflow-y-auto space-y-4">
                                                                                                                     <div className="bg-slate-900 rounded-xl p-2 flex justify-center items-center max-h-[450px]">
-                                                                                                                      {selectedReceiptModal.receipt_url ? (
+                                                                                                                      {signingReceipt && !selectedReceiptModal.receipt_url ? (
+                                                                                                                        <div className="text-slate-300 py-12 text-xs flex items-center gap-2">
+                                                                                                                          <Loader2 className="w-4 h-4 animate-spin" /> Loading receipt preview...
+                                                                                                                        </div>
+                                                                                                                      ) : selectedReceiptModal.receipt_url ? (
                                                                                                                         <img
                                                                                                                           src={selectedReceiptModal.receipt_url}
                                                                                                                           alt="Receipt Screenshot"

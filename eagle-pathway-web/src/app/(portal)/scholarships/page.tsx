@@ -82,7 +82,9 @@ function ScholarshipsContent() {
         const { data, error } = await supabase
           .from('scholarships')
           .select('*')
-          .order('deadline', { ascending: true });
+          .eq('is_active', true)
+          .order('deadline', { ascending: true })
+          .limit(120);
 
         if (error) throw error;
         setScholarships((data as any) || []);

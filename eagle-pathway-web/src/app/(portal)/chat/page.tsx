@@ -235,9 +235,10 @@ export default function ChatPage() {
             .from('messages')
             .select('*, sender:users!messages_sender_id_fkey(id, full_name, role)')
             .eq('conversation_id', conv.conversationId)
-            .order('created_at', { ascending: true });
+            .order('created_at', { ascending: false })
+            .limit(150);
           if (error) throw error;
-          setMessages((data as MessageItem[]) || []);
+          setMessages((((data as MessageItem[]) || []).slice().reverse()));
 
           await supabase.rpc('mark_conversation_read', { p_conversation_id: conv.conversationId });
           setConversations((prev) =>
@@ -251,9 +252,10 @@ export default function ChatPage() {
             .or(
               `and(sender_id.eq.${user?.id},recipient_id.eq.${conv.partnerId}),and(sender_id.eq.${conv.partnerId},recipient_id.eq.${user?.id})`
             )
-            .order('created_at', { ascending: true });
+            .order('created_at', { ascending: false })
+            .limit(150);
           if (error) throw error;
-          setMessages((data as MessageItem[]) || []);
+          setMessages((((data as MessageItem[]) || []).slice().reverse()));
 
           await supabase
             .from('messages')
@@ -274,11 +276,24 @@ export default function ChatPage() {
 
     loadThread();
 
+    let convRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleConvRefresh = () => {
+      if (convRefreshTimer) clearTimeout(convRefreshTimer);
+      convRefreshTimer = setTimeout(() => {
+        convRefreshTimer = null;
+        loadConversations();
+      }, 600);
+    };
+
+    const msgFilter = conv.conversationId
+      ? `conversation_id=eq.${conv.conversationId}`
+      : `recipient_id=eq.${user.id}`;
+
     const channel = supabase
       .channel(`web-chat-${conv.key}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages' },
+        { event: 'INSERT', schema: 'public', table: 'messages', filter: msgFilter },
         async (payload) => {
           const newMsg = payload.new as MessageItem;
           const belongsHere = conv.conversationId
@@ -288,7 +303,7 @@ export default function ChatPage() {
               (newMsg.sender_id === user.id && newMsg.recipient_id === conv.partnerId));
 
           if (!belongsHere) {
-            loadConversations();
+            scheduleConvRefresh();
             return;
           }
 
@@ -314,12 +329,13 @@ export default function ChatPage() {
                 .then(() => { });
             }
           }
-          loadConversations();
+          scheduleConvRefresh();
         }
       )
       .subscribe();
 
     return () => {
+      if (convRefreshTimer) clearTimeout(convRefreshTimer);
       supabase.removeChannel(channel);
     };
   }, [user?.id, activeConv?.key, loadConversations]);

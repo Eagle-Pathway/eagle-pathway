@@ -17,7 +17,9 @@ export const tutorsService = {
     try {
       let query = supabase
         .from('tutors')
-        .select('*, user:users(*)')
+        .select(
+          '*, user:users(id, full_name, phone, avatar_url, city, university_name, cgpa, living_address, academic_summary, interested_subjects, role, active_role, created_at)'
+        )
         .eq('is_verified', true)
         .eq('listing_payment_status', 'paid');
 
@@ -28,7 +30,10 @@ export const tutorsService = {
         query = query.contains('subjects', [filters.subject]);
       }
 
-      const { data, error } = await query.order('rating', { ascending: false });
+      const ordered = query.order('rating', { ascending: false });
+      const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+        ? (ordered as any).limit(100)
+        : ordered);
       if (error) throw error;
 
       // Cache the full verified tutors list when general or unfiltered fetch succeeds

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { supabase } from '@/lib/supabase';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Users,
   GraduationCap,
@@ -42,9 +42,34 @@ export default function Sidebar() {
   const [pendingCompanyCount, setPendingCompanyCount] = useState(0);
   const [pendingReferralCount, setPendingReferralCount] = useState(0);
 
-  async function fetchOperationalCounts() {
-    if (!user) return;
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightRef = useRef(false);
+  const rpcAvailableRef = useRef<boolean | null>(null);
+
+  const fetchOperationalCounts = useCallback(async () => {
+    if (!user || inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
+      if (rpcAvailableRef.current !== false) {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('admin_get_sidebar_counts');
+        if (!rpcErr && rpcData && typeof rpcData === 'object') {
+          rpcAvailableRef.current = true;
+          const counts = rpcData as Record<string, number>;
+          setUnreadCount(Number(counts.unread_messages || 0));
+          setPendingFinanceCount(Number(counts.pending_finance || 0));
+          setPendingTutorCount(Number(counts.pending_tutors || 0));
+          setPendingTutorJobCount(Number(counts.pending_tutor_jobs || 0));
+          setPendingDocCount(Number(counts.pending_documents || 0));
+          setPendingCareerAppCount(Number(counts.pending_career_apps || 0));
+          setPendingCompanyCount(Number(counts.pending_companies || 0));
+          setPendingReferralCount(Number(counts.pending_referrals || 0));
+          return;
+        }
+        if (rpcErr?.code === 'PGRST202' || rpcErr?.code === '42883') {
+          rpcAvailableRef.current = false;
+        }
+      }
+
       const [
         { count: msgCount },
         { data: unifiedConvs, error: unifiedErr },
@@ -66,7 +91,7 @@ export default function Sidebar() {
         supabase.from('job_applications').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('companies').select('*', { count: 'exact', head: true }).eq('verification_status', 'pending'),
         supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).eq('poster_type', 'company').in('status', ['submitted', 'verified']),
-        supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).or('poster_type.is.null,poster_type.neq.company').in('status', ['submitted', 'verified']),
+        supabase.from('tutor_job_posts').select('*', { count: 'exact', head: true }).or('poster_type.is.null,poster_type.neq.company').in('status', ['submitted', 'verified']).neq('payment_status', 'unpaid'),
         supabase.from('referral_rewards').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('referral_payout_requests').select('*', { count: 'exact', head: true }).in('status', ['pending', 'approved']),
       ]);
@@ -86,30 +111,42 @@ export default function Sidebar() {
       setPendingReferralCount((pendingReferralRewards || 0) + (pendingReferralPayouts || 0));
     } catch (e) {
       console.warn('Sidebar operational counts fetch fallback:', e);
+    } finally {
+      inFlightRef.current = false;
     }
-  }
+  }, [user]);
+
+  const scheduleCountsRefresh = useCallback((delayMs = 1500) => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
+      fetchOperationalCounts();
+    }, delayMs);
+  }, [fetchOperationalCounts]);
 
   useEffect(() => {
-    if (user) {
+    if (user?.id) {
       fetchOperationalCounts();
 
+      const debouncedRefresh = () => scheduleCountsRefresh(1500);
+
       const channel = supabase
-        .channel('sidebar-ops-counts')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tutor_applications' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tutor_job_posts' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tutors' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'companies' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'documents' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'job_applications' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_rewards' }, () => fetchOperationalCounts())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_payout_requests' }, () => fetchOperationalCounts())
+        .channel(`sidebar-ops-counts-${user.id}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `recipient_id=eq.${user.id}` }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants', filter: `user_id=eq.${user.id}` }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tutor_job_posts' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tutors' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'companies' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'documents' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'job_applications' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_rewards' }, debouncedRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_payout_requests' }, debouncedRefresh)
         .subscribe();
 
-      const handleRefresh = () => fetchOperationalCounts();
+      const handleRefresh = () => scheduleCountsRefresh(250);
       window.addEventListener('chat_read_event', handleRefresh);
       window.addEventListener('tutor_count_updated', handleRefresh);
       window.addEventListener('company_count_updated', handleRefresh);
@@ -117,6 +154,10 @@ export default function Sidebar() {
       window.addEventListener('referral_count_updated', handleRefresh);
 
       return () => {
+        if (refreshTimerRef.current) {
+          clearTimeout(refreshTimerRef.current);
+          refreshTimerRef.current = null;
+        }
         supabase.removeChannel(channel);
         window.removeEventListener('chat_read_event', handleRefresh);
         window.removeEventListener('tutor_count_updated', handleRefresh);
@@ -125,7 +166,7 @@ export default function Sidebar() {
         window.removeEventListener('referral_count_updated', handleRefresh);
       };
     }
-  }, [user]);
+  }, [user?.id, fetchOperationalCounts, scheduleCountsRefresh]);
 
   const navigation = [
     { name: 'Overview', href: '/overview', icon: LayoutDashboard },
