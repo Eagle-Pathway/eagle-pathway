@@ -61,10 +61,22 @@
 
 > [!IMPORTANT]
 > **STRICT PRE-PUSH CI & VERCEL BUILD MANDATE**
-> - **NEVER** push code changes to GitHub without FIRST running all CI, type checks, unit tests, and production build checks locally across both projects:
+> - **NEVER** push code changes to GitHub without FIRST running all CI, type checks, unit tests, and production build checks locally across all affected projects:
 >   1. Mobile (`eagle-pathway-mobile`): Run `npx tsc --noEmit` and `npx vitest run`.
->   2. Admin (`eagle-pathway-admin`): Run `npm run build` (to ensure Vercel deployments succeed with zero build/type errors).
+>   2. Admin (`eagle-pathway-admin`): Run `npx vitest run` and `npm run build` (to ensure Vercel deployments succeed with zero build/type errors).
+>   3. Web (`eagle-pathway-web`): Run `npx tsc --noEmit` and `npm run build`.
 > - All checks MUST pass locally with 0 errors before pushing code to GitHub.
+
+---
+
+## Database, RLS & Regression Safety Rule
+
+> [!CAUTION]
+> **STRICT SCHEMA, RLS & QUERY SAFETY MANDATE**
+> - **NO CIRCULAR RLS POLICIES:** Never write direct cross-table `EXISTS (...)` queries between `public.users`, `public.tutors`, and `public.bookings` inside an RLS policy. Always break cycles via `SECURITY DEFINER` helpers or direct column checks on the table itself.
+> - **NO UNCHECKED FUNCTION OVERLOADS:** Never `CREATE OR REPLACE FUNCTION public.is_admin(...)` (or any existing helper) with a different argument count/signature without inspecting `pg_proc` first; preserve the live signature (`0-arg` vs `1-arg`) so calls never become ambiguous (`42725`).
+> - **ENUM-SAFE QUERIES & `1000`-ROW CAPS:** Always cast Postgres enum columns (`status::text`, `role::text`) before comparing against string literals in SQL (`22P02`), never filter `public.users.role` by `'archived'` (use `is_archived` / `active_role`), and never rely on `.limit(5000)` to count all rows in PostgREST (use `{ count: 'exact', head: true }` or `.range()`).
+> - **LIVE REGRESSION GATE AFTER SQL CHANGES:** Whenever a migration modifies RLS policies, triggers, or RPCs, run `$env:RLS_TEST_LIVE = "1"; npx vitest run src/test/rls-live.test.ts` inside `eagle-pathway-admin` once the SQL is applied in Supabase, before committing or pushing.
 
 ---
 

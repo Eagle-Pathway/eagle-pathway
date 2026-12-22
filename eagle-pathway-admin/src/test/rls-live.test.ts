@@ -76,14 +76,16 @@ describe.runIf(LIVE)('RLS live: cross-tenant isolation', () => {
   let admin: SupabaseClient; // service-role client (bypasses RLS) — used for setup/teardown
   let studentA: TestUser;
   let studentB: TestUser;
+  let tutorUser: TestUser;
   let adminUser: TestUser;
   let scholarshipId: string;
   let appAId: string;
   let docAId: string;
+  let tutorRowId: string;
 
   const createdAuthIds: string[] = [];
 
-  async function makeUser(role: 'student' | 'admin'): Promise<TestUser> {
+  async function makeUser(role: 'student' | 'tutor' | 'admin'): Promise<TestUser> {
     const email = `${RUN_ID}-${role}-${Math.random().toString(36).slice(2, 8)}@example.com`;
     const password = `Pw!${Math.random().toString(36).slice(2)}Aa1`;
     const phone = `+25190${Math.floor(1000000 + Math.random() * 8999999)}`;
@@ -97,20 +99,6 @@ describe.runIf(LIVE)('RLS live: cross-tenant isolation', () => {
     if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
     const userId = data.user.id;
     createdAuthIds.push(userId);
-
-    // The handle_new_user trigger normally creates the public.users + user_roles
-    // rows, but we don't depend on it being installed — create them explicitly
-    // via the service client (which bypasses RLS) so the test is self-contained.
-    const { error: profileErr } = await admin.from('users').upsert({
-      id: userId,
-      full_name: `${RUN_ID} ${role}`,
-      phone,
-      email,
-      role,
-      roles: [role],
-      active_role: role,
-    });
-    if (profileErr) throw new Error(`profile upsert failed for ${role}: ${profileErr.message}`);
 
     const { error: roleErr } = await admin.from('user_roles').upsert(
       { user_id: userId, role },
@@ -135,6 +123,31 @@ describe.runIf(LIVE)('RLS live: cross-tenant isolation', () => {
     studentA = await makeUser('student');
     studentB = await makeUser('student');
     adminUser = await makeUser('admin');
+    tutorUser = await makeUser('student');
+
+    const { error: promoteErr } = await adminUser.client.rpc('admin_set_user_role', {
+      p_user_id: tutorUser.id,
+      p_role: 'tutor',
+    });
+    if (promoteErr) throw new Error(`promote tutor failed: ${promoteErr.message}`);
+
+    const { data: tutorRow, error: tutorErr } = await admin
+      .from('tutors')
+      .upsert(
+        {
+          user_id: tutorUser.id,
+          bio: `${RUN_ID} bio`,
+          subjects: ['Mathematics'],
+          hourly_rate: 500,
+          is_verified: false,
+          listing_payment_status: 'unpaid',
+        },
+        { onConflict: 'user_id' },
+      )
+      .select('id')
+      .single();
+    if (tutorErr || !tutorRow) throw new Error(`seed tutor failed: ${tutorErr?.message}`);
+    tutorRowId = tutorRow.id;
 
     // Need a scholarship to attach an application to.
     const { data: sch, error: schErr } = await admin
@@ -275,5 +288,56 @@ describe.runIf(LIVE)('RLS live: cross-tenant isolation', () => {
     const { data, error } = await adminUser.client.rpc('is_admin');
     expect(error).toBeNull();
     expect(data).toBe(true);
+  });
+
+  // ── Regression Guards: Tutor Profile RLS + Admin Analytics/Sidebar RPCs ────
+  it('a tutor can read and update their own tutors row without 42P17 RLS recursion', async () => {
+    const { data: readRow, error: readErr } = await tutorUser.client
+      .from('tutors')
+      .select('id, hourly_rate, bio')
+      .eq('id', tutorRowId)
+      .single();
+    expect(readErr).toBeNull();
+    expect(readRow?.id).toBe(tutorRowId);
+
+    const { data: updatedRow, error: updateErr } = await tutorUser.client
+      .from('tutors')
+      .update({ bio: `${RUN_ID} updated bio`, hourly_rate: 650 })
+      .eq('id', tutorRowId)
+      .select('id, hourly_rate, bio')
+      .single();
+    expect(updateErr).toBeNull();
+    expect(updatedRow?.hourly_rate).toBe(650);
+  });
+
+  it('a non-admin cannot call admin_get_overview_analytics or admin_get_sidebar_counts', async () => {
+    const [{ error: ovErr }, { error: sbErr }] = await Promise.all([
+      studentB.client.rpc('admin_get_overview_analytics', { p_days: 30, p_tz_offset_minutes: 180 }),
+      studentB.client.rpc('admin_get_sidebar_counts'),
+    ]);
+    expect(ovErr).not.toBeNull();
+    expect(sbErr).not.toBeNull();
+  });
+
+  it('an admin can call admin_get_overview_analytics and admin_get_sidebar_counts cleanly', async () => {
+    const [{ data: ovData, error: ovErr }, { data: sbData, error: sbErr }] = await Promise.all([
+      adminUser.client.rpc('admin_get_overview_analytics', { p_days: 30, p_tz_offset_minutes: 180 }),
+      adminUser.client.rpc('admin_get_sidebar_counts'),
+    ]);
+    expect(ovErr).toBeNull();
+    expect(sbErr).toBeNull();
+    expect(ovData).toMatchObject({
+      summary: expect.objectContaining({
+        total_users: expect.any(Number),
+        students_count: expect.any(Number),
+        tutors_count: expect.any(Number),
+      }),
+      daily_series: expect.any(Array),
+    });
+    expect(sbData).toMatchObject({
+      unread_messages: expect.any(Number),
+      pending_finance: expect.any(Number),
+      pending_tutors: expect.any(Number),
+    });
   });
 });

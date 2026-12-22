@@ -43,6 +43,10 @@ jobs:
         working-directory: eagle-pathway-admin
         run: npx tsc --noEmit
 
+      - name: Typecheck (web)
+        working-directory: eagle-pathway-web
+        run: npx tsc --noEmit
+
       # --- Tests (strict) ---
       - name: Test (shared)
         working-directory: packages/eagle-shared
@@ -60,6 +64,13 @@ jobs:
       # Runs Next.js build on the admin workspace to prevent broken Vercel production deployments.
       - name: Production Build (admin)
         working-directory: eagle-pathway-admin
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://bkkhheaeqhhfeyfwjjxx.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_VbwNpq5HT2kCv4enDaifNQ_sn8F1Rsm' }}
+        run: npm run build
+
+      - name: Production Build (web)
+        working-directory: eagle-pathway-web
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://bkkhheaeqhhfeyfwjjxx.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_VbwNpq5HT2kCv4enDaifNQ_sn8F1Rsm' }}
