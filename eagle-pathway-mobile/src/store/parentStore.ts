@@ -32,14 +32,16 @@ export const useParentStore = create<ParentState>((set, get) => ({
   },
 
   loadLinkedStudentApplications: async (userId) => {
-    const apps = await parentsService.getLinkedStudentApplications(userId);
+    const knownIds = get().linkedStudents.map((s) => s.id);
+    const apps = await parentsService.getLinkedStudentApplications(userId, knownIds.length > 0 ? knownIds : undefined);
     set({ linkedStudentApplications: apps });
   },
 
   loadLinkedStudentBookings: async (userId) => {
     set({ isLoadingLinkedBookings: true });
     try {
-      const bookings = await parentsService.getLinkedStudentBookings(userId);
+      const knownIds = get().linkedStudents.map((s) => s.id);
+      const bookings = await parentsService.getLinkedStudentBookings(userId, knownIds.length > 0 ? knownIds : undefined);
       set({ linkedStudentBookings: bookings });
     } finally {
       set({ isLoadingLinkedBookings: false });

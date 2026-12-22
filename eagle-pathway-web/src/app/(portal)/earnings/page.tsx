@@ -77,18 +77,21 @@ export default function TutorEarningsPage() {
         const resolvedTutorId = tutorProfile?.id || user.id;
         setTutorProfileId(resolvedTutorId);
 
-        // Fetch completed bookings for this tutor
+        // Fetch completed bookings for this tutor (bounded)
         const { data: bookingsData } = await supabase
           .from('bookings')
           .select('duration_hours, total_amount, platform_fee, status')
-          .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`);
+          .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`)
+          .order('session_date', { ascending: false })
+          .limit(100);
 
-        // Fetch payout history from tutor_payouts
+        // Fetch payout history from tutor_payouts (bounded)
         const { data: payoutsData, error: payoutsErr } = await supabase
           .from('tutor_payouts')
-          .select('*')
+          .select('id, tutor_id, amount, status, bank_name, account_number, reference, created_at, processed_at')
           .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(50);
 
         const ledger = calculateTutorLedgerSummary(bookingsData || [], payoutsData || []);
         setCompletedHours(ledger.completedHours);

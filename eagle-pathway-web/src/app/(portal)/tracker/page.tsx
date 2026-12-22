@@ -133,13 +133,15 @@ export default function ApplicationsTrackerPage() {
         const [{ data, error }, { data: sList }] = await Promise.all([
           supabase
             .from('applications')
-            .select('*, scholarship:scholarships(*)')
+            .select('id, status, notes, created_at, updated_at, scholarship:scholarships(id, name, organization, country, deadline)')
             .eq('student_id', user.id)
-            .order('updated_at', { ascending: false }),
+            .order('updated_at', { ascending: false })
+            .limit(50),
           supabase
             .from('scholarships')
             .select('id, name, country')
-            .order('name'),
+            .order('name')
+            .limit(120),
         ]);
 
         if (error) throw error;

@@ -37,8 +37,9 @@ export default function BookingsPage() {
       try {
         const query = supabase
           .from('bookings')
-          .select('*, student:users!student_id(*), tutor:tutors(*, user:users(*))')
-          .order('session_date', { ascending: false });
+          .select('id, status, total_amount, subject, session_date, session_time, duration_hours, session_type, student:users!student_id(full_name), tutor:tutors(id, user:users(full_name))')
+          .order('session_date', { ascending: false })
+          .limit(50);
 
         if (isTutor) {
           const { data: tutorData } = await supabase

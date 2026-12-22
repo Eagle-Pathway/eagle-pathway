@@ -11,28 +11,50 @@ export async function POST(req: NextRequest) {
     const { path, bucket = 'documents', urls } = await req.json();
     const supabaseAdmin = getStrictAdminClient();
 
-    // 1. Batch signing multiple paths / URLs
+    // 1. Batch signing multiple paths / URLs grouped per bucket (1 storage call per bucket instead of N)
     if (Array.isArray(urls) && urls.length > 0) {
-      const signedUrls = await Promise.all(
-        urls.map(async (item: { id?: string; path?: string; url?: string; bucket?: string }) => {
-          const itemBucket = item.bucket || bucket;
-          const raw = item.path || item.url || '';
-          const cleanPath = extractPath(raw, itemBucket);
-          if (!cleanPath) return { id: item.id, signedUrl: raw };
+      const resultsMap = new Map<number, string>();
+      const groupedByBucket = new Map<string, Array<{ idx: number; cleanPath: string; raw: string }>>();
 
+      urls.forEach((item: { id?: string; path?: string; url?: string; bucket?: string }, idx: number) => {
+        const itemBucket = item.bucket || bucket;
+        const raw = item.path || item.url || '';
+        const cleanPath = extractPath(raw, itemBucket);
+        if (!cleanPath) {
+          resultsMap.set(idx, raw);
+          return;
+        }
+        const list = groupedByBucket.get(itemBucket) || [];
+        list.push({ idx, cleanPath, raw });
+        groupedByBucket.set(itemBucket, list);
+      });
+
+      await Promise.all(
+        Array.from(groupedByBucket.entries()).map(async ([itemBucket, entries]) => {
           try {
             const { data, error } = await supabaseAdmin.storage
               .from(itemBucket)
-              .createSignedUrl(cleanPath, 3600); // 1 hour TTL
-            return {
-              id: item.id,
-              signedUrl: (!error && data?.signedUrl) ? data.signedUrl : raw,
-            };
+              .createSignedUrls(entries.map((e) => e.cleanPath), 3600);
+            if (!error && Array.isArray(data)) {
+              data.forEach((signedRow, i) => {
+                const entry = entries[i];
+                if (entry) {
+                  resultsMap.set(entry.idx, signedRow?.signedUrl || entry.raw);
+                }
+              });
+            } else {
+              entries.forEach((e) => resultsMap.set(e.idx, e.raw));
+            }
           } catch {
-            return { id: item.id, signedUrl: raw };
+            entries.forEach((e) => resultsMap.set(e.idx, e.raw));
           }
         })
       );
+
+      const signedUrls = urls.map((item: { id?: string; path?: string; url?: string }, idx: number) => ({
+        id: item.id,
+        signedUrl: resultsMap.get(idx) ?? (item.path || item.url || ''),
+      }));
 
       return NextResponse.json({ results: signedUrls });
     }

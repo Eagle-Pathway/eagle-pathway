@@ -109,16 +109,18 @@ export const parentsService = {
     return (data || []).map(d => d.student as unknown as User);
   },
 
-  async getLinkedStudentApplications(userId: string): Promise<Record<string, Application[]>> {
-    const students = await parentsService.getLinkedStudents(userId);
-    if (students.length === 0) return {};
+  async getLinkedStudentApplications(userId: string, knownStudentIds?: string[]): Promise<Record<string, Application[]>> {
+    const studentIds = knownStudentIds && knownStudentIds.length > 0
+      ? knownStudentIds
+      : (await parentsService.getLinkedStudents(userId)).map(s => s.id);
+    if (studentIds.length === 0) return {};
 
-    const studentIds = students.map(s => s.id);
     const { data, error } = await supabase
       .from('applications')
-      .select('*, scholarship:scholarships(*), consultant:users!consultant_id(full_name)')
+      .select('id, student_id, scholarship_id, consultant_id, status, updated_at, created_at, scholarship:scholarships(id, name, organization, country, deadline), consultant:users!consultant_id(full_name)')
       .in('student_id', studentIds)
-      .not('status', 'in', '(accepted,rejected)');
+      .not('status', 'in', '(accepted,rejected)')
+      .limit(50);
 
     if (error) throw error;
 
@@ -130,16 +132,18 @@ export const parentsService = {
     return appsByStudent;
   },
 
-  async getLinkedStudentBookings(parentId: string): Promise<Record<string, Booking[]>> {
-    const students = await parentsService.getLinkedStudents(parentId);
-    if (students.length === 0) return {};
+  async getLinkedStudentBookings(parentId: string, knownStudentIds?: string[]): Promise<Record<string, Booking[]>> {
+    const studentIds = knownStudentIds && knownStudentIds.length > 0
+      ? knownStudentIds
+      : (await parentsService.getLinkedStudents(parentId)).map(s => s.id);
+    if (studentIds.length === 0) return {};
 
-    const studentIds = students.map(s => s.id);
     const { data, error } = await supabase
       .from('bookings')
-      .select('*, tutor:tutors(*, user:users(*))')
+      .select('id, student_id, tutor_id, subject, session_date, session_time, duration_hours, session_type, status, total_amount, tutor:tutors(id, user:users(id, full_name, avatar_url))')
       .in('student_id', studentIds)
-      .order('session_date', { ascending: false });
+      .order('session_date', { ascending: false })
+      .limit(50);
 
     if (error) throw error;
 

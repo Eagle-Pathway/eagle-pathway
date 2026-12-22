@@ -211,14 +211,25 @@ export default function TutorJobsPage() {
     const userIds = Array.from(new Set(apps.map(a => a.applicant_id).filter(Boolean)));
     if (userIds.length === 0) return apps;
 
-    const { data: tutorRows } = await supabase
-      .from('tutors')
-      .select('id, user_id, bio, subjects, hourly_rate, rating, total_sessions, is_verified, listing_payment_status')
-      .in('user_id', userIds);
+    const batches: string[][] = [];
+    for (let i = 0; i < userIds.length; i += 200) {
+      batches.push(userIds.slice(i, i + 200));
+    }
+
+    const batchResults = await Promise.all(
+      batches.map((batch) =>
+        supabase
+          .from('tutors')
+          .select('id, user_id, bio, subjects, hourly_rate, rating, total_sessions, is_verified, listing_payment_status')
+          .in('user_id', batch)
+      )
+    );
 
     const byUserId = new Map<string, TutorProfileSummary>();
-    for (const row of (tutorRows as TutorProfileSummary[]) || []) {
-      if (row.user_id) byUserId.set(row.user_id, row);
+    for (const res of batchResults) {
+      for (const row of (res.data as TutorProfileSummary[]) || []) {
+        if (row.user_id) byUserId.set(row.user_id, row);
+      }
     }
 
     return apps.map(a => ({
@@ -230,54 +241,100 @@ export default function TutorJobsPage() {
   async function fetchJobs() {
     setLoading(true);
     try {
-      const [jobsRes, appsRes] = await Promise.all([
+      const JOB_POST_COLS =
+        'id, created_at, place, grade, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, status, payment_status, posted_by, company_id, poster_type, vacancy_title, employment_type, positions_count, application_deadline, requester_name, requester_phone, notes, tutor_id, hired_tutor_id, verified_at';
+      const JOB_APP_COLS =
+        'id, job_post_id, applicant_id, status, education_status, living_address, university_name, phone_number, telegram_username, cgpa, cover_letter, proposed_hourly_rate, grade10_result_url, grade12_result_url, transcript_url, created_at';
+
+      const [jobsRes, inboxAppsRes] = await Promise.all([
         supabase
           .from('tutor_job_posts')
           .select(`
-            *,
+            ${JOB_POST_COLS},
             requested_tutor:tutors!tutor_job_posts_tutor_id_fkey(id, user:users(full_name, email, phone)),
             hired_tutor:tutors!tutor_job_posts_hired_tutor_id_fkey(id, hourly_rate, user:users(full_name, email, phone))
           `)
           .or('poster_type.is.null,poster_type.neq.company')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .limit(200),
         supabase
           .from('tutor_job_applications')
-          .select('*, applicant:users(full_name, phone, email), job_post:tutor_job_posts(*)')
-          .order('created_at', { ascending: false }),
+          .select(`${JOB_APP_COLS}, applicant:users(full_name, phone, email), job_post:tutor_job_posts(id, place, grade, hourly_rate, subjects, status, poster_type)`)
+          .in('status', ['pending', 'contacted'])
+          .order('created_at', { ascending: false })
+          .limit(200),
       ]);
 
       let loadedJobs: JobPost[] = [];
       if (jobsRes.error) {
         const { data: fallbackData } = await supabase
           .from('tutor_job_posts')
-          .select('*')
+          .select(JOB_POST_COLS)
           .or('poster_type.is.null,poster_type.neq.company')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(200);
         loadedJobs = (fallbackData as JobPost[]) || [];
       } else {
         loadedJobs = ((jobsRes.data as unknown as JobPost[]) || []).filter(j => j.poster_type !== 'company');
       }
 
-      if (!appsRes.error && appsRes.data) {
-        const parentApps = (appsRes.data as unknown as JobApplication[]).filter(
+      const loadedJobIds = loadedJobs.map(j => j.id).filter(Boolean);
+      const countByJob = new Map<string, number>();
+      const hiredByJob = new Map<string, number>();
+
+      if (loadedJobIds.length > 0) {
+        const { data: rpcCounts, error: rpcErr } = await supabase.rpc('get_job_applicant_counts', {
+          p_job_ids: loadedJobIds,
+        });
+
+        if (!rpcErr && Array.isArray(rpcCounts)) {
+          for (const row of rpcCounts as Array<{
+            job_post_id: string;
+            applicant_count?: number;
+            total_count?: number;
+            hired_count?: number;
+          }>) {
+            countByJob.set(row.job_post_id, Number(row.applicant_count ?? row.total_count ?? 0));
+            hiredByJob.set(row.job_post_id, Number(row.hired_count ?? 0));
+          }
+        } else {
+          const batches: string[][] = [];
+          for (let i = 0; i < loadedJobIds.length; i += 200) {
+            batches.push(loadedJobIds.slice(i, i + 200));
+          }
+          const batchResults = await Promise.all(
+            batches.map((batch) =>
+              supabase
+                .from('tutor_job_applications')
+                .select('job_post_id, status')
+                .in('job_post_id', batch)
+                .limit(1000)
+            )
+          );
+          for (const res of batchResults) {
+            for (const app of (res.data || []) as { job_post_id: string; status: string }[]) {
+              countByJob.set(app.job_post_id, (countByJob.get(app.job_post_id) || 0) + 1);
+              if (app.status === 'hired') {
+                hiredByJob.set(app.job_post_id, (hiredByJob.get(app.job_post_id) || 0) + 1);
+              }
+            }
+          }
+        }
+      }
+
+      if (!inboxAppsRes.error && inboxAppsRes.data) {
+        const parentApps = (inboxAppsRes.data as unknown as JobApplication[]).filter(
           a => a.job_post?.poster_type !== 'company'
         );
         const enriched = await enrichApplicationsWithTutors(parentApps);
         setAllApplications(enriched);
-        const countByJob = new Map<string, number>();
-        const hiredByJob = new Map<string, number>();
-        for (const app of enriched) {
-          countByJob.set(app.job_post_id, (countByJob.get(app.job_post_id) || 0) + 1);
-          if (app.status === 'hired') {
-            hiredByJob.set(app.job_post_id, (hiredByJob.get(app.job_post_id) || 0) + 1);
-          }
-        }
-        loadedJobs = loadedJobs.map(j => ({
-          ...j,
-          applicant_count: countByJob.get(j.id) || 0,
-          hired_count: hiredByJob.get(j.id) || 0,
-        }));
       }
+
+      loadedJobs = loadedJobs.map(j => ({
+        ...j,
+        applicant_count: countByJob.get(j.id) || 0,
+        hired_count: hiredByJob.get(j.id) || 0,
+      }));
 
       setJobs(loadedJobs);
     } catch (err) {
@@ -295,9 +352,10 @@ export default function TutorJobsPage() {
     setLoadingApplicants(true);
     const { data, error } = await supabase
       .from('tutor_job_applications')
-      .select('*, applicant:users(full_name, phone, email)')
+      .select('id, job_post_id, applicant_id, status, education_status, living_address, university_name, phone_number, telegram_username, cgpa, cover_letter, proposed_hourly_rate, grade10_result_url, grade12_result_url, transcript_url, created_at, applicant:users(full_name, phone, email)')
       .eq('job_post_id', jobId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(200);
 
     if (!error && data) {
       const enriched = await enrichApplicationsWithTutors(data as unknown as JobApplication[]);

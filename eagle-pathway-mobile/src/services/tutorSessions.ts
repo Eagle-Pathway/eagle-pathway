@@ -224,7 +224,7 @@ export const tutorSessionsService = {
     return data as TutorSessionLog | null;
   },
 
-  async getSessionLogs(userId: string, isTutor: boolean): Promise<TutorSessionLog[]> {
+  async getSessionLogs(userId: string, isTutor: boolean, sinceIso?: string): Promise<TutorSessionLog[]> {
     let query = supabase.from('tutor_session_logs').select('*');
     if (isTutor) {
       const { data: tutor } = await supabase.from('tutors').select('id').eq('user_id', userId).single();
@@ -233,8 +233,11 @@ export const tutorSessionsService = {
     } else {
       query = query.eq('student_id', userId);
     }
+    if (sinceIso) {
+      query = query.gte('start_time', sinceIso);
+    }
 
-    const { data, error } = await query.order('start_time', { ascending: false });
+    const { data, error } = await query.order('start_time', { ascending: false }).limit(100);
     if (error) throw error;
     return data as TutorSessionLog[];
   },
@@ -242,9 +245,9 @@ export const tutorSessionsService = {
   // ── Hour Ledger & Accumulated Metrics ──
 
   async getLedgerMetrics(userId: string, isTutor: boolean): Promise<HoursLedgerMetrics> {
-    const logs = await this.getSessionLogs(userId, isTutor);
-
     const now = new Date();
+    const startOfMonthDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    const logs = await this.getSessionLogs(userId, isTutor, startOfMonthDate.toISOString());
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     
     const dayOfWeek = now.getDay();

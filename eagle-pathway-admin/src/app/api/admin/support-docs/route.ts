@@ -16,9 +16,10 @@ export async function GET(req: NextRequest) {
     const supabaseAdmin = getStrictAdminClient();
     const { data, error } = await supabaseAdmin
       .from('service_documents')
-      .select('*')
+      .select('id, title, subtitle, slug, category, country_badge, timeline_label, fee_summary, summary, content_markdown, file_name, file_path, file_url, file_size, mime_type, external_action_label, external_action_url, is_published, sort_order, view_count, created_at, updated_at')
       .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(200);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

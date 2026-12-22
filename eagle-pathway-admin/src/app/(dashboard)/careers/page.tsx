@@ -149,7 +149,6 @@ export default function CareersManagementPage() {
   useEffect(() => {
     fetchCareers();
     fetchApplications();
-    fetchGlobalStats();
   }, []);
 
   useEffect(() => {

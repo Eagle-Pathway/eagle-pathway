@@ -21,48 +21,6 @@ export async function GET(req: NextRequest) {
       .order('created_at', { ascending: false });
 
     if (careerId && careerId !== 'all') {
-      const { data: career } = await supabaseAdmin
-        .from('careers')
-        .select('id, title')
-        .eq('id', careerId)
-        .maybeSingle();
-
-      if (career?.title) {
-        // Auto-heal: Link unlinked applications to this career based on title
-        await supabaseAdmin
-          .from('job_applications')
-          .update({ career_id: careerId })
-          .is('career_id', null)
-          .ilike('job_title', career.title.trim());
-
-        const { data: unlinked } = await supabaseAdmin
-          .from('job_applications')
-          .select('id, job_title')
-          .is('career_id', null);
-
-        if (unlinked && unlinked.length > 0) {
-          const lowerCareerTitle = career.title.toLowerCase().trim();
-          const toLinkIds = unlinked
-            .filter((u: any) => {
-              if (!u.job_title) return false;
-              const appTitle = u.job_title.toLowerCase().trim();
-              return (
-                appTitle === lowerCareerTitle ||
-                lowerCareerTitle.includes(appTitle) ||
-                appTitle.includes(lowerCareerTitle)
-              );
-            })
-            .map((u: any) => u.id);
-
-          if (toLinkIds.length > 0) {
-            await supabaseAdmin
-              .from('job_applications')
-              .update({ career_id: careerId })
-              .in('id', toLinkIds);
-          }
-        }
-      }
-
       query = query.eq('career_id', careerId);
     }
 
@@ -75,16 +33,17 @@ export async function GET(req: NextRequest) {
       query = query.or(`full_name.ilike.${term},email.ilike.${term},phone.ilike.${term},job_title.ilike.${term}`);
     }
 
-    const { data: applications, error: appErr } = await query;
+    const { data: applications, error: appErr } = await query.limit(200);
 
     if (appErr) {
       return NextResponse.json({ error: appErr.message }, { status: 500 });
     }
 
-    // Compute global application metrics safely via service role
+    // Compute global application metrics safely via service role (bounded)
     const { data: allApps } = await supabaseAdmin
       .from('job_applications')
-      .select('status');
+      .select('status')
+      .limit(2000);
 
     const stats = {
       total: allApps?.length || 0,

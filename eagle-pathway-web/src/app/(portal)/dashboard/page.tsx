@@ -80,10 +80,10 @@ export default function DashboardPage() {
           const resolvedTutorId = tutorProfile?.id || user.id;
 
           // Load Tutor Data
-          const [jobsRes, bookingsRes, schedRes] = await Promise.all([
+          const [jobsRes, bookingsRes] = await Promise.all([
             supabase
               .from('tutor_job_posts')
-              .select('*')
+              .select('id, subjects, place, grade, hourly_rate')
               .eq('status', 'open')
               .order('created_at', { ascending: false })
               .limit(4),
@@ -93,17 +93,11 @@ export default function DashboardPage() {
               .or(`tutor_id.eq.${resolvedTutorId},tutor_id.eq.${user.id}`)
               .order('session_date', { ascending: false })
               .limit(100),
-            supabase
-              .from('scholarships')
-              .select('*')
-              .order('deadline', { ascending: true })
-              .limit(3),
           ]);
 
           setTutorJobs(jobsRes.data || []);
           const allBookings = (bookingsRes.data as any[]) || [];
           setBookings(allBookings.slice(0, 5) as any);
-          setScholarships((schedRes.data as any) || []);
 
           if (allBookings.length > 0) {
             const ledger = calculateTutorLedgerSummary(allBookings);
@@ -114,8 +108,9 @@ export default function DashboardPage() {
           let links: any[] | null = null;
           const { data: primaryLinks, error: linkErr } = await supabase
             .from('parent_student_links')
-            .select('student_id, student:users!student_id(*)')
-            .eq('parent_id', user?.id);
+            .select('student_id, student:users!student_id(id, full_name, email)')
+            .eq('parent_id', user?.id)
+            .limit(20);
 
           if (!linkErr && primaryLinks) {
             links = primaryLinks;
@@ -123,8 +118,9 @@ export default function DashboardPage() {
             // Fallback for explicit constraint name if defined
             const { data: fallbackLinks } = await supabase
               .from('parent_student_links')
-              .select('student_id, student:users!parent_student_links_student_id_fkey(*)')
-              .eq('parent_id', user?.id);
+              .select('student_id, student:users!parent_student_links_student_id_fkey(id, full_name, email)')
+              .eq('parent_id', user?.id)
+              .limit(20);
             links = fallbackLinks;
           }
 
@@ -136,26 +132,16 @@ export default function DashboardPage() {
             const [appsRes, booksRes] = await Promise.all([
               supabase
                 .from('applications')
-                .select('*, scholarship:scholarships(*)')
-                .eq('student_id', kids[0].id)
-                .limit(4),
+                .select('id', { count: 'exact', head: true })
+                .eq('student_id', kids[0].id),
               supabase
                 .from('bookings')
-                .select('*, tutor:tutors(*, user:users(*))')
-                .eq('student_id', kids[0].id)
-                .limit(4),
+                .select('id', { count: 'exact', head: true })
+                .eq('student_id', kids[0].id),
             ]);
-            setApplications((appsRes.data as any) || []);
-            setBookings((booksRes.data as any) || []);
+            setApplications(Array.from({ length: appsRes.count || 0 }, (_, idx) => ({ id: String(idx) } as any)));
+            setBookings(Array.from({ length: booksRes.count || 0 }, (_, idx) => ({ id: String(idx) } as any)));
           }
-
-          const { data: tutorList } = await supabase
-            .from('tutors')
-            .select('*, user:users(*)')
-            .eq('is_verified', true)
-            .eq('listing_payment_status', 'paid')
-            .limit(3);
-          setTutors((tutorList as any) || []);
         } else if (role === 'company') {
           setLoading(false);
           return;
@@ -169,34 +155,31 @@ export default function DashboardPage() {
           ] = await Promise.all([
             supabase
               .from('scholarships')
-              .select('*')
+              .select('id, name, organization, country, funding_type, deadline')
+              .eq('is_active', true)
               .order('deadline', { ascending: true })
               .limit(4),
             supabase
               .from('tutors')
-              .select('*, user:users(*)')
+              .select('id, subjects, hourly_rate, rating, total_reviews, user:users(full_name)')
               .eq('is_verified', true)
               .eq('listing_payment_status', 'paid')
               .order('rating', { ascending: false })
               .limit(4),
             supabase
               .from('applications')
-              .select('*, scholarship:scholarships(*)')
-              .eq('student_id', user?.id)
-              .order('updated_at', { ascending: false })
-              .limit(4),
+              .select('id', { count: 'exact', head: true })
+              .eq('student_id', user?.id),
             supabase
               .from('bookings')
-              .select('*, tutor:tutors(*, user:users(*))')
-              .eq('student_id', user?.id)
-              .order('session_date', { ascending: true })
-              .limit(4),
+              .select('id', { count: 'exact', head: true })
+              .eq('student_id', user?.id),
           ]);
 
           setScholarships((sData as any) || []);
           setTutors((tData as any) || []);
-          setApplications((appsRes.data as any) || []);
-          setBookings((booksRes.data as any) || []);
+          setApplications(Array.from({ length: appsRes.count || 0 }, (_, idx) => ({ id: String(idx) } as any)));
+          setBookings(Array.from({ length: booksRes.count || 0 }, (_, idx) => ({ id: String(idx) } as any)));
         }
       } catch (err) {
         console.warn('Dashboard fetch notice:', err);

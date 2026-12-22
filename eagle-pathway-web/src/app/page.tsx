@@ -68,8 +68,26 @@ export default function LandingPage() {
 
   useEffect(() => {
     let active = true;
+    const CACHE_KEY = 'eagle_landing_previews_v1';
+    const CACHE_TTL_MS = 5 * 60 * 1000;
+
     async function loadHeroDirectoryPreviews() {
       try {
+        if (typeof window !== 'undefined') {
+          try {
+            const cachedRaw = sessionStorage.getItem(CACHE_KEY);
+            if (cachedRaw) {
+              const cached = JSON.parse(cachedRaw);
+              if (cached && Date.now() - Number(cached.ts || 0) < CACHE_TTL_MS) {
+                setLiveTutors(cached.tutors || []);
+                setLiveScholarships(cached.scholarships || []);
+                setTutorsLoaded(true);
+                return;
+              }
+            }
+          } catch {}
+        }
+
         const [tutorsRes, scholarshipsRes] = await Promise.all([
           supabase
             .from('tutors')
@@ -96,6 +114,15 @@ export default function LandingPage() {
           (row) => Boolean(row?.id && row?.name)
         );
         setLiveScholarships(scholarshipRows);
+
+        if (typeof window !== 'undefined') {
+          try {
+            sessionStorage.setItem(
+              CACHE_KEY,
+              JSON.stringify({ ts: Date.now(), tutors: tutorRows, scholarships: scholarshipRows })
+            );
+          } catch {}
+        }
       } catch {
         // Ignore network fetch error on initial SSR/offline render
       } finally {

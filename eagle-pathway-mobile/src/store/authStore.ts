@@ -37,6 +37,26 @@ interface AuthState {
 // Deduplication mutex for profile loading across onAuthStateChange, callback screen, and OAuth returns
 let inFlightProfileLoad: Promise<void> | null = null;
 
+// Guard push token registration so it runs once per signed-in user session
+let registeredPushUserId: string | null = null;
+let inFlightPushRegistration: Promise<void> | null = null;
+
+function registerPushTokenOnce(userId?: string | null) {
+  if (!userId || registeredPushUserId === userId || inFlightPushRegistration) return;
+  registeredPushUserId = userId;
+  inFlightPushRegistration = notificationsService
+    .requestPermission()
+    .then((granted) => {
+      if (granted) return notificationsService.registerPushToken(userId);
+    })
+    .catch((e) => {
+      console.error('Push registration skipped:', e);
+    })
+    .finally(() => {
+      inFlightPushRegistration = null;
+    });
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   session: null,
@@ -114,11 +134,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         set({ user: finalUser, isAuthenticated: true });
 
-        // Register push token in the background (non-blocking)
-        const userId = u.id;
-        notificationsService.requestPermission().then(granted => {
-          if (granted) notificationsService.registerPushToken(userId);
-        }).catch(e => console.error('Push registration skipped:', e));
+        // Register push token once per session in the background (non-blocking)
+        registerPushTokenOnce(u.id);
       }
     } finally {
       set({ isLoading: false });
@@ -173,11 +190,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         set({ user: finalUser, isAuthenticated: true });
 
-        // Register push token in the background (non-blocking)
-        const userId = data.session.user.id;
-        notificationsService.requestPermission().then(granted => {
-          if (granted) notificationsService.registerPushToken(userId);
-        }).catch(e => console.error('Push registration skipped:', e));
+        // Register push token once per session in the background (non-blocking)
+        registerPushTokenOnce(data.session.user.id);
       }
     } finally {
       set({ isLoading: false });
@@ -336,13 +350,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       } finally {
         set({ isLoading: false });
 
-        // Automatically register / refresh push token for existing signed-in users on app open
-        const currentUserId = session?.user?.id;
-        if (currentUserId) {
-          notificationsService.requestPermission().then(granted => {
-            if (granted) notificationsService.registerPushToken(currentUserId);
-          }).catch(() => {});
-        }
+        // Register / refresh push token once per user session
+        registerPushTokenOnce(session?.user?.id);
       }
     })();
 
@@ -358,13 +367,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!user) return;
     set({ isLoading: true });
     try {
-      await authService.updateProfile(user.id, updates);
-      let freshUser = user;
-      try {
-        freshUser = await authService.getProfile(user.id);
-      } catch (e) {
-        freshUser = { ...user, ...updates };
-      }
+      const updatedRow = await authService.updateProfile(user.id, updates);
+      const freshUser: User =
+        updatedRow && typeof updatedRow === 'object'
+          ? { ...user, ...updatedRow }
+          : { ...user, ...updates };
       set({ user: freshUser });
     } finally {
       set({ isLoading: false });
@@ -387,11 +394,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!BYPASS_PHONE_VERIFY) {
       await authService.signOut();
     }
+    registeredPushUserId = null;
     set({ user: null, session: null, isAuthenticated: false, pendingSignup: null });
   },
 
   deleteAccount: async () => {
     await authService.deleteAccount();
+    registeredPushUserId = null;
     set({ user: null, session: null, isAuthenticated: false, pendingSignup: null });
   },
 }));

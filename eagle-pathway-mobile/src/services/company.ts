@@ -208,44 +208,71 @@ export const companyService = {
   },
 
   async getActivationPayments(userId: string): Promise<CompanyActivationPaymentRow[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('payments')
       .select('id, amount, method, transaction_id, status, admin_notes, created_at')
       .eq('user_id', userId)
       .eq('payment_type', 'company_listing')
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(20)
+      : ordered);
 
     if (error) throw error;
     return (data as CompanyActivationPaymentRow[]) || [];
   },
 
   async getCompanyVacancies(userId: string): Promise<CompanyVacancyRow[]> {
-    const { data: jobs, error } = await supabase
+    const ordered = supabase
       .from('tutor_job_posts')
       .select('*')
       .eq('posted_by', userId)
       .eq('poster_type', 'company')
       .order('created_at', { ascending: false });
+    const { data: jobs, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
 
     if (error) throw error;
 
     const rawJobs = (jobs as CompanyVacancyRow[]) || [];
     if (rawJobs.length === 0) return [];
 
-    const { data: appRows } = await supabase
-      .from('tutor_job_applications')
-      .select('id, job_post_id, status')
-      .in(
-        'job_post_id',
-        rawJobs.map((j) => j.id)
-      );
-
+    const jobIds = rawJobs.map((j) => j.id);
     const totalMap = new Map<string, number>();
     const hiredMap = new Map<string, number>();
-    for (const a of (appRows as Array<{ job_post_id: string; status: string }>) || []) {
-      totalMap.set(a.job_post_id, (totalMap.get(a.job_post_id) || 0) + 1);
-      if (a.status === 'hired') {
-        hiredMap.set(a.job_post_id, (hiredMap.get(a.job_post_id) || 0) + 1);
+
+    let countedViaRpc = false;
+    if (typeof supabase.rpc === 'function') {
+      try {
+        const { data: rpcRows, error: rpcErr } = await supabase.rpc('get_job_applicant_counts', {
+          p_job_ids: jobIds,
+        });
+        if (!rpcErr && Array.isArray(rpcRows)) {
+          countedViaRpc = true;
+          for (const row of rpcRows as Array<Record<string, any>>) {
+            const id = row.job_post_id;
+            if (!id) continue;
+            totalMap.set(id, Number(row.total_count ?? row.applicant_count ?? row.count ?? 0));
+            hiredMap.set(id, Number(row.hired_count ?? 0));
+          }
+        }
+      } catch {
+        countedViaRpc = false;
+      }
+    }
+
+    if (!countedViaRpc) {
+      const { data: appRows } = await supabase
+        .from('tutor_job_applications')
+        .select('id, job_post_id, status')
+        .in('job_post_id', jobIds);
+
+      for (const a of (appRows as Array<{ job_post_id: string; status: string }>) || []) {
+        totalMap.set(a.job_post_id, (totalMap.get(a.job_post_id) || 0) + 1);
+        if (a.status === 'hired') {
+          hiredMap.set(a.job_post_id, (hiredMap.get(a.job_post_id) || 0) + 1);
+        }
       }
     }
 

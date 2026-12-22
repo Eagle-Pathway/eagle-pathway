@@ -133,7 +133,8 @@ function SopReviewerInner() {
       const { data } = await supabase
         .from('applications')
         .select('id, scholarship:scholarships(name)')
-        .eq('student_id', user.id);
+        .eq('student_id', user.id)
+        .limit(50);
       if (data) setApplications(data);
     }
     loadApps();

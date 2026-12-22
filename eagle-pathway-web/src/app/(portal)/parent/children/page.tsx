@@ -52,16 +52,18 @@ export default function ParentChildrenPage() {
         let links: any[] | null = null;
         const { data: primaryLinks, error: linkErr } = await supabase
           .from('parent_student_links')
-          .select('student_id, student:users!student_id(*)')
-          .eq('parent_id', user.id);
+          .select('student_id, student:users!student_id(id, full_name, email, grade_level, target_major)')
+          .eq('parent_id', user.id)
+          .limit(20);
 
         if (!linkErr && primaryLinks) {
           links = primaryLinks;
         } else {
           const { data: fallbackLinks } = await supabase
             .from('parent_student_links')
-            .select('student_id, student:users!parent_student_links_student_id_fkey(*)')
-            .eq('parent_id', user.id);
+            .select('student_id, student:users!parent_student_links_student_id_fkey(id, full_name, email, grade_level, target_major)')
+            .eq('parent_id', user.id)
+            .limit(20);
           links = fallbackLinks;
         }
 
@@ -90,14 +92,16 @@ export default function ParentChildrenPage() {
         const [appsRes, bookingsRes] = await Promise.all([
           supabase
             .from('applications')
-            .select('*, scholarship:scholarships(*)')
+            .select('id, status, updated_at, created_at, scholarship:scholarships(name)')
             .eq('student_id', selectedChildId)
-            .order('updated_at', { ascending: false }),
+            .order('updated_at', { ascending: false })
+            .limit(50),
           supabase
             .from('bookings')
-            .select('*, tutor:tutors(*, user:users(full_name, avatar_url))')
+            .select('id, subject, status, session_date, duration_hours, meeting_link, tutor:tutors(user:users(full_name))')
             .eq('student_id', selectedChildId)
-            .order('session_date', { ascending: true }),
+            .order('session_date', { ascending: true })
+            .limit(50),
         ]);
 
         if (appsRes.data) setChildApplications(appsRes.data);

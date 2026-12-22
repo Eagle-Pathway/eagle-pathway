@@ -61,9 +61,10 @@ export default function DocumentVaultPage() {
       try {
         const { data, error } = await supabase
           .from('documents')
-          .select('*')
+          .select('id, user_id, application_id, document_type, file_name, file_url, file_size, status, reviewer_notes, uploaded_at, file_path, cloud_url, text_content')
           .eq('user_id', user.id)
-          .order('created_at', { ascending: false });
+          .order('uploaded_at', { ascending: false })
+          .limit(100);
 
         if (error) throw error;
         setDocuments((data as any) || []);

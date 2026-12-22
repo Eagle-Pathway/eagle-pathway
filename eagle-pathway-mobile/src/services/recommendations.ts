@@ -18,11 +18,14 @@ export interface RecommendationRequest {
 
 export const recommendationsService = {
   async list(studentId: string): Promise<RecommendationRequest[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('recommendation_requests')
       .select('*')
       .eq('student_id', studentId)
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
     if (error) throw error;
     return data as RecommendationRequest[];
   },

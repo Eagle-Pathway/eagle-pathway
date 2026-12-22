@@ -54,7 +54,8 @@ export function CompanyHome({
             .from('tutor_job_posts')
             .select('id, status')
             .eq('posted_by', user.id)
-            .eq('poster_type', 'company'),
+            .eq('poster_type', 'company')
+            .limit(100),
         ]);
         if (!active) return;
         setCompany((comp as Company) || null);

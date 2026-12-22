@@ -28,8 +28,9 @@ export async function fetchScholarshipCatalog(supabaseClient: SupabaseClient): P
   try {
     const { data, error } = await supabaseClient
       .from('scholarships')
-      .select('*')
-      .order('name', { ascending: true });
+      .select('id, name, country, degree_level, degree_levels')
+      .order('name', { ascending: true })
+      .limit(120);
 
     if (!error && data && data.length > 0) {
       const dbList: ScholarshipOption[] = data

@@ -69,14 +69,53 @@ export default function RootLayout() {
     // 3. Load local offline caches in background
     loadSavedScholarships().catch(() => {});
 
-    // 4. Listen for auth changes
+    // 4. Deduplicated auth state listener + initial session restore
+    let initialSessionHandled = false;
+
+    const syncSignedInSession = (session: any, forceProfileReload = false) => {
+      if (!session?.user?.id) return;
+      const currentUser = useAuthStore.getState().user;
+      if (!forceProfileReload && currentUser?.id === session.user.id) {
+        subscribeToUpdates(session.user.id);
+        return;
+      }
+      loadProfile()
+        .then(() => subscribeToUpdates(session.user.id))
+        .catch(e => {
+          console.error('Profile load error:', e);
+          if (e?.message?.includes('Refresh Token')) {
+            supabase.auth.signOut().catch(() => {});
+          }
+        });
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'INITIAL_SESSION') {
+        if (initialSessionHandled) return;
+        initialSessionHandled = true;
+        setSession(session);
+        safeHideSplash();
+        if (session) {
+          syncSignedInSession(session);
+        } else {
+          setUser(null);
+          unsubscribeFromUpdates();
+        }
+        return;
+      }
+
       setSession(session);
-      if (session) {
-        loadProfile().then(() => subscribeToUpdates(session.user.id)).catch(() => {});
-      } else {
+      if (event === 'SIGNED_OUT' || !session) {
         setUser(null);
         unsubscribeFromUpdates();
+      } else if (event === 'TOKEN_REFRESHED') {
+        if (!useAuthStore.getState().user) {
+          syncSignedInSession(session);
+        }
+      } else if (event === 'USER_UPDATED') {
+        syncSignedInSession(session, true);
+      } else {
+        syncSignedInSession(session);
       }
       if (event === 'PASSWORD_RECOVERY') {
         router.push('/(auth)/update-password');
@@ -95,20 +134,18 @@ export default function RootLayout() {
           return;
         }
 
+        if (initialSessionHandled) {
+          safeHideSplash();
+          return;
+        }
+        initialSessionHandled = true;
         setSession(session);
         // HIDE SPLASH SCREEN IMMEDIATELY ONCE LOCAL SESSION IS RESTORED
         safeHideSplash();
 
         // Perform remote profile sync & realtime subscriptions in background
         if (session) {
-          loadProfile()
-            .then(() => subscribeToUpdates(session.user.id))
-            .catch(e => {
-              console.error('Profile load error:', e);
-              if (e?.message?.includes('Refresh Token')) {
-                supabase.auth.signOut().catch(() => {});
-              }
-            });
+          syncSignedInSession(session);
         }
       })
       .catch((err) => {

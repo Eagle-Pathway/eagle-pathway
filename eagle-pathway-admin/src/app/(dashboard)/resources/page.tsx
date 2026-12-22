@@ -49,9 +49,12 @@ export default function ResourcesPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('resources')
-      .select('*')
+      .select(
+        'id, title, description, category, audience, resource_type, file_path, file_name, file_size, mime_type, external_url, is_published, sort_order, download_count'
+      )
       .order('category', { ascending: true })
-      .order('sort_order', { ascending: true });
+      .order('sort_order', { ascending: true })
+      .limit(200);
     if (!error && data) setResources(data as Resource[]);
     setLoading(false);
   }

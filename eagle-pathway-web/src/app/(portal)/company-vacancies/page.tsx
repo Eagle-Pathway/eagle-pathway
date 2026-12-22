@@ -122,13 +122,14 @@ export default function CompanyVacanciesPage() {
     }
     try {
       const [compRes, jobsRes] = await Promise.all([
-        supabase.from('companies').select('*').eq('user_id', user.id).maybeSingle(),
+        supabase.from('companies').select('id, user_id, company_name, verification_status, listing_payment_status, is_verified, can_direct_publish, contact_phone, contact_email').eq('user_id', user.id).maybeSingle(),
         supabase
           .from('tutor_job_posts')
-          .select('*')
+          .select('id, posted_by, company_id, poster_type, vacancy_title, employment_type, positions_count, application_deadline, place, grade, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at')
           .eq('posted_by', user.id)
           .eq('poster_type', 'company')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .limit(50),
       ]);
 
       if (compRes.error) throw compRes.error;
@@ -138,17 +139,28 @@ export default function CompanyVacanciesPage() {
       const rawJobs = (jobsRes.data as CompanyVacancyRow[]) || [];
       if (rawJobs.length > 0) {
         const jobIds = rawJobs.map((j) => j.id);
-        const { data: appRows } = await supabase
-          .from('tutor_job_applications')
-          .select('id, job_post_id, status')
-          .in('job_post_id', jobIds);
-
         const totalMap = new Map<string, number>();
         const hiredMap = new Map<string, number>();
-        for (const a of appRows || []) {
-          totalMap.set(a.job_post_id, (totalMap.get(a.job_post_id) || 0) + 1);
-          if (a.status === 'hired') {
-            hiredMap.set(a.job_post_id, (hiredMap.get(a.job_post_id) || 0) + 1);
+
+        const { data: rpcCounts, error: rpcErr } = await supabase.rpc('get_job_applicant_counts', {
+          p_job_ids: jobIds,
+        });
+        if (!rpcErr && Array.isArray(rpcCounts)) {
+          for (const row of rpcCounts as Array<{ job_post_id: string; applicant_count: number; hired_count: number }>) {
+            totalMap.set(row.job_post_id, Number(row.applicant_count || 0));
+            hiredMap.set(row.job_post_id, Number(row.hired_count || 0));
+          }
+        } else {
+          const { data: appRows } = await supabase
+            .from('tutor_job_applications')
+            .select('id, job_post_id, status')
+            .in('job_post_id', jobIds)
+            .limit(500);
+          for (const a of appRows || []) {
+            totalMap.set(a.job_post_id, (totalMap.get(a.job_post_id) || 0) + 1);
+            if (a.status === 'hired') {
+              hiredMap.set(a.job_post_id, (hiredMap.get(a.job_post_id) || 0) + 1);
+            }
           }
         }
         setVacancies(

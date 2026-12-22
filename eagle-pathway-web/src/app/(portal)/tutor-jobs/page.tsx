@@ -129,7 +129,8 @@ function TutorJobsContent() {
         .from('tutor_job_posts')
         .select('id, grade, place, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, notes, status, created_at, poster_type, company_id, vacancy_title, employment_type, positions_count, company:companies(id, company_name, organization_type, logo_url, is_verified)')
         .eq('status', 'open')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(50);
 
       const profilePromise =
         user?.id && isTutor
@@ -139,12 +140,17 @@ function TutorJobsContent() {
                 .select('hourly_rate, subjects, is_verified, listing_payment_status')
                 .eq('user_id', user.id)
                 .maybeSingle(),
-              supabase.from('tutor_applications').select('*').eq('tutor_id', user.id).maybeSingle(),
+              supabase
+                .from('tutor_applications')
+                .select('id, tutor_id, status, rejection_reason, rejection_reason_category, university_name, living_address, phone_number, telegram_username, cgpa, grade10_result_url, grade12_result_url, transcript_url, created_at')
+                .eq('tutor_id', user.id)
+                .maybeSingle(),
               supabase
                 .from('tutor_job_applications')
                 .select('id, job_post_id, applicant_id, status, cover_letter, proposed_hourly_rate, created_at, job_post:tutor_job_posts(id, grade, place, subjects, hourly_rate, status, created_at, poster_type, vacancy_title, company_id)')
                 .eq('applicant_id', user.id)
-                .order('created_at', { ascending: false }),
+                .order('created_at', { ascending: false })
+                .limit(50),
             ])
           : Promise.resolve([null, null, null] as const);
 

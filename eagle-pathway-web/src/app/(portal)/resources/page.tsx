@@ -102,10 +102,11 @@ export default function ResourcesPage() {
       try {
         const { data, error } = await supabase
           .from('resources')
-          .select('*')
+          .select('id, title, description, category, audience, resource_type, file_path, file_name, external_url, download_count, created_at')
           .eq('is_published', true)
           .in('audience', ['all', role])
-          .order('category', { ascending: true });
+          .order('category', { ascending: true })
+          .limit(50);
 
         if (!error && data && data.length > 0) {
           setResources(data);

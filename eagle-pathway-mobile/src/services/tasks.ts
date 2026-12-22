@@ -3,11 +3,14 @@ import { StudentTask, TaskStatus } from '../types';
 
 export const tasksService = {
   async getStudentTasks(studentId: string): Promise<StudentTask[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('student_tasks')
       .select('*')
       .eq('student_id', studentId)
       .order('due_date', { ascending: true });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(100)
+      : ordered);
     
     if (error) throw error;
     return data as StudentTask[];

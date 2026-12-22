@@ -130,22 +130,41 @@ export default function BookingsPage() {
     try {
       const { data: bData, error } = await supabase
         .from('bookings')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select('id, student_id, tutor_id, session_time, session_date, subject, amount, total_amount, platform_fee, duration_hours, session_type, notes, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(200);
 
       if (error) throw error;
 
       if (bData && bData.length > 0) {
         const studentIds = Array.from(new Set(bData.map((b: any) => b.student_id).filter(Boolean)));
         const tutorRowIds = Array.from(new Set(bData.map((b: any) => b.tutor_id).filter(Boolean)));
+        const allUserLookupIds = Array.from(new Set([...studentIds, ...tutorRowIds]));
 
-        const [{ data: usersData }, { data: tutorsData }] = await Promise.all([
-          supabase.from('users').select('id, full_name, email, phone').in('id', Array.from(new Set([...studentIds, ...tutorRowIds]))),
-          supabase.from('tutors').select('id, user_id, user:users(id, full_name, email, phone)').in('id', tutorRowIds),
+        const chunkIds = (ids: string[], size = 200) => {
+          const batches: string[][] = [];
+          for (let i = 0; i < ids.length; i += size) batches.push(ids.slice(i, i + size));
+          return batches;
+        };
+
+        const [userBatches, tutorBatches] = await Promise.all([
+          Promise.all(
+            chunkIds(allUserLookupIds, 200).map((batch) =>
+              supabase.from('users').select('id, full_name, email, phone').in('id', batch)
+            )
+          ),
+          Promise.all(
+            chunkIds(tutorRowIds, 200).map((batch) =>
+              supabase.from('tutors').select('id, user_id, user:users(id, full_name, email, phone)').in('id', batch)
+            )
+          ),
         ]);
 
-        const userMap = new Map(usersData?.map((u: any) => [u.id, u]) || []);
-        const tutorMap = new Map(tutorsData?.map((t: any) => [t.id, t]) || []);
+        const usersData = userBatches.flatMap((r) => r.data || []);
+        const tutorsData = tutorBatches.flatMap((r) => r.data || []);
+
+        const userMap = new Map(usersData.map((u: any) => [u.id, u]));
+        const tutorMap = new Map(tutorsData.map((t: any) => [t.id, t]));
 
         const enriched = bData.map((b: any) => {
           const student = userMap.get(b.student_id);

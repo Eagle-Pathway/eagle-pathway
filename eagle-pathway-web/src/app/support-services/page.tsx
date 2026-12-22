@@ -84,7 +84,8 @@ function SupportServicesInner() {
           )
           .eq('is_published', true)
           .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(50);
 
         if (error) throw error;
         if (!mounted) return;

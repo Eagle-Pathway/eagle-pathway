@@ -48,6 +48,9 @@ export async function GET(req: NextRequest) {
   try {
     const adminSupabase = getStrictAdminClient();
 
+    const withLimit = <T,>(q: T, n: number): T =>
+      typeof (q as any)?.limit === 'function' ? (q as any).limit(n) : q;
+
     const [
       settingsRes,
       codesRes,
@@ -57,11 +60,11 @@ export async function GET(req: NextRequest) {
       auditLogsRes,
     ] = await Promise.all([
       adminSupabase.from('referral_program_settings').select('*').eq('id', true).maybeSingle(),
-      adminSupabase.from('referral_codes').select('*').order('clicks_count', { ascending: false }),
-      adminSupabase.from('referrals').select('*').order('created_at', { ascending: false }),
-      adminSupabase.from('referral_rewards').select('*').order('created_at', { ascending: false }),
-      adminSupabase.from('referral_payout_requests').select('*').order('created_at', { ascending: false }),
-      adminSupabase.from('referral_audit_logs').select('*').order('created_at', { ascending: false }).limit(500),
+      withLimit(adminSupabase.from('referral_codes').select('*').order('clicks_count', { ascending: false }), 200),
+      withLimit(adminSupabase.from('referrals').select('*').order('created_at', { ascending: false }), 300),
+      withLimit(adminSupabase.from('referral_rewards').select('*').order('created_at', { ascending: false }), 300),
+      withLimit(adminSupabase.from('referral_payout_requests').select('*').order('created_at', { ascending: false }), 200),
+      withLimit(adminSupabase.from('referral_audit_logs').select('*').order('created_at', { ascending: false }), 200),
     ]);
 
     const firstError =

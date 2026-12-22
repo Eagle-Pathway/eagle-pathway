@@ -69,7 +69,7 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
   const [featuredTutors, setFeaturedTutors] = useState<Tutor[]>([]);
 
   useEffect(() => {
-    tutorsService.getTutors().then(data => {
+    tutorsService.getTutors({ limit: 5 }).then(data => {
       setFeaturedTutors(data.slice(0, 5));
     }).catch(() => {});
   }, []);

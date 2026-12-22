@@ -57,10 +57,11 @@ export default function CompanyDashboardPanel({
 
         const { data: jobs } = await supabase
           .from('tutor_job_posts')
-          .select('id, status, positions_count, vacancy_title, grade, place, created_at')
+          .select('id, status')
           .eq('posted_by', userId)
           .eq('poster_type', 'company')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(200);
 
         if (!active) return;
         const jobList = (jobs as any[]) || [];

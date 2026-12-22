@@ -54,7 +54,8 @@ export default function CompanyActivationPage() {
             .select('id, amount, method, transaction_id, status, admin_notes, created_at')
             .eq('user_id', user!.id)
             .eq('payment_type', 'company_listing')
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: false })
+            .limit(20),
         ]);
         if (compRes.error) throw compRes.error;
         if (!active) return;

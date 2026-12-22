@@ -103,7 +103,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
   });
 
   useEffect(() => {
-    scholarshipsService.getScholarships().then(data => {
+    scholarshipsService.getScholarships({ limit: 6 }).then(data => {
       setTopScholarships(data.slice(0, 6));
     }).catch(() => { });
   }, []);

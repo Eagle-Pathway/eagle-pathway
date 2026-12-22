@@ -81,7 +81,8 @@ export default function TutorProfilePage() {
             .from('tutor_reviews')
             .select('id, tutor_id, student_id, rating, comment, created_at, student:users(full_name, avatar_url)')
             .eq('tutor_id', tutorId)
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: false })
+            .limit(20),
         ]);
 
         if (tErr) throw tErr;

@@ -53,8 +53,11 @@ export default function SuccessStoriesPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('success_stories')
-      .select('*')
-      .order('created_at', { ascending: false });
+      .select(
+        'id, student_name, scholarship_name, country, country_flag, year, quote, story, avatar_url, screenshot_url, video_url, telegram_voice_url, is_published, created_at'
+      )
+      .order('created_at', { ascending: false })
+      .limit(200);
     if (!error && data) setStories(data as SuccessStory[]);
     setLoading(false);
   }

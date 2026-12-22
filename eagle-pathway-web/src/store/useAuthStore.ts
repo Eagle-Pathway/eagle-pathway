@@ -59,6 +59,9 @@ interface AuthState {
   updateProfile: (updates: Partial<User>) => Promise<void>;
 }
 
+let authInitialized = false;
+const inFlightProfiles = new Map<string, Promise<void>>();
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   session: null,
@@ -66,10 +69,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
 
   initAuth: async () => {
+    if (authInitialized) {
+      set({ isLoading: false });
+      return;
+    }
+    authInitialized = true;
+
+    let initialSessionUserId: string | null = null;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       set({ session, isAuthenticated: !!session });
       if (session?.user?.id) {
+        initialSessionUserId = session.user.id;
         await get().loadProfile(session.user.id);
       }
     } catch (e) {
@@ -80,6 +91,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     supabase.auth.onAuthStateChange(async (event, session) => {
       set({ session, isAuthenticated: !!session });
+      if (event === 'INITIAL_SESSION' && session?.user?.id && session.user.id === initialSessionUserId) {
+        return;
+      }
       if (session?.user?.id) {
         await get().loadProfile(session.user.id);
       } else {
@@ -89,15 +103,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   loadProfile: async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
+    const existing = inFlightProfiles.get(userId);
+    if (existing) return existing;
 
-      if (error) throw error;
-      if (data) {
+    const promise = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (data) {
         // Apply OAuth-selected role if user just signed up via Google OAuth
         if (typeof window !== 'undefined') {
           try {
@@ -210,9 +228,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         await get().claimPendingReferralAttribution(undefined, 'google_oauth');
       }
-    } catch (e) {
-      console.warn('Load profile error:', e);
-    }
+      } catch (e) {
+        console.warn('Load profile error:', e);
+      } finally {
+        inFlightProfiles.delete(userId);
+      }
+    })();
+
+    inFlightProfiles.set(userId, promise);
+    return promise;
   },
 
   signInWithGoogle: async (role?: UserRole) => {

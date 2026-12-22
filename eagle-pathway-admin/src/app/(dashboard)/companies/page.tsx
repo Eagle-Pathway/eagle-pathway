@@ -120,41 +120,83 @@ function AdminCompaniesContent() {
   async function fetchCompanies() {
     setLoading(true);
     try {
-      const [compRes, vacRes, appsRes] = await Promise.all([
+      const COMPANY_COLS =
+        'id, user_id, company_name, organization_type, representative_name, representative_title, city_location, contact_phone, contact_email, telegram_username, telegram_channel_url, overview, focus_subjects, has_formal_registration, tin_number, business_license_url, tin_certificate_url, verification_status, is_verified, listing_payment_status, can_direct_publish, admin_notes, verified_at, created_at, updated_at';
+
+      const [compRes, vacRes] = await Promise.all([
         supabase
           .from('companies')
-          .select('*, user:users!companies_user_id_fkey(id, full_name, email, phone, is_suspended, is_archived)')
-          .order('created_at', { ascending: false }),
+          .select(`${COMPANY_COLS}, user:users!companies_user_id_fkey(id, full_name, email, phone, is_suspended, is_archived)`)
+          .order('created_at', { ascending: false })
+          .limit(200),
         supabase
           .from('tutor_job_posts')
-          .select('*, company:companies(*)')
+          .select(
+            `id, created_at, place, grade, mode, subjects, session_hours, days_per_week, start_time, hourly_rate, gender_preference, status, company_id, posted_by, poster_type, vacancy_title, employment_type, positions_count, application_deadline, notes, verified_at, company:companies(${COMPANY_COLS})`
+          )
           .eq('poster_type', 'company')
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('tutor_job_applications')
-          .select('job_post_id, status'),
+          .order('created_at', { ascending: false })
+          .limit(200),
       ]);
 
       if (compRes.error) {
         const { data: fallback } = await supabase
           .from('companies')
-          .select('*')
-          .order('created_at', { ascending: false });
+          .select(COMPANY_COLS)
+          .order('created_at', { ascending: false })
+          .limit(200);
         setCompanies((fallback as Company[]) || []);
       } else {
         setCompanies((compRes.data as unknown as Company[]) || []);
       }
 
       if (!vacRes.error && vacRes.data) {
+        const rawVacancies = vacRes.data as unknown as CompanyVacancyRow[];
+        const jobIds = rawVacancies.map((v) => v.id).filter(Boolean);
         const countByJob = new Map<string, number>();
         const hiredByJob = new Map<string, number>();
-        for (const app of (appsRes.data || []) as { job_post_id: string; status: string }[]) {
-          countByJob.set(app.job_post_id, (countByJob.get(app.job_post_id) || 0) + 1);
-          if (app.status === 'hired') {
-            hiredByJob.set(app.job_post_id, (hiredByJob.get(app.job_post_id) || 0) + 1);
+
+        if (jobIds.length > 0) {
+          const { data: rpcCounts, error: rpcErr } = await supabase.rpc('get_job_applicant_counts', {
+            p_job_ids: jobIds,
+          });
+
+          if (!rpcErr && Array.isArray(rpcCounts)) {
+            for (const row of rpcCounts as Array<{
+              job_post_id: string;
+              applicant_count?: number;
+              total_count?: number;
+              hired_count?: number;
+            }>) {
+              countByJob.set(row.job_post_id, Number(row.applicant_count ?? row.total_count ?? 0));
+              hiredByJob.set(row.job_post_id, Number(row.hired_count ?? 0));
+            }
+          } else {
+            const batches: string[][] = [];
+            for (let i = 0; i < jobIds.length; i += 200) {
+              batches.push(jobIds.slice(i, i + 200));
+            }
+            const batchResults = await Promise.all(
+              batches.map((batch) =>
+                supabase
+                  .from('tutor_job_applications')
+                  .select('job_post_id, status')
+                  .in('job_post_id', batch)
+                  .limit(1000)
+              )
+            );
+            for (const res of batchResults) {
+              for (const app of (res.data || []) as { job_post_id: string; status: string }[]) {
+                countByJob.set(app.job_post_id, (countByJob.get(app.job_post_id) || 0) + 1);
+                if (app.status === 'hired') {
+                  hiredByJob.set(app.job_post_id, (hiredByJob.get(app.job_post_id) || 0) + 1);
+                }
+              }
+            }
           }
         }
-        const enrichedVacancies = (vacRes.data as unknown as CompanyVacancyRow[]).map((v) => ({
+
+        const enrichedVacancies = rawVacancies.map((v) => ({
           ...v,
           applicant_count: countByJob.get(v.id) || 0,
           hired_count: hiredByJob.get(v.id) || 0,

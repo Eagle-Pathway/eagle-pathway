@@ -77,9 +77,17 @@ export default function HomeScreen() {
       dataTasks.push(loadTutorPayouts(user.id));
       dataTasks.push(loadBalance());
     } else if (isParent) {
-      dataTasks.push(loadLinkedStudents(user.id));
-      dataTasks.push(loadLinkedStudentApplications(user.id));
-      dataTasks.push(loadLinkedStudentBookings(user.id));
+      dataTasks.push(
+        (async () => {
+          await loadLinkedStudents(user.id);
+          const ids = useParentStore.getState().linkedStudents.map((s) => s.id);
+          await Promise.all([
+            loadLinkedStudentApplications(user.id),
+            loadLinkedStudentBookings(user.id),
+          ]);
+          void ids;
+        })()
+      );
     } else if (!isCompany) {
       dataTasks.push(loadBookings(user.id));
       dataTasks.push(loadApplications(user.id));

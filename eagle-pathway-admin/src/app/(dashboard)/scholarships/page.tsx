@@ -50,14 +50,32 @@ export default function ScholarshipsPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('scholarships')
-      .select('*')
-      .order('created_at', { ascending: false });
+      .select(
+        'id, name, organization, funding_details, funding_type, deadline, country, host_country, country_flag, degree_levels, is_active, source_status, verification_status, verified_at, stale_reason, confidence_score, submitted_by_email, submission_notes, website_url, application_url, created_at'
+      )
+      .order('created_at', { ascending: false })
+      .limit(200);
 
     if (!error && data) {
       setScholarships(data as Scholarship[]);
     }
     setLoading(false);
   }
+
+  const handleOpenEdit = async (scholarship: Scholarship) => {
+    const { data, error } = await supabase
+      .from('scholarships')
+      .select('*')
+      .eq('id', scholarship.id)
+      .single();
+
+    if (!error && data) {
+      setEditingScholarship(data as Scholarship);
+    } else {
+      setEditingScholarship(scholarship);
+    }
+    setIsFormOpen(true);
+  };
 
   useEffect(() => {
     fetchScholarships();
@@ -547,10 +565,7 @@ export default function ScholarshipsPage() {
                                       Approve
                                     </button>
                                     <button
-                                      onClick={() => {
-                                        setEditingScholarship(scholarship);
-                                        setIsFormOpen(true);
-                                      }}
+                                      onClick={() => handleOpenEdit(scholarship)}
                                       className="px-2.5 py-1 text-xs font-semibold bg-brand-blue hover:bg-blue-800 text-white rounded-lg shadow-2xs flex items-center gap-1"
                                       title="Review and enrich before publishing"
                                     >
@@ -598,10 +613,7 @@ export default function ScholarshipsPage() {
                                       Alert
                                     </button>
                                     <button
-                                      onClick={() => {
-                                        setEditingScholarship(scholarship);
-                                        setIsFormOpen(true);
-                                      }}
+                                      onClick={() => handleOpenEdit(scholarship)}
                                       className="text-gray-400 hover:text-brand-blue transition-colors p-1"
                                       title="Edit scholarship"
                                     >

@@ -103,6 +103,284 @@ interface DashboardSummaryData {
   pending_services?: number;
 }
 
+interface OverviewCounts {
+  users: number;
+  studentsCount: number;
+  tutorsCount: number;
+  tutorsPending: number;
+  activeScholarships: number;
+  bookings: number;
+  applicationsPending: number;
+  totalApplications: number;
+  pendingDocs: number;
+  pendingPayments: number;
+  unassignedApps: number;
+  pendingServices: number;
+}
+
+interface OverviewPeriodTotals {
+  applications: number;
+  users: number;
+  bookings: number;
+  scholarships: number;
+}
+
+interface OverviewSeriesPoint {
+  date?: string;
+  day?: string;
+  date_str?: string;
+  applications?: number;
+  signups?: number;
+  users?: number;
+  bookings?: number;
+  revenue?: number;
+  scholarships?: number;
+  ops?: number;
+  submitted?: number;
+  review?: number;
+  accepted?: number;
+  action?: number;
+  referral?: number;
+  social?: number;
+  organic?: number;
+  direct?: number;
+  paid?: number;
+}
+
+interface OverviewRpcPayload {
+  summary?: DashboardSummaryData & {
+    tutors_pending?: number;
+    total_applications?: number;
+  };
+  counts?: DashboardSummaryData & {
+    tutors_pending?: number;
+    total_applications?: number;
+  };
+  period_totals?: Partial<OverviewPeriodTotals> & {
+    signups?: number;
+    total_booking_revenue?: number;
+  };
+  status_totals?: {
+    submitted?: number;
+    review?: number;
+    accepted?: number;
+    action?: number;
+  };
+  channel_totals?: {
+    referral?: number;
+    social?: number;
+    organic?: number;
+    direct?: number;
+    paid?: number;
+  };
+  daily_series?: OverviewSeriesPoint[];
+  series?: OverviewSeriesPoint[];
+  buckets?: OverviewSeriesPoint[];
+  daily?: OverviewSeriesPoint[];
+  total_booking_revenue?: number;
+  tutors_pending?: number;
+  total_applications?: number;
+}
+
+interface OverviewAggregates {
+  sparklineApps: { val: number; label: string }[];
+  sparklineUsers: { val: number; label: string }[];
+  sparklineBookings: { val: number; label: string }[];
+  sparklineActive: { val: number; label: string }[];
+  sparklineOps: { val: number; label: string }[];
+  growthChartData: { date: string; applications: number; signups: number }[];
+  bookingsChartData: { date: string; bookings: number; revenue: number }[];
+  statusChartData: { date: string; submitted: number; review: number; accepted: number; action: number }[];
+  attributionChartData: { date: string; referral: number; social: number; organic: number; direct: number; paid: number }[];
+  statusTotals: { submitted: number; review: number; accepted: number; action: number };
+  channelTotals: { referral: number; social: number; organic: number; direct: number; paid: number };
+  totalBookingRevenue: number;
+  periodTotals: OverviewPeriodTotals;
+}
+
+function createEmptyAggregates(dateBuckets: ReturnType<typeof generateDateBuckets>): OverviewAggregates {
+  return {
+    sparklineApps: dateBuckets.map((b) => ({ val: 0, label: b.label })),
+    sparklineUsers: dateBuckets.map((b) => ({ val: 0, label: b.label })),
+    sparklineBookings: dateBuckets.map((b) => ({ val: 0, label: b.label })),
+    sparklineActive: dateBuckets.map((b) => ({ val: 0, label: b.label })),
+    sparklineOps: dateBuckets.map((b) => ({ val: 0, label: b.label })),
+    growthChartData: dateBuckets.map((b) => ({ date: b.label, applications: 0, signups: 0 })),
+    bookingsChartData: dateBuckets.map((b) => ({ date: b.label, bookings: 0, revenue: 0 })),
+    statusChartData: dateBuckets.map((b) => ({ date: b.label, submitted: 0, review: 0, accepted: 0, action: 0 })),
+    attributionChartData: dateBuckets.map((b) => ({ date: b.label, referral: 0, social: 0, organic: 0, direct: 0, paid: 0 })),
+    statusTotals: { submitted: 0, review: 0, accepted: 0, action: 0 },
+    channelTotals: { referral: 0, social: 0, organic: 0, direct: 0, paid: 0 },
+    totalBookingRevenue: 0,
+    periodTotals: { applications: 0, users: 0, bookings: 0, scholarships: 0 },
+  };
+}
+
+function buildAggregatesFromLegacyRows(
+  dateBuckets: ReturnType<typeof generateDateBuckets>,
+  applicationsList: ApplicationRecord[],
+  usersList: UserRecord[],
+  bookingsList: BookingRecord[],
+  documentsList: DocumentRecord[],
+  paymentsList: PaymentRecord[],
+  scholarshipsList: ScholarshipRecord[]
+): OverviewAggregates {
+  const appsMap: Record<string, number> = {};
+  const usersMap: Record<string, number> = {};
+  const bookingsMap: Record<string, number> = {};
+  const revenueMap: Record<string, number> = {};
+  const scholMap: Record<string, number> = {};
+  const opsMap: Record<string, number> = {};
+  const statusMap: Record<string, { submitted: number; review: number; accepted: number; action: number }> = {};
+  const channelMap: Record<string, { referral: number; social: number; organic: number; direct: number; paid: number }> = {};
+
+  dateBuckets.forEach((b) => {
+    appsMap[b.dateStr] = 0;
+    usersMap[b.dateStr] = 0;
+    bookingsMap[b.dateStr] = 0;
+    revenueMap[b.dateStr] = 0;
+    scholMap[b.dateStr] = 0;
+    opsMap[b.dateStr] = 0;
+    statusMap[b.dateStr] = { submitted: 0, review: 0, accepted: 0, action: 0 };
+    channelMap[b.dateStr] = { referral: 0, social: 0, organic: 0, direct: 0, paid: 0 };
+  });
+
+  let totalSubmitted = 0;
+  let totalReview = 0;
+  let totalAccepted = 0;
+  let totalAction = 0;
+
+  applicationsList.forEach((a) => {
+    if (!a.created_at) return;
+    const d = toLocalDateStr(new Date(a.created_at));
+    if (appsMap[d] !== undefined) appsMap[d]++;
+    if ((a.status || '').toLowerCase() === 'submitted' && opsMap[d] !== undefined) {
+      opsMap[d]++;
+    }
+    const st = (a.status || '').toLowerCase();
+    let category: 'submitted' | 'review' | 'accepted' | 'action' = 'submitted';
+    if (st === 'under_review' || st === 'interview') {
+      category = 'review';
+      totalReview++;
+    } else if (st === 'accepted' || st === 'approved') {
+      category = 'accepted';
+      totalAccepted++;
+    } else if (st === 'draft' || st === 'rejected') {
+      category = 'action';
+      totalAction++;
+    } else {
+      totalSubmitted++;
+    }
+    if (statusMap[d]) statusMap[d][category]++;
+  });
+
+  let totalReferral = 0;
+  let totalSocial = 0;
+  let totalOrganic = 0;
+  let totalDirect = 0;
+  let totalPaid = 0;
+
+  usersList.forEach((u) => {
+    if (!u.created_at) return;
+    const d = toLocalDateStr(new Date(u.created_at));
+    if (usersMap[d] !== undefined) usersMap[d]++;
+    const cat = categorizeSignupSource(u);
+    if (cat === 'Referral') totalReferral++;
+    else if (cat === 'Social') totalSocial++;
+    else if (cat === 'Organic') totalOrganic++;
+    else if (cat === 'Paid') totalPaid++;
+    else totalDirect++;
+    if (channelMap[d]) {
+      const key = cat.toLowerCase() as keyof typeof channelMap[string];
+      if (channelMap[d][key] !== undefined) channelMap[d][key]++;
+    }
+  });
+
+  let totalRevenue = 0;
+  bookingsList.forEach((b) => {
+    const ts = b.created_at || b.session_date;
+    if (!ts) return;
+    const d = toLocalDateStr(new Date(ts));
+    if (bookingsMap[d] !== undefined) bookingsMap[d]++;
+    const amt = Number(b.total_amount) || 0;
+    if (revenueMap[d] !== undefined) revenueMap[d] += amt;
+    totalRevenue += amt;
+  });
+
+  scholarshipsList.forEach((s) => {
+    if (!s.created_at) return;
+    const d = toLocalDateStr(new Date(s.created_at));
+    if (scholMap[d] !== undefined) scholMap[d]++;
+  });
+
+  documentsList.forEach((doc) => {
+    if (doc.status === 'pending' && doc.uploaded_at) {
+      const d = toLocalDateStr(new Date(doc.uploaded_at));
+      if (opsMap[d] !== undefined) opsMap[d]++;
+    }
+  });
+
+  paymentsList.forEach((p) => {
+    if (p.status === 'pending' && p.created_at) {
+      const d = toLocalDateStr(new Date(p.created_at));
+      if (opsMap[d] !== undefined) opsMap[d]++;
+    }
+  });
+
+  return {
+    sparklineApps: dateBuckets.map((b) => ({ val: appsMap[b.dateStr], label: b.label })),
+    sparklineUsers: dateBuckets.map((b) => ({ val: usersMap[b.dateStr], label: b.label })),
+    sparklineBookings: dateBuckets.map((b) => ({ val: bookingsMap[b.dateStr], label: b.label })),
+    sparklineActive: dateBuckets.map((b) => ({ val: scholMap[b.dateStr], label: b.label })),
+    sparklineOps: dateBuckets.map((b) => ({ val: opsMap[b.dateStr], label: b.label })),
+    growthChartData: dateBuckets.map((b) => ({
+      date: b.label,
+      applications: appsMap[b.dateStr],
+      signups: usersMap[b.dateStr],
+    })),
+    bookingsChartData: dateBuckets.map((b) => ({
+      date: b.label,
+      bookings: bookingsMap[b.dateStr],
+      revenue: revenueMap[b.dateStr],
+    })),
+    statusChartData: dateBuckets.map((b) => ({
+      date: b.label,
+      submitted: statusMap[b.dateStr].submitted,
+      review: statusMap[b.dateStr].review,
+      accepted: statusMap[b.dateStr].accepted,
+      action: statusMap[b.dateStr].action,
+    })),
+    attributionChartData: dateBuckets.map((b) => ({
+      date: b.label,
+      referral: channelMap[b.dateStr].referral,
+      social: channelMap[b.dateStr].social,
+      organic: channelMap[b.dateStr].organic,
+      direct: channelMap[b.dateStr].direct,
+      paid: channelMap[b.dateStr].paid,
+    })),
+    statusTotals: {
+      submitted: totalSubmitted,
+      review: totalReview,
+      accepted: totalAccepted,
+      action: totalAction,
+    },
+    channelTotals: {
+      referral: totalReferral,
+      social: totalSocial,
+      organic: totalOrganic,
+      direct: totalDirect,
+      paid: totalPaid,
+    },
+    totalBookingRevenue: totalRevenue,
+    periodTotals: {
+      applications: applicationsList.length,
+      users: usersList.length,
+      bookings: bookingsList.length,
+      scholarships: scholarshipsList.length,
+    },
+  };
+}
+
 export default function OverviewPage() {
   const isMounted = useIsMounted();
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
@@ -110,12 +388,8 @@ export default function OverviewPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Group by controls
-  const [growthGroupBy, setGrowthGroupBy] = useState<'daily' | 'weekly'>('daily');
-  const [bookingGroupBy, setBookingGroupBy] = useState<'daily' | 'weekly'>('daily');
-
   // Summary counts
-  const [counts, setCounts] = useState({
+  const [counts, setCounts] = useState<OverviewCounts>({
     users: 0,
     studentsCount: 0,
     tutorsCount: 0,
@@ -130,21 +404,177 @@ export default function OverviewPage() {
     pendingServices: 0,
   });
 
-  // Raw time-series live datasets from Supabase
-  const [usersList, setUsersList] = useState<UserRecord[]>([]);
-  const [applicationsList, setApplicationsList] = useState<ApplicationRecord[]>([]);
-  const [bookingsList, setBookingsList] = useState<BookingRecord[]>([]);
-  const [documentsList, setDocumentsList] = useState<DocumentRecord[]>([]);
-  const [paymentsList, setPaymentsList] = useState<PaymentRecord[]>([]);
-  const [scholarshipsList, setScholarshipsList] = useState<ScholarshipRecord[]>([]);
+  // Generate contiguous date buckets for the selected range
+  const dateBuckets = useMemo(() => {
+    return generateDateBuckets(dateRange);
+  }, [dateRange]);
 
-  // Fetch live dashboard statistics from Supabase
+  const [aggregates, setAggregates] = useState<OverviewAggregates>(() =>
+    createEmptyAggregates(generateDateBuckets('30d'))
+  );
+
+  // Fetch live dashboard statistics from Supabase via single RPC (with graceful pre-migration fallback)
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
     setIsRefreshing(true);
 
     try {
-      // Calculate start date based on selected dateRange
+      const buckets = generateDateBuckets(dateRange);
+      const pDays = dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : dateRange === '90d' ? 90 : null;
+
+      const { data: rpcRaw, error: rpcError } = await supabase.rpc('admin_get_overview_analytics', {
+        p_days: pDays,
+        p_tz_offset_minutes: 180,
+      });
+
+      const isMissingRpc =
+        rpcError &&
+        (rpcError.code === 'PGRST202' ||
+          rpcError.code === '42883' ||
+          rpcError.message?.toLowerCase().includes('could not find the function'));
+
+      if (!rpcError && rpcRaw) {
+        const payload = rpcRaw as OverviewRpcPayload;
+        const summary = payload.summary ?? payload.counts ?? (payload as DashboardSummaryData & {
+          tutors_pending?: number;
+          total_applications?: number;
+        });
+        const seriesRows = payload.daily_series ?? payload.series ?? payload.buckets ?? payload.daily ?? [];
+
+        const seriesMap = new Map<string, OverviewSeriesPoint>();
+        for (const row of seriesRows) {
+          const key = (row.date || row.date_str || row.day || '').slice(0, 10);
+          if (key) seriesMap.set(key, row);
+        }
+
+        let sumApps = 0;
+        let sumUsers = 0;
+        let sumBookings = 0;
+        let sumScholarships = 0;
+        let sumRevenue = 0;
+        let sumSubmitted = 0;
+        let sumReview = 0;
+        let sumAccepted = 0;
+        let sumAction = 0;
+        let sumReferral = 0;
+        let sumSocial = 0;
+        let sumOrganic = 0;
+        let sumDirect = 0;
+        let sumPaid = 0;
+
+        const sparklineApps: { val: number; label: string }[] = [];
+        const sparklineUsers: { val: number; label: string }[] = [];
+        const sparklineBookings: { val: number; label: string }[] = [];
+        const sparklineActive: { val: number; label: string }[] = [];
+        const sparklineOps: { val: number; label: string }[] = [];
+        const growthChartData: { date: string; applications: number; signups: number }[] = [];
+        const bookingsChartData: { date: string; bookings: number; revenue: number }[] = [];
+        const statusChartData: { date: string; submitted: number; review: number; accepted: number; action: number }[] = [];
+        const attributionChartData: { date: string; referral: number; social: number; organic: number; direct: number; paid: number }[] = [];
+
+        for (const b of buckets) {
+          const pt = seriesMap.get(b.dateStr);
+          const apps = Number(pt?.applications) || 0;
+          const signups = Number(pt?.signups ?? pt?.users) || 0;
+          const bookings = Number(pt?.bookings) || 0;
+          const revenue = Number(pt?.revenue) || 0;
+          const scholarships = Number(pt?.scholarships) || 0;
+          const ops = Number(pt?.ops) || 0;
+          const submitted = Number(pt?.submitted) || 0;
+          const review = Number(pt?.review) || 0;
+          const accepted = Number(pt?.accepted) || 0;
+          const action = Number(pt?.action) || 0;
+          const referral = Number(pt?.referral) || 0;
+          const social = Number(pt?.social) || 0;
+          const organic = Number(pt?.organic) || 0;
+          const direct = Number(pt?.direct) || 0;
+          const paid = Number(pt?.paid) || 0;
+
+          sumApps += apps;
+          sumUsers += signups;
+          sumBookings += bookings;
+          sumScholarships += scholarships;
+          sumRevenue += revenue;
+          sumSubmitted += submitted;
+          sumReview += review;
+          sumAccepted += accepted;
+          sumAction += action;
+          sumReferral += referral;
+          sumSocial += social;
+          sumOrganic += organic;
+          sumDirect += direct;
+          sumPaid += paid;
+
+          sparklineApps.push({ val: apps, label: b.label });
+          sparklineUsers.push({ val: signups, label: b.label });
+          sparklineBookings.push({ val: bookings, label: b.label });
+          sparklineActive.push({ val: scholarships, label: b.label });
+          sparklineOps.push({ val: ops, label: b.label });
+          growthChartData.push({ date: b.label, applications: apps, signups });
+          bookingsChartData.push({ date: b.label, bookings, revenue });
+          statusChartData.push({ date: b.label, submitted, review, accepted, action });
+          attributionChartData.push({ date: b.label, referral, social, organic, direct, paid });
+        }
+
+        const st = payload.status_totals;
+        const ch = payload.channel_totals;
+        const ptot = payload.period_totals;
+
+        setAggregates({
+          sparklineApps,
+          sparklineUsers,
+          sparklineBookings,
+          sparklineActive,
+          sparklineOps,
+          growthChartData,
+          bookingsChartData,
+          statusChartData,
+          attributionChartData,
+          statusTotals: {
+            submitted: Number(st?.submitted ?? sumSubmitted) || 0,
+            review: Number(st?.review ?? sumReview) || 0,
+            accepted: Number(st?.accepted ?? sumAccepted) || 0,
+            action: Number(st?.action ?? sumAction) || 0,
+          },
+          channelTotals: {
+            referral: Number(ch?.referral ?? sumReferral) || 0,
+            social: Number(ch?.social ?? sumSocial) || 0,
+            organic: Number(ch?.organic ?? sumOrganic) || 0,
+            direct: Number(ch?.direct ?? sumDirect) || 0,
+            paid: Number(ch?.paid ?? sumPaid) || 0,
+          },
+          totalBookingRevenue: Number(ptot?.total_booking_revenue ?? payload.total_booking_revenue ?? sumRevenue) || 0,
+          periodTotals: {
+            applications: Number(ptot?.applications ?? sumApps) || 0,
+            users: Number(ptot?.users ?? ptot?.signups ?? sumUsers) || 0,
+            bookings: Number(ptot?.bookings ?? sumBookings) || 0,
+            scholarships: Number(ptot?.scholarships ?? sumScholarships) || 0,
+          },
+        });
+
+        setCounts({
+          users: Number(summary?.total_users) || 0,
+          studentsCount: Number(summary?.students_count) || 0,
+          tutorsCount: Number(summary?.tutors_count) || 0,
+          tutorsPending: Number(summary?.tutors_pending ?? payload.tutors_pending) || 0,
+          activeScholarships: Number(summary?.active_scholarships) || 0,
+          bookings: Number(summary?.bookings) || 0,
+          applicationsPending: Number(summary?.applications_pending) || 0,
+          totalApplications:
+            Number(summary?.total_applications ?? payload.total_applications ?? summary?.applications_pending) || 0,
+          pendingDocs: Number(summary?.pending_docs) || 0,
+          pendingPayments: Number(summary?.pending_payments) || 0,
+          unassignedApps: Number(summary?.unassigned_apps) || 0,
+          pendingServices: Number(summary?.pending_services) || 0,
+        });
+        return;
+      }
+
+      if (rpcError && !isMissingRpc) {
+        throw rpcError;
+      }
+
+      // Graceful fallback ONLY when admin_get_overview_analytics RPC has not yet been deployed (PGRST202 / 42883)
       let isoStart: string | null = null;
       if (dateRange !== 'all') {
         const d = new Date();
@@ -154,55 +584,47 @@ export default function OverviewPage() {
         isoStart = d.toISOString();
       }
 
-      // 1. Fetch platform summary counts via secure RPC
       const summaryPromise = supabase.rpc('get_dashboard_summary');
 
-      // 2. Query users for trend and attribution (up to 2000 records)
       let usersQuery = supabase
         .from('users')
         .select('id, created_at, signup_source, referral_code, utm_source, utm_campaign, role')
         .limit(2000);
       if (isoStart) usersQuery = usersQuery.gte('created_at', isoStart);
 
-      // 3. Query applications for status breakdowns
       let appsQuery = supabase
         .from('applications')
         .select('id, created_at, status, package_tier')
         .limit(2000);
       if (isoStart) appsQuery = appsQuery.gte('created_at', isoStart);
 
-      // 4. Query bookings for velocity & real revenue
       let bookingsQuery = supabase
         .from('bookings')
         .select('id, created_at, session_date, status, total_amount')
         .limit(2000);
       if (isoStart) bookingsQuery = bookingsQuery.gte('created_at', isoStart);
 
-      // 5. Query documents for real pending upload inflow
       let docsQuery = supabase
         .from('documents')
         .select('id, uploaded_at, status')
         .limit(2000);
       if (isoStart) docsQuery = docsQuery.gte('uploaded_at', isoStart);
 
-      // 6. Query payments for real finance receipts inflow
       let paymentsQuery = supabase
         .from('payments')
         .select('id, created_at, amount, status')
         .limit(2000);
       if (isoStart) paymentsQuery = paymentsQuery.gte('created_at', isoStart);
 
-      // 7. Query scholarships for real verified opportunity listings
       let scholarshipsQuery = supabase
         .from('scholarships')
         .select('id, created_at, is_active')
         .limit(2000);
       if (isoStart) scholarshipsQuery = scholarshipsQuery.gte('created_at', isoStart);
 
-      // 8. Query unverified tutors count
       const tutorsPromise = supabase
         .from('tutors')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('is_verified', false);
 
       const [
@@ -233,12 +655,17 @@ export default function OverviewPage() {
       const paymentsData = (paymentsRes.data || []) as PaymentRecord[];
       const scholarshipsData = (scholarshipsRes.data || []) as ScholarshipRecord[];
 
-      setUsersList(usersData);
-      setApplicationsList(appsData);
-      setBookingsList(bookingsData);
-      setDocumentsList(docsData);
-      setPaymentsList(paymentsData);
-      setScholarshipsList(scholarshipsData);
+      setAggregates(
+        buildAggregatesFromLegacyRows(
+          buckets,
+          appsData,
+          usersData,
+          bookingsData,
+          docsData,
+          paymentsData,
+          scholarshipsData
+        )
+      );
 
       setCounts({
         users: Number(summary.total_users) || usersData.length || 0,
@@ -283,12 +710,6 @@ export default function OverviewPage() {
     };
   }, [fetchDashboardData]);
 
-  // Generate contiguous date buckets for the selected range
-  const dateBuckets = useMemo(() => {
-    return generateDateBuckets(dateRange);
-  }, [dateRange]);
-
-  // Aggregate 100% real daily time-series from database records
   const {
     sparklineApps,
     sparklineUsers,
@@ -302,210 +723,8 @@ export default function OverviewPage() {
     statusTotals,
     channelTotals,
     totalBookingRevenue,
-  } = useMemo(() => {
-    const appsMap: Record<string, number> = {};
-    const usersMap: Record<string, number> = {};
-    const bookingsMap: Record<string, number> = {};
-    const revenueMap: Record<string, number> = {};
-    const scholMap: Record<string, number> = {};
-    const opsMap: Record<string, number> = {};
-
-    // Status breakdown map per date
-    const statusMap: Record<
-      string,
-      { submitted: number; review: number; accepted: number; action: number }
-    > = {};
-
-    // Attribution channel map per date
-    const channelMap: Record<
-      string,
-      { referral: number; social: number; organic: number; direct: number; paid: number }
-    > = {};
-
-    dateBuckets.forEach((b) => {
-      appsMap[b.dateStr] = 0;
-      usersMap[b.dateStr] = 0;
-      bookingsMap[b.dateStr] = 0;
-      revenueMap[b.dateStr] = 0;
-      scholMap[b.dateStr] = 0;
-      opsMap[b.dateStr] = 0;
-      statusMap[b.dateStr] = { submitted: 0, review: 0, accepted: 0, action: 0 };
-      channelMap[b.dateStr] = { referral: 0, social: 0, organic: 0, direct: 0, paid: 0 };
-    });
-
-    // 1. Populate real applications & status progression
-    let totalSubmitted = 0;
-    let totalReview = 0;
-    let totalAccepted = 0;
-    let totalAction = 0;
-
-    applicationsList.forEach((a) => {
-      if (!a.created_at) return;
-      const d = toLocalDateStr(new Date(a.created_at));
-      if (appsMap[d] !== undefined) appsMap[d]++;
-
-      // Pending application counts towards real ops intake
-      const isUnassigned = (a.status || '').toLowerCase() === 'submitted';
-      if (isUnassigned && opsMap[d] !== undefined) {
-        opsMap[d]++;
-      }
-
-      const st = (a.status || '').toLowerCase();
-      let category: 'submitted' | 'review' | 'accepted' | 'action' = 'submitted';
-
-      if (st === 'under_review' || st === 'interview') {
-        category = 'review';
-        totalReview++;
-      } else if (st === 'accepted' || st === 'approved') {
-        category = 'accepted';
-        totalAccepted++;
-      } else if (st === 'draft' || st === 'rejected') {
-        category = 'action';
-        totalAction++;
-      } else {
-        totalSubmitted++;
-      }
-
-      if (statusMap[d]) {
-        statusMap[d][category]++;
-      }
-    });
-
-    // 2. Populate real users & attribution channels
-    let totalReferral = 0;
-    let totalSocial = 0;
-    let totalOrganic = 0;
-    let totalDirect = 0;
-    let totalPaid = 0;
-
-    usersList.forEach((u) => {
-      if (!u.created_at) return;
-      const d = toLocalDateStr(new Date(u.created_at));
-      if (usersMap[d] !== undefined) usersMap[d]++;
-
-      const cat = categorizeSignupSource(u);
-      if (cat === 'Referral') totalReferral++;
-      else if (cat === 'Social') totalSocial++;
-      else if (cat === 'Organic') totalOrganic++;
-      else if (cat === 'Paid') totalPaid++;
-      else totalDirect++;
-
-      if (channelMap[d]) {
-        const key = cat.toLowerCase() as keyof typeof channelMap[string];
-        if (channelMap[d][key] !== undefined) {
-          channelMap[d][key]++;
-        }
-      }
-    });
-
-    // 3. Populate real bookings and revenue
-    let totalRevenue = 0;
-    bookingsList.forEach((b) => {
-      const ts = b.created_at || b.session_date;
-      if (!ts) return;
-      const d = toLocalDateStr(new Date(ts));
-      if (bookingsMap[d] !== undefined) bookingsMap[d]++;
-      const amt = Number(b.total_amount) || 0;
-      if (revenueMap[d] !== undefined) revenueMap[d] += amt;
-      totalRevenue += amt;
-    });
-
-    // 4. Populate real scholarships active dates
-    scholarshipsList.forEach((s) => {
-      if (!s.created_at) return;
-      const d = toLocalDateStr(new Date(s.created_at));
-      if (scholMap[d] !== undefined) scholMap[d]++;
-    });
-
-    // 5. Populate real operations queue items (Pending documents uploaded & payments received)
-    documentsList.forEach((doc) => {
-      if (doc.status === 'pending' && doc.uploaded_at) {
-        const d = toLocalDateStr(new Date(doc.uploaded_at));
-        if (opsMap[d] !== undefined) opsMap[d]++;
-      }
-    });
-
-    paymentsList.forEach((p) => {
-      if (p.status === 'pending' && p.created_at) {
-        const d = toLocalDateStr(new Date(p.created_at));
-        if (opsMap[d] !== undefined) opsMap[d]++;
-      }
-    });
-
-    // 100% Real sparkline arrays based on real table records
-    const sparklineApps = dateBuckets.map((b) => ({ val: appsMap[b.dateStr], label: b.label }));
-    const sparklineUsers = dateBuckets.map((b) => ({ val: usersMap[b.dateStr], label: b.label }));
-    const sparklineBookings = dateBuckets.map((b) => ({ val: bookingsMap[b.dateStr], label: b.label }));
-    const sparklineActive = dateBuckets.map((b) => ({ val: scholMap[b.dateStr], label: b.label }));
-    const sparklineOps = dateBuckets.map((b) => ({ val: opsMap[b.dateStr], label: b.label }));
-
-    // Growth Chart (Real Applications & Signups)
-    const growthChartData = dateBuckets.map((b) => ({
-      date: b.label,
-      applications: appsMap[b.dateStr],
-      signups: usersMap[b.dateStr],
-    }));
-
-    // Bookings Chart (Real Volume & Revenue)
-    const bookingsChartData = dateBuckets.map((b) => ({
-      date: b.label,
-      bookings: bookingsMap[b.dateStr],
-      revenue: revenueMap[b.dateStr],
-    }));
-
-    // Status Chart Data (Real Application Lifecycle Statuses)
-    const statusChartData = dateBuckets.map((b) => ({
-      date: b.label,
-      submitted: statusMap[b.dateStr].submitted,
-      review: statusMap[b.dateStr].review,
-      accepted: statusMap[b.dateStr].accepted,
-      action: statusMap[b.dateStr].action,
-    }));
-
-    // Attribution Chart Data (Real Marketing Sources)
-    const attributionChartData = dateBuckets.map((b) => ({
-      date: b.label,
-      referral: channelMap[b.dateStr].referral,
-      social: channelMap[b.dateStr].social,
-      organic: channelMap[b.dateStr].organic,
-      direct: channelMap[b.dateStr].direct,
-      paid: channelMap[b.dateStr].paid,
-    }));
-
-    return {
-      sparklineApps,
-      sparklineUsers,
-      sparklineBookings,
-      sparklineActive,
-      sparklineOps,
-      growthChartData,
-      bookingsChartData,
-      statusChartData,
-      attributionChartData,
-      statusTotals: {
-        submitted: totalSubmitted,
-        review: totalReview,
-        accepted: totalAccepted,
-        action: totalAction,
-      },
-      channelTotals: {
-        referral: totalReferral,
-        social: totalSocial,
-        organic: totalOrganic,
-        direct: totalDirect,
-        paid: totalPaid,
-      },
-      totalBookingRevenue: totalRevenue,
-    };
-  }, [
-    dateBuckets,
-    applicationsList,
-    usersList,
-    bookingsList,
-    documentsList,
-    paymentsList,
-    scholarshipsList,
-  ]);
+    periodTotals,
+  } = aggregates;
 
   // Operations queue items with real live database counts
   const opsQueue = useMemo(
@@ -602,7 +821,7 @@ export default function OverviewPage() {
         <SparklineCard
           title="Total Applications"
           value={formatCompactNumber(counts.totalApplications || counts.applicationsPending)}
-          subtitle={applicationsList.length > 0 ? `+${applicationsList.length} in period` : 'Platform total'}
+          subtitle={periodTotals.applications > 0 ? `+${periodTotals.applications} in period` : 'Platform total'}
           data={sparklineApps}
           gradientId="sparkApps"
           strokeColor="#2563EB"
@@ -613,7 +832,7 @@ export default function OverviewPage() {
         <SparklineCard
           title="Consultation Bookings"
           value={formatCompactNumber(counts.bookings)}
-          subtitle={bookingsList.length > 0 ? `+${bookingsList.length} in period` : `${counts.bookings} total`}
+          subtitle={periodTotals.bookings > 0 ? `+${periodTotals.bookings} in period` : `${counts.bookings} total`}
           data={sparklineBookings}
           gradientId="sparkBookings"
           strokeColor="#0D9488"
@@ -624,7 +843,7 @@ export default function OverviewPage() {
         <SparklineCard
           title="Platform Users"
           value={formatCompactNumber(counts.users)}
-          subtitle={usersList.length > 0 ? `+${usersList.length} in period` : `${counts.studentsCount || 1279} Students`}
+          subtitle={periodTotals.users > 0 ? `+${periodTotals.users} in period` : `${counts.studentsCount || 1279} Students`}
           data={sparklineUsers}
           gradientId="sparkUsers"
           strokeColor="#7C3AED"
@@ -635,7 +854,7 @@ export default function OverviewPage() {
         <SparklineCard
           title="Active Opportunities"
           value={formatCompactNumber(counts.activeScholarships)}
-          subtitle={`${scholarshipsList.length} verified listings`}
+          subtitle={`${periodTotals.scholarships} verified listings`}
           data={sparklineActive}
           gradientId="sparkSchol"
           strokeColor="#D97706"
@@ -669,21 +888,15 @@ export default function OverviewPage() {
             legends={[
               {
                 label: 'Applications',
-                count: formatCompactNumber(applicationsList.length),
+                count: formatCompactNumber(periodTotals.applications),
                 color: '#2563EB',
               },
               {
                 label: 'Signups',
-                count: formatCompactNumber(usersList.length),
+                count: formatCompactNumber(periodTotals.users),
                 color: '#8B5CF6',
               },
             ]}
-            groupByOptions={[
-              { label: 'None (Daily)', value: 'daily' },
-              { label: 'Weekly', value: 'weekly' },
-            ]}
-            selectedGroupBy={growthGroupBy}
-            onGroupByChange={(val) => setGrowthGroupBy(val as 'daily' | 'weekly')}
             loading={loading}
           >
             <ResponsiveContainer width="100%" height="100%">
@@ -751,7 +964,7 @@ export default function OverviewPage() {
             legends={[
               {
                 label: 'Sessions',
-                count: formatCompactNumber(bookingsList.length),
+                count: formatCompactNumber(periodTotals.bookings),
                 color: '#0D9488',
               },
               {
@@ -760,12 +973,6 @@ export default function OverviewPage() {
                 color: '#C9A84C',
               },
             ]}
-            groupByOptions={[
-              { label: 'None (Daily)', value: 'daily' },
-              { label: 'Weekly', value: 'weekly' },
-            ]}
-            selectedGroupBy={bookingGroupBy}
-            onGroupByChange={(val) => setBookingGroupBy(val as 'daily' | 'weekly')}
             loading={loading}
           >
             <ResponsiveContainer width="100%" height="100%">

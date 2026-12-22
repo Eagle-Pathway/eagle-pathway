@@ -108,11 +108,14 @@ export const tutorJobsService = {
   // ── Tutor Job Posts ──
 
   async getOpenJobs(): Promise<TutorJobPost[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('tutor_job_posts')
       .select('*, company:companies(id, company_name, organization_type, logo_url, is_verified)')
       .eq('status', 'open')
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
     if (error) throw error;
     const rows = (data || []) as TutorJobPost[];
     const missingBrandingIds = Array.from(
@@ -170,12 +173,26 @@ export const tutorJobsService = {
     return !!data;
   },
 
-  async getUserApplications(userId: string): Promise<TutorJobApplication[]> {
+  async getAppliedJobIds(userId: string, jobIds: string[]): Promise<Set<string>> {
+    if (!userId || jobIds.length === 0) return new Set();
     const { data, error } = await supabase
+      .from('tutor_job_applications')
+      .select('job_post_id')
+      .eq('applicant_id', userId)
+      .in('job_post_id', jobIds);
+    if (error) throw error;
+    return new Set((data || []).map((row: { job_post_id: string }) => row.job_post_id));
+  },
+
+  async getUserApplications(userId: string): Promise<TutorJobApplication[]> {
+    const ordered = supabase
       .from('tutor_job_applications')
       .select('*, job_post:tutor_job_posts(*)')
       .eq('applicant_id', userId)
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
     if (error) throw error;
     return data as TutorJobApplication[];
   },

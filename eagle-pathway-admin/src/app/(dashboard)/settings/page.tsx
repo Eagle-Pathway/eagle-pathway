@@ -38,11 +38,15 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user?.id) fetchProfile();
-  }, [user]);
+  }, [user?.id]);
 
   const fetchProfile = async () => {
     setLoading(true);
-    const { data } = await supabase.from('users').select('*').eq('id', user?.id).single();
+    const { data } = await supabase
+      .from('users')
+      .select('full_name, phone, city')
+      .eq('id', user?.id)
+      .single();
     if (data) {
       setFormData({
         full_name: data.full_name || '',

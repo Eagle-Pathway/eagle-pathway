@@ -50,13 +50,19 @@ export function TutorJobFeedScreen() {
 
   useEffect(() => {
     if (user && jobs.length > 0) {
-      Promise.all(jobs.map(j => tutorJobsService.hasApplied(j.id, user.id)))
-        .then(results => {
-          const ids = new Set<string>();
-          jobs.forEach((j, i) => { if (results[i]) ids.add(j.id); });
-          setAppliedIds(ids);
-        })
-        .catch(console.error);
+      const jobIds = jobs.map(j => j.id);
+      supabase
+        .from('tutor_job_applications')
+        .select('job_post_id')
+        .eq('applicant_id', user.id)
+        .in('job_post_id', jobIds)
+        .then(({ data, error }) => {
+          if (error) {
+            console.error(error);
+            return;
+          }
+          setAppliedIds(new Set((data || []).map((row: { job_post_id: string }) => row.job_post_id)));
+        });
     }
   }, [jobs, user?.id]);
 

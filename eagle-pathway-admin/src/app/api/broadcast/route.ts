@@ -20,17 +20,30 @@ export async function POST(req: NextRequest) {
 
     const supabase = getStrictAdminClient();
 
-    // 2. Get target users
-    let query = supabase.from('users').select('id');
-    if (audience !== 'all') {
-      query = query.eq('role', audience);
+    // 2. Get target users (paginated, excluding archived accounts)
+    const users: Array<{ id: string }> = [];
+    let from = 0;
+    const batchSize = 1000;
+    while (true) {
+      let query = supabase
+        .from('users')
+        .select('id')
+        .neq('role', 'archived')
+        .range(from, from + batchSize - 1);
+      if (audience !== 'all') {
+        query = query.eq('role', audience);
+      }
+      const { data: pageRows, error: userError } = await query;
+      if (userError) {
+        return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
+      }
+      if (!pageRows || pageRows.length === 0) break;
+      users.push(...pageRows);
+      if (pageRows.length < batchSize) break;
+      from += batchSize;
     }
 
-    const { data: users, error: userError } = await query;
-    if (userError) {
-      return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
-    }
-    if (!users || users.length === 0) {
+    if (users.length === 0) {
       return NextResponse.json({ error: 'No users found for this audience' }, { status: 404 });
     }
 
@@ -56,18 +69,23 @@ export async function POST(req: NextRequest) {
       if (insertError) console.error('Failed to insert in-app notifications:', insertError);
     }
 
-    // 5. Gather push tokens directly from push_tokens table for target users
+    // 5. Gather push tokens directly from push_tokens table in safe 200-ID chunks
     const userIds = users.map(u => u.id);
-    const { data: pushRows } = await supabase
-      .from('push_tokens')
-      .select('token, user_id')
-      .in('user_id', userIds);
+    const pushRows: Array<{ token: string | null; user_id: string }> = [];
+    for (let i = 0; i < userIds.length; i += 200) {
+      const chunkIds = userIds.slice(i, i + 200);
+      const { data: rows } = await supabase
+        .from('push_tokens')
+        .select('token, user_id')
+        .in('user_id', chunkIds);
+      if (rows) pushRows.push(...rows);
+    }
 
     const tokens: string[] = Array.from(
       new Set(
-        (pushRows || [])
+        pushRows
           .map(r => r.token?.trim())
-          .filter(t => t && (t.startsWith('ExponentPushToken') || t.startsWith('ExpoPushToken')))
+          .filter((t): t is string => Boolean(t && (t.startsWith('ExponentPushToken') || t.startsWith('ExpoPushToken'))))
       )
     );
 

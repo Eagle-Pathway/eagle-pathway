@@ -24,7 +24,7 @@ export const resourcesService = {
   // audience='all' or the caller's role; passing the role keeps the query
   // explicit and correct even if the policy is ever relaxed.
   async list(role: UserRole): Promise<Resource[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('resources')
       .select('*')
       .eq('is_published', true)
@@ -32,6 +32,9 @@ export const resourcesService = {
       .order('category', { ascending: true })
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(100)
+      : ordered);
     if (error) throw error;
     return data as Resource[];
   },

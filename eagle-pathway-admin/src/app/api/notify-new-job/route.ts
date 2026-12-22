@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     // 1. Get the job post & claim idempotent publication epoch if available
     const { data: job, error: jobError } = await supabase
       .from('tutor_job_posts')
-      .select('*')
+      .select('id, place, grade, subjects, posted_by, poster_type, vacancy_title, publication_epoch')
       .eq('id', targetJobId)
       .single();
     if (jobError || !job) {
@@ -75,8 +75,12 @@ export async function POST(req: NextRequest) {
         created_at: new Date().toISOString(),
       }));
 
-      const { error: notifError } = await supabase.from('notifications').insert(inAppNotifs);
-      if (notifError) console.error('Failed to insert in-app notifications:', notifError);
+      for (let i = 0; i < inAppNotifs.length; i += 500) {
+        const { error: notifError } = await supabase
+          .from('notifications')
+          .insert(inAppNotifs.slice(i, i + 500));
+        if (notifError) console.error('Failed to insert in-app notifications:', notifError);
+      }
     }
 
     if ((job as any).poster_type === 'company' && job.posted_by) {

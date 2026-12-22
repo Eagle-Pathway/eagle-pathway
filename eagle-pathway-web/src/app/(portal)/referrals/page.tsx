@@ -201,10 +201,10 @@ export default function ReferralsPage() {
 
   useEffect(() => {
     if (!user?.id) return;
-    if (activeTab === 'leaderboard' || !leaderboard) {
+    if (activeTab === 'leaderboard') {
       fetchLeaderboard(leaderboardPeriod);
     }
-  }, [user?.id, activeTab, leaderboardPeriod, fetchLeaderboard]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, activeTab, leaderboardPeriod, fetchLeaderboard]);
 
   const milestonesList = useMemo(() => {
     if (dashboard?.program?.milestones?.length) {

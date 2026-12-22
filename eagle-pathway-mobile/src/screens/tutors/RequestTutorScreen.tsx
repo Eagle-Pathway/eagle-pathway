@@ -143,7 +143,8 @@ export function RequestTutorScreen() {
         .select('id, grade, place, requester_phone, status, payment_status, subjects, hourly_rate, mode, positions_count, hired_count, created_at')
         .eq('posted_by', user.id)
         .or('poster_type.is.null,poster_type.neq.company')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(50);
 
       if (error) throw error;
       const jobRows = (jobs || []) as ActiveMobileJobRequest[];
@@ -151,13 +152,23 @@ export function RequestTutorScreen() {
       const countMap = new Map<string, number>();
 
       if (jobIds.length > 0) {
-        const { data: appRows } = await supabase
-          .from('tutor_job_applications')
-          .select('job_post_id')
-          .in('job_post_id', jobIds);
-        for (const r of appRows || []) {
-          const id = (r as { job_post_id: string }).job_post_id;
-          countMap.set(id, (countMap.get(id) || 0) + 1);
+        const { data: rpcCounts, error: rpcErr } = await supabase.rpc('get_job_applicant_counts', {
+          p_job_ids: jobIds,
+        });
+        if (!rpcErr && Array.isArray(rpcCounts)) {
+          for (const row of rpcCounts as Array<{ job_post_id: string; applicant_count: number }>) {
+            countMap.set(row.job_post_id, Number(row.applicant_count || 0));
+          }
+        } else {
+          const { data: appRows } = await supabase
+            .from('tutor_job_applications')
+            .select('job_post_id')
+            .in('job_post_id', jobIds)
+            .limit(500);
+          for (const r of appRows || []) {
+            const id = (r as { job_post_id: string }).job_post_id;
+            countMap.set(id, (countMap.get(id) || 0) + 1);
+          }
         }
       }
 
@@ -320,25 +331,31 @@ export function RequestTutorScreen() {
 
   useEffect(() => {
     if (!activeJob?.id) return;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        loadLatestJobRequest(activeJob.id);
+      }, 400);
+    };
+
     const channel = supabase
       .channel(`mobile-job-payment-${activeJob.id}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tutor_job_posts', filter: `id=eq.${activeJob.id}` },
-        () => {
-          loadLatestJobRequest(activeJob.id);
-        }
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'payments', filter: `reference_id=eq.${activeJob.id}` },
-        () => {
-          loadLatestJobRequest(activeJob.id);
-        }
+        scheduleRefresh
       )
       .subscribe();
 
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       supabase.removeChannel(channel);
     };
   }, [activeJob?.id, loadLatestJobRequest]);

@@ -29,7 +29,7 @@ export const successStoriesService = {
     if (filters?.scholarshipName) query = query.eq('scholarship_name', filters.scholarshipName);
     else if (filters?.country) query = query.eq('country', filters.country);
 
-    const { data, error } = await query;
+    const { data, error } = await query.limit(50);
     if (error) throw error;
     return data as SuccessStory[];
   },

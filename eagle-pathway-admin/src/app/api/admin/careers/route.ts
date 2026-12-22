@@ -20,20 +20,22 @@ export async function GET(req: NextRequest) {
 
     const supabaseAdmin = getStrictAdminClient();
 
-    // 1. Fetch all careers
+    // 1. Fetch all careers (bounded)
     const { data: careers, error: careersErr } = await supabaseAdmin
       .from('careers')
       .select('*')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(100);
 
     if (careersErr) {
       return NextResponse.json({ error: careersErr.message }, { status: 500 });
     }
 
-    // 2. Fetch application counts per career
+    // 2. Fetch application counts per career (bounded)
     const { data: appCounts, error: countErr } = await supabaseAdmin
       .from('job_applications')
-      .select('career_id, job_title');
+      .select('career_id, job_title')
+      .limit(2000);
 
     const formatted = (careers || []).map((c: any) => {
       let count = 0;

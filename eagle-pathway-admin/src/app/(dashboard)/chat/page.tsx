@@ -35,6 +35,12 @@ function AdminChatContent() {
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<'all' | 'job_discussion' | 'direct'>('all');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const selectedConvRef = useRef<JobDiscussionConversation | null>(null);
+  const fetchConvTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    selectedConvRef.current = selectedConv;
+  }, [selectedConv]);
 
   const fetchConversations = useCallback(async () => {
     if (!user?.id) {
@@ -53,9 +59,10 @@ function AdminChatContent() {
         // Fallback to direct 1-on-1 messages if RPC is not yet applied
         const { data: rawMessages } = await supabase
           .from('messages')
-          .select('*, sender:users!messages_sender_id_fkey(id, full_name, email, role), recipient:users!messages_recipient_id_fkey(id, full_name, email, role)')
+          .select('id, sender_id, recipient_id, content, is_read, created_at, sender:users!messages_sender_id_fkey(id, full_name, email, role), recipient:users!messages_recipient_id_fkey(id, full_name, email, role)')
           .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(200);
 
         const userMap = new Map<string, JobDiscussionConversation>();
         for (const msg of (rawMessages || []) as any[]) {
@@ -209,8 +216,9 @@ function AdminChatContent() {
       try {
         let query = supabase
           .from('messages')
-          .select('*, sender:users!messages_sender_id_fkey(full_name, role)')
-          .order('created_at', { ascending: true });
+          .select('id, conversation_id, sender_id, recipient_id, sender_role, is_system, content, is_read, created_at, sender:users!messages_sender_id_fkey(full_name, role)')
+          .order('created_at', { ascending: false })
+          .limit(100);
 
         if (conv.kind === 'job_discussion') {
           query = query.eq('conversation_id', conv.conversation_id);
@@ -224,13 +232,23 @@ function AdminChatContent() {
 
         const { data, error } = await query;
         if (error) throw error;
-        setMessages((data as AdminChatMsg[]) || []);
+        setMessages(((data as AdminChatMsg[]) || []).slice().reverse());
       } catch (err) {
         console.error('Error fetching messages:', err);
       }
     },
     [user?.id]
   );
+
+  const scheduleFetchConversations = useCallback(() => {
+    if (fetchConvTimerRef.current) {
+      clearTimeout(fetchConvTimerRef.current);
+    }
+    fetchConvTimerRef.current = setTimeout(() => {
+      fetchConvTimerRef.current = null;
+      void fetchConversations();
+    }, 500);
+  }, [fetchConversations]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -244,17 +262,28 @@ function AdminChatContent() {
       .channel('admin_messages_realtime')
       .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'messages' }, (payload: any) => {
         if (!payload) return;
+        const activeConv = selectedConvRef.current;
+
         if (payload.eventType === 'INSERT') {
           const newMsg = payload.new as AdminChatMsg;
-          const matchesRoom =
-            selectedConv?.kind === 'job_discussion' &&
-            newMsg.conversation_id === selectedConv.conversation_id;
-          const matchesDirect =
-            selectedConv?.kind === 'direct' &&
+          const isDirectRelevant =
             !newMsg.conversation_id &&
-            selectedConv.other_user_id &&
-            ((newMsg.sender_id === user.id && newMsg.recipient_id === selectedConv.other_user_id) ||
-              (newMsg.sender_id === selectedConv.other_user_id && newMsg.recipient_id === user.id));
+            (newMsg.sender_id === user.id || newMsg.recipient_id === user.id);
+          const isRoomMsg = Boolean(newMsg.conversation_id);
+
+          if (!isDirectRelevant && !isRoomMsg) {
+            return;
+          }
+
+          const matchesRoom =
+            activeConv?.kind === 'job_discussion' &&
+            newMsg.conversation_id === activeConv.conversation_id;
+          const matchesDirect =
+            activeConv?.kind === 'direct' &&
+            !newMsg.conversation_id &&
+            activeConv.other_user_id &&
+            ((newMsg.sender_id === user.id && newMsg.recipient_id === activeConv.other_user_id) ||
+              (newMsg.sender_id === activeConv.other_user_id && newMsg.recipient_id === user.id));
 
           if (matchesRoom || matchesDirect) {
             setMessages((prev) => {
@@ -262,17 +291,32 @@ function AdminChatContent() {
               return [...prev, newMsg];
             });
             if (newMsg.sender_id !== user.id) {
-              if (selectedConv?.kind === 'job_discussion') {
-                supabase.rpc('mark_conversation_read', { p_conversation_id: selectedConv.conversation_id });
+              if (activeConv?.kind === 'job_discussion') {
+                supabase.rpc('mark_conversation_read', { p_conversation_id: activeConv.conversation_id });
               } else {
                 supabase.from('messages').update({ is_read: true }).eq('id', newMsg.id);
               }
               window.dispatchEvent(new Event('chat_read_event'));
             }
           }
-          fetchConversations();
+
+          scheduleFetchConversations();
         } else if (payload.eventType === 'UPDATE') {
           const updatedMsg = payload.new as AdminChatMsg;
+          const matchesRoom =
+            activeConv?.kind === 'job_discussion' &&
+            updatedMsg.conversation_id === activeConv.conversation_id;
+          const matchesDirect =
+            activeConv?.kind === 'direct' &&
+            !updatedMsg.conversation_id &&
+            activeConv.other_user_id &&
+            ((updatedMsg.sender_id === user.id && updatedMsg.recipient_id === activeConv.other_user_id) ||
+              (updatedMsg.sender_id === activeConv.other_user_id && updatedMsg.recipient_id === user.id));
+
+          if (!matchesRoom && !matchesDirect) {
+            return;
+          }
+
           setMessages((prev) =>
             prev.map((m) => (m.id === updatedMsg.id ? { ...m, is_read: updatedMsg.is_read } : m))
           );
@@ -281,9 +325,13 @@ function AdminChatContent() {
       .subscribe();
 
     return () => {
+      if (fetchConvTimerRef.current) {
+        clearTimeout(fetchConvTimerRef.current);
+        fetchConvTimerRef.current = null;
+      }
       supabase.removeChannel(subscription);
     };
-  }, [selectedConv, user?.id, fetchConversations]);
+  }, [user?.id, scheduleFetchConversations]);
 
   useEffect(() => {
     if (selectedConv) {

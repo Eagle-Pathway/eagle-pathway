@@ -15,8 +15,16 @@ export async function POST(req: NextRequest) {
     const supabase = getStrictAdminClient();
 
     const [{ data: users, error: usersErr }, { data: tutors, error: tutorsErr }] = await Promise.all([
-      supabase.from('users').select('id, full_name, email, role, active_role, roles'),
-      supabase.from('tutors').select('user_id, listing_payment_status, is_verified'),
+      supabase
+        .from('users')
+        .select('id, full_name, email, role, active_role, roles')
+        .or('role.eq.tutor,active_role.eq.tutor,roles.cs.{tutor}')
+        .neq('role', 'archived')
+        .limit(2000),
+      supabase
+        .from('tutors')
+        .select('user_id, listing_payment_status, is_verified')
+        .limit(2000),
     ]);
 
     if (usersErr) return NextResponse.json({ error: usersErr.message }, { status: 500 });
@@ -70,12 +78,16 @@ export async function POST(req: NextRequest) {
       if (!insErr) notifiedCount += chunk.length;
     }
 
-    // 2. Dispatch Expo mobile push notifications
+    // 2. Dispatch Expo mobile push notifications (chunked by 200 IDs)
     const unpaidIds = unpaidTutors.map((u: any) => u.id);
-    const { data: pushRows } = await supabase
-      .from('push_tokens')
-      .select('token')
-      .in('user_id', unpaidIds);
+    const pushRows: Array<{ token: string | null }> = [];
+    for (let i = 0; i < unpaidIds.length; i += 200) {
+      const { data: rows } = await supabase
+        .from('push_tokens')
+        .select('token')
+        .in('user_id', unpaidIds.slice(i, i + 200));
+      if (rows) pushRows.push(...rows);
+    }
 
     const tokens: string[] = Array.from(
       new Set(

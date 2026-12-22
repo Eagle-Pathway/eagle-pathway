@@ -253,20 +253,45 @@ export async function POST(req: NextRequest) {
         supabaseAdmin.from('applications').select('id', { count: 'exact', head: true }).eq('user_id', userId),
         supabaseAdmin.from('bookings').select('id', { count: 'exact', head: true }).eq('student_id', userId),
         supabaseAdmin.from('sop_reviews').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-        supabaseAdmin.from('documents').select('*').eq('user_id', userId).order('uploaded_at', { ascending: false }),
+        supabaseAdmin
+          .from('documents')
+          .select('id, user_id, application_id, document_type, file_name, file_url, file_size, status, reviewer_notes, uploaded_at, file_path, cloud_url, text_content')
+          .eq('user_id', userId)
+          .order('uploaded_at', { ascending: false })
+          .limit(100),
       ]);
 
-      // Sign document URLs
-      const signedDocs = await Promise.all(
-        (rawDocuments || []).map(async (doc: any) => {
-          const path = doc.file_path || (!doc.file_url?.startsWith('http') ? doc.file_url : null);
-          if (!path) return doc;
-          const { data } = await supabaseAdmin.storage
-            .from('documents')
-            .createSignedUrl(path, 60 * 60 * 24 * 7);
-          return data?.signedUrl ? { ...doc, file_url: data.signedUrl, file_path: path } : doc;
-        })
-      );
+      // Batch sign document URLs in 1 storage call instead of N sequential calls
+      const docsList = rawDocuments || [];
+      const pathsToSign = docsList
+        .map((doc: any, idx: number) => ({
+          idx,
+          path: doc.file_path || (!doc.file_url?.startsWith('http') ? doc.file_url : null),
+        }))
+        .filter((item): item is { idx: number; path: string } => Boolean(item.path));
+
+      let signedDocs = docsList;
+      if (pathsToSign.length > 0) {
+        const { data: batchSigned } = await supabaseAdmin.storage
+          .from('documents')
+          .createSignedUrls(
+            pathsToSign.map((p) => p.path),
+            60 * 60 * 24 * 7
+          );
+        const signedMap = new Map<number, { signedUrl: string; path: string }>();
+        if (Array.isArray(batchSigned)) {
+          batchSigned.forEach((row, i) => {
+            const target = pathsToSign[i];
+            if (target && row?.signedUrl) {
+              signedMap.set(target.idx, { signedUrl: row.signedUrl, path: target.path });
+            }
+          });
+        }
+        signedDocs = docsList.map((doc: any, idx: number) => {
+          const hit = signedMap.get(idx);
+          return hit ? { ...doc, file_url: hit.signedUrl, file_path: hit.path } : doc;
+        });
+      }
 
       const isBanned = !!(authUser?.user?.banned_until && new Date(authUser.user.banned_until) > new Date());
       const isDeleted = !!(authUser?.user?.user_metadata?.is_deleted || dbUser.role === 'archived');

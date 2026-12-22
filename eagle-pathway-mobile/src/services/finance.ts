@@ -16,11 +16,14 @@ export interface PayoutRequest {
 export const financeService = {
   async getTutorPayouts(tutorUserId: string): Promise<PayoutRequest[]> {
     // We join with tutors to filter by user_id
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('tutor_payouts')
       .select('*, tutor:tutors!inner(user_id)')
       .eq('tutor.user_id', tutorUserId)
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
 
     if (error) throw error;
     return data as any[];

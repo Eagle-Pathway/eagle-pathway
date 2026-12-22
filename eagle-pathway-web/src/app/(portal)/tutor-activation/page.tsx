@@ -111,7 +111,8 @@ export default function TutorActivationPage() {
             .select('id, method, amount, transaction_id, status, verification_status, admin_notes, created_at')
             .eq('user_id', user.id)
             .eq('payment_type', 'tutor_listing')
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: false })
+            .limit(20),
         ]);
 
         setTutor((tutorRow as TutorRecord) || null);
@@ -134,33 +135,37 @@ export default function TutorActivationPage() {
   // Real-time listener for instant backend verification / Telegram fast-activation updates
   useEffect(() => {
     if (!user?.id) return;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = (reloadUser = false) => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        fetchActivationState(true);
+        if (reloadUser) loadProfile(user.id).catch(() => {});
+      }, 400);
+    };
+
     const channel = supabase
       .channel(`tutor-activation-${user.id}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tutors', filter: `user_id=eq.${user.id}` },
-        () => {
-          fetchActivationState(true);
-          loadProfile(user.id).catch(() => {});
-        }
+        () => scheduleRefresh(true)
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'payments', filter: `user_id=eq.${user.id}` },
-        () => {
-          fetchActivationState(true);
-        }
+        () => scheduleRefresh(false)
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tutor_applications', filter: `tutor_id=eq.${user.id}` },
-        () => {
-          fetchActivationState(true);
-        }
+        () => scheduleRefresh(false)
       )
       .subscribe();
 
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       supabase.removeChannel(channel);
     };
   }, [user?.id, fetchActivationState, loadProfile]);

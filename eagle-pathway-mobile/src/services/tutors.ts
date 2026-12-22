@@ -13,6 +13,7 @@ export const tutorsService = {
     isInPerson?: boolean;
     maxRate?: number;
     search?: string;
+    limit?: number;
   }): Promise<Tutor[]> {
     try {
       let query = supabase
@@ -32,12 +33,17 @@ export const tutorsService = {
 
       const ordered = query.order('rating', { ascending: false });
       const { data, error } = await (typeof (ordered as any)?.limit === 'function'
-        ? (ordered as any).limit(100)
+        ? (ordered as any).limit(filters?.limit ?? 100)
         : ordered);
       if (error) throw error;
 
       // Cache the full verified tutors list when general or unfiltered fetch succeeds
-      if (!filters || Object.keys(filters).length === 0 || (!filters.subject && !filters.search && !filters.maxRate && !filters.isOnline && !filters.isInPerson)) {
+      if (
+        !filters?.limit &&
+        (!filters ||
+          Object.keys(filters).length === 0 ||
+          (!filters.subject && !filters.search && !filters.maxRate && !filters.isOnline && !filters.isInPerson))
+      ) {
         if (data && Array.isArray(data)) {
           AsyncStorage.setItem(TUTORS_CACHE_KEY, JSON.stringify(data)).catch(() => {});
         }
@@ -280,11 +286,14 @@ export const tutorsService = {
   },
 
   async getTutorReviews(tutorId: string): Promise<TutorReview[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('tutor_reviews')
-      .select('*, student:users(*)')
+      .select('*, student:users(id, full_name, avatar_url)')
       .eq('tutor_id', tutorId)
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(20)
+      : ordered);
     if (error) throw error;
     return data as TutorReview[];
   },
@@ -353,30 +362,40 @@ export const tutorsService = {
   },
 
   async getStudentBookings(studentId: string): Promise<Booking[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('bookings')
-      .select('*, tutor:tutors(*, user:users(*))')
+      .select('*, tutor:tutors(*, user:users(id, full_name, avatar_url, phone, city, university_name))')
       .eq('student_id', studentId)
       .order('session_date', { ascending: true });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(100)
+      : ordered);
     if (error) throw error;
     return data as Booking[];
   },
 
-  async getTutorBookings(userId: string): Promise<Booking[]> {
-    // Resolve the tutor profile ID from the auth user ID
-    const { data: tutor, error: tutorError } = await supabase
-      .from('tutors')
-      .select('id')
-      .eq('user_id', userId)
-      .single();
-    
-    if (tutorError || !tutor) return [];
+  async getTutorBookings(userId: string, tutorId?: string): Promise<Booking[]> {
+    let resolvedTutorId = tutorId;
+    if (!resolvedTutorId) {
+      // Resolve the tutor profile ID from the auth user ID
+      const { data: tutor, error: tutorError } = await supabase
+        .from('tutors')
+        .select('id')
+        .eq('user_id', userId)
+        .single();
 
-    const { data, error } = await supabase
+      if (tutorError || !tutor) return [];
+      resolvedTutorId = tutor.id;
+    }
+
+    const ordered = supabase
       .from('bookings')
-      .select('*, student:users(*)')
-      .eq('tutor_id', tutor.id)
+      .select('*, student:users(id, full_name, avatar_url, phone, city)')
+      .eq('tutor_id', resolvedTutorId)
       .order('session_date', { ascending: true });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(100)
+      : ordered);
     if (error) throw error;
     return data as Booking[];
   },

@@ -13,18 +13,13 @@ import { format } from 'date-fns';
 export function HomeActiveSessionBanner() {
   const { user } = useAuthStore();
   const { activeSession, loadActiveSession } = useTutorSessionStore();
-  const { bookings, loadBookings, loadTutorBookings } = useBookingStore();
+  const { bookings } = useBookingStore();
 
   const isTutor = getUserRole(user).toLowerCase() === 'tutor';
 
   useEffect(() => {
     if (!user) return;
     loadActiveSession(user.id, isTutor);
-    if (isTutor) {
-      loadTutorBookings(user.id);
-    } else {
-      loadBookings(user.id);
-    }
   }, [user?.id, isTutor]);
 
   if (!user) return null;

@@ -48,13 +48,16 @@ export default function ServiceRequestsPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('service_requests')
-      .select('*, users:users!user_id(full_name, email)')
-      .order('created_at', { ascending: false });
+      .select(
+        'id, user_id, service_type, from_currency, to_currency, amount, country_from, country_to, recipient_name, recipient_bank, recipient_account, reason, additional_details, status, admin_note, reviewed_by, reviewed_at, created_at, users:users!user_id(full_name, email)'
+      )
+      .order('created_at', { ascending: false })
+      .limit(200);
 
     if (error) {
       console.error('Error fetching service requests:', error);
     } else if (data) {
-      setRequests(data);
+      setRequests(data as unknown as ServiceRequest[]);
     }
     setLoading(false);
   }

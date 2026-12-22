@@ -37,13 +37,26 @@ interface SOPInlineComment {
   suggested_revision?: string;
 }
 
-async function withSignedDocumentUrl(document: Document): Promise<Document> {
-  if (!document.file_path || document.file_path === 'cloud_link') return document;
-  if (document.cloud_url || (document.file_url && document.file_url.startsWith('http') && !document.file_url.includes('/storage/v1/'))) {
-    return document;
+function getSignableDocumentPath(document: Document): string | null {
+  if (!document.file_path || document.file_path === 'cloud_link') return null;
+  if (
+    document.cloud_url ||
+    (document.file_url &&
+      document.file_url.startsWith('http') &&
+      !document.file_url.includes('/storage/v1/'))
+  ) {
+    return null;
   }
-  const path = document.file_path || (!document.file_url?.startsWith('http') ? document.file_url : undefined);
-  if (!path || path === 'cloud_link') return document;
+  const path =
+    document.file_path ||
+    (!document.file_url?.startsWith('http') ? document.file_url : undefined);
+  if (!path || path === 'cloud_link') return null;
+  return path;
+}
+
+async function withSignedDocumentUrl(document: Document): Promise<Document> {
+  const path = getSignableDocumentPath(document);
+  if (!path) return document;
 
   const { data, error } = await supabase.storage
     .from('documents')
@@ -53,10 +66,60 @@ async function withSignedDocumentUrl(document: Document): Promise<Document> {
   return { ...document, file_path: path, file_url: data.signedUrl };
 }
 
+async function withSignedDocuments(documents: Document[]): Promise<Document[]> {
+  if (!documents.length) return documents;
+
+  const paths = Array.from(
+    new Set(
+      documents
+        .map(getSignableDocumentPath)
+        .filter((p): p is string => Boolean(p))
+    )
+  );
+  if (paths.length === 0) return documents;
+
+  const bucket = supabase.storage.from('documents') as any;
+  if (typeof bucket?.createSignedUrls === 'function') {
+    const { data, error } = await bucket.createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+    if (error || !Array.isArray(data)) return documents;
+
+    const signedByPath = new Map<string, string>();
+    for (const item of data) {
+      if (item?.path && item?.signedUrl && !item?.error) {
+        signedByPath.set(item.path, item.signedUrl);
+      }
+    }
+    return documents.map((doc) => {
+      const path = getSignableDocumentPath(doc);
+      if (!path) return doc;
+      const signedUrl = signedByPath.get(path);
+      return signedUrl ? { ...doc, file_path: path, file_url: signedUrl } : doc;
+    });
+  }
+
+  return Promise.all(documents.map(withSignedDocumentUrl));
+}
+
 async function withSignedApplicationDocuments(application: Application): Promise<Application> {
   if (!application.documents?.length) return application;
-  const documents = await Promise.all(application.documents.map(withSignedDocumentUrl));
+  const documents = await withSignedDocuments(application.documents);
   return { ...application, documents };
+}
+
+async function withSignedApplicationListDocuments(applications: Application[]): Promise<Application[]> {
+  if (!applications.length) return applications;
+  const allDocs = applications.flatMap((app) => app.documents || []);
+  if (!allDocs.length) return applications;
+
+  const signedDocs = await withSignedDocuments(allDocs);
+  let cursor = 0;
+  return applications.map((app) => {
+    const count = app.documents?.length || 0;
+    if (count === 0) return app;
+    const docsSlice = signedDocs.slice(cursor, cursor + count);
+    cursor += count;
+    return { ...app, documents: docsSlice };
+  });
 }
 
 async function requestSOPAI<T>(body: Record<string, unknown>): Promise<T | null> {
@@ -87,6 +150,7 @@ export const scholarshipsService = {
     degreeLevel?: string;
     fundingType?: string;
     search?: string;
+    limit?: number;
   }): Promise<Scholarship[]> {
     const searchTerm = filters?.search?.trim();
 
@@ -128,12 +192,12 @@ export const scholarshipsService = {
 
       const ordered = query.order('created_at', { ascending: false });
       const { data, error } = await (typeof (ordered as any)?.limit === 'function'
-        ? (ordered as any).limit(100)
+        ? (ordered as any).limit(filters?.limit ?? 100)
         : ordered);
       if (error) throw error;
 
-      // Save to local offline cache if this was a general list fetch (no search filter)
-      if (!searchTerm && (!filters?.fundingType && !filters?.degreeLevel) && data && Array.isArray(data)) {
+      // Save to local offline cache if this was a general list fetch (no search/limit filter)
+      if (!searchTerm && !filters?.limit && (!filters?.fundingType && !filters?.degreeLevel) && data && Array.isArray(data)) {
         AsyncStorage.setItem(SCHOLARSHIPS_CACHE_KEY, JSON.stringify(data)).catch(() => { });
       }
 
@@ -283,13 +347,16 @@ export const scholarshipsService = {
   },
 
   async getStudentApplications(studentId: string): Promise<Application[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('applications')
       .select('*, scholarship:scholarships(*), consultant:users!applications_consultant_id_fkey(*), documents(*)')
       .eq('student_id', studentId)
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
     if (error) throw error;
-    return Promise.all((data as Application[]).map(withSignedApplicationDocuments));
+    return withSignedApplicationListDocuments(data as Application[]);
   },
 
   async getApplicationById(id: string): Promise<Application> {
@@ -330,12 +397,28 @@ export const scholarshipsService = {
             .eq('document_type', params.documentType);
 
           if (existingDocs && existingDocs.length > 0) {
-            for (const existing of existingDocs) {
-              if (existing.file_path && existing.file_path !== 'cloud_link') {
-                await supabase.storage.from('documents').remove([existing.file_path]).catch(() => { });
+            const pathsToRemove = existingDocs
+              .map((doc: any) => doc.file_path)
+              .filter((p: any): p is string => Boolean(p && p !== 'cloud_link'));
+            if (pathsToRemove.length > 0) {
+              const storageBucket = supabase.storage.from('documents') as any;
+              if (typeof storageBucket?.remove === 'function') {
+                await storageBucket.remove(pathsToRemove).catch(() => { });
               }
+            }
+            const idsToDelete = existingDocs
+              .map((doc: any) => doc.id)
+              .filter(Boolean);
+            if (idsToDelete.length > 0) {
               try {
-                await supabase.from('documents').delete().eq('id', existing.id);
+                const delQuery = supabase.from('documents').delete() as any;
+                if (typeof delQuery?.in === 'function') {
+                  await delQuery.in('id', idsToDelete);
+                } else if (typeof delQuery?.eq === 'function') {
+                  for (const docId of idsToDelete) {
+                    await delQuery.eq('id', docId);
+                  }
+                }
               } catch { }
             }
           }
@@ -418,13 +501,16 @@ export const scholarshipsService = {
   },
 
   async getUserDocuments(userId: string): Promise<Document[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('documents')
       .select('*')
       .eq('user_id', userId)
       .order('uploaded_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(100)
+      : ordered);
     if (error) throw error;
-    return Promise.all((data as Document[]).map(withSignedDocumentUrl));
+    return withSignedDocuments(data as Document[]);
   },
 
   async pickDocument(): Promise<DocumentPicker.DocumentPickerResult> {
@@ -577,10 +663,15 @@ export const scholarshipsService = {
       if (!user) return [];
 
       let scholarships: Scholarship[] = [];
-      const { data, error } = await supabase
+      const recQuery = supabase
         .from('scholarships')
-        .select('*')
+        .select(
+          'id, name, organization, country, country_flag, degree_levels, funding_type, funding_details, deadline, fields_of_study, min_gpa, min_gpa_max, image_url, is_active, source_status, verified_at, created_at, eligible_nationalities_mode, eligible_countries, eligible_regions, broad_field, specific_field, related_fields, gpa_requirement_type, work_exp_required, work_exp_min_years, english_test_required, requires_ielts, ielts_min, accepts_english_medium, english_medium_accepted, tuition_coverage, stipend_provided, application_status, target_departments'
+        )
         .eq('is_active', true);
+      const { data, error } = await (typeof (recQuery as any)?.limit === 'function'
+        ? (recQuery as any).limit(200)
+        : recQuery);
 
       if (error) {
         throw error;
@@ -730,19 +821,21 @@ ${name}`;
    * Unified query to fetch user application history.
    */
   async getUserApplications(userId: string): Promise<Application[]> {
-    const { data, error } = await supabase
+    const ordered = supabase
       .from('applications')
       .select('*, scholarship:scholarships(*), documents(*)')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
+    const { data, error } = await (typeof (ordered as any)?.limit === 'function'
+      ? (ordered as any).limit(50)
+      : ordered);
 
     if (error) {
       console.error('Error fetching user applications:', error.message);
       return [];
     }
 
-    const applications = data as Application[];
-    return Promise.all(applications.map(withSignedApplicationDocuments));
+    return withSignedApplicationListDocuments(data as Application[]);
   },
 
   /**

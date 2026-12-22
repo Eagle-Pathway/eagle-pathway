@@ -15,28 +15,10 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
-
-  const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
 
   // Protected Dashboard Routes
-  const isProtectedPath = 
+  const isProtectedPath =
     pathname === '/' ||
     pathname.startsWith('/overview') ||
     pathname.startsWith('/finance') ||
@@ -55,6 +37,36 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/resources') ||
     pathname.startsWith('/services') ||
     pathname.startsWith('/settings');
+
+  // Skip Supabase Auth round-trip when no Supabase auth cookie exists
+  const hasAuthCookie = request.cookies.getAll().some((cookie) => cookie.name.startsWith('sb-'));
+  if (!hasAuthCookie) {
+    if (isProtectedPath) {
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('redirect', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    return response;
+  }
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({
+          request,
+        });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
+
+  const { data: { user } } = await supabase.auth.getUser();
 
   // 1. If user is unauthenticated and attempting to access a protected route, redirect to /login at the edge
   if (isProtectedPath && !user) {

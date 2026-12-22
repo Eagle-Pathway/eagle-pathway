@@ -76,7 +76,8 @@ export default function TutorActivationScreen() {
           .select('id, method, amount, transaction_id, status, verification_status, admin_notes, created_at')
           .eq('user_id', user.id)
           .eq('payment_type', 'tutor_listing')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .limit(20),
       ]);
 
       setTutor(tutorRow || null);
@@ -98,36 +99,44 @@ export default function TutorActivationScreen() {
 
   useEffect(() => {
     if (!user?.id) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        loadState(true);
+      }, 400);
+    };
+
     const channel = supabase
       .channel(`mobile-tutor-activation-${user.id}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tutors', filter: `user_id=eq.${user.id}` },
-        () => {
-          loadState(true);
-          loadProfile().catch(() => {});
-        }
+        scheduleRefresh
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'payments', filter: `user_id=eq.${user.id}` },
-        () => {
-          loadState(true);
+        (payload: any) => {
+          const pType = payload?.new?.payment_type || payload?.old?.payment_type;
+          if (!pType || pType === 'tutor_listing') {
+            scheduleRefresh();
+          }
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tutor_applications', filter: `tutor_id=eq.${user.id}` },
-        () => {
-          loadState(true);
-        }
+        scheduleRefresh
       )
       .subscribe();
 
     return () => {
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [user?.id, loadState, loadProfile]);
+  }, [user?.id, loadState]);
 
   const missingProfileFields = getTutorMissingFields(user as any, tutorApp, tutor);
   const latestPayment = payments[0] || null;
