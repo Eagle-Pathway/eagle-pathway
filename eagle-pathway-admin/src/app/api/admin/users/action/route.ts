@@ -57,12 +57,36 @@ export async function POST(req: NextRequest) {
         const cityFilter = String(body.cityFilter || 'all');
         const statusFilter = String(body.statusFilter || 'all');
 
-        const allowedRoles = new Set(['student', 'parent', 'tutor', 'company', 'admin', 'archived']);
+        const allowedRoles = new Set(['student', 'parent', 'tutor', 'company', 'admin']);
         const validRoleFilter = allowedRoles.has(roleFilter) ? roleFilter : 'all';
 
-        const [authUsers, summaryRes] = await Promise.all([
+        const [
+          authUsers,
+          totalUsersRes,
+          studentsCountRes,
+          tutorsCountRes,
+          citiesRes,
+        ] = await Promise.all([
           fetchAllAuthUsers(),
-          supabaseAdmin.from('users').select('id, role, roles, active_role, city').limit(5000),
+          supabaseAdmin
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .or('is_archived.is.null,is_archived.eq.false'),
+          supabaseAdmin
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .or('is_archived.is.null,is_archived.eq.false')
+            .eq('role', 'student'),
+          supabaseAdmin
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .or('is_archived.is.null,is_archived.eq.false')
+            .eq('role', 'tutor'),
+          supabaseAdmin
+            .from('users')
+            .select('city')
+            .not('city', 'is', null)
+            .limit(1000),
         ]);
 
         const authUserMap = new Map<string, any>();
@@ -77,37 +101,17 @@ export async function POST(req: NextRequest) {
           else if (isBanned) suspendedIds.push(au.id);
         }
 
-        const deletedSet = new Set(deletedAuthIds);
-        const suspendedSet = new Set(suspendedIds);
-        const summaryRows = summaryRes.data || [];
-
-        let totalUsersCount = 0;
-        let totalStudentsCount = 0;
-        let totalTutorsCount = 0;
-        let totalSuspendedCount = 0;
         const citySet = new Set<string>();
-
-        for (const row of summaryRows) {
+        for (const row of citiesRes.data || []) {
           if (row.city) citySet.add(row.city);
-          const isDel = row.role === 'archived' || deletedSet.has(row.id);
-          if (isDel) continue;
-          totalUsersCount += 1;
-          const effRole =
-            row.role ||
-            row.active_role ||
-            (Array.isArray(row.roles) && row.roles[0]) ||
-            'student';
-          if (effRole === 'student') totalStudentsCount += 1;
-          else if (effRole === 'tutor') totalTutorsCount += 1;
-          if (suspendedSet.has(row.id)) totalSuspendedCount += 1;
         }
 
         const cities = Array.from(citySet).sort();
         const summary = {
-          totalUsersCount,
-          totalStudentsCount,
-          totalTutorsCount,
-          totalSuspendedCount,
+          totalUsersCount: Math.max(0, (totalUsersRes.count ?? 0) - deletedAuthIds.length),
+          totalStudentsCount: studentsCountRes.count ?? 0,
+          totalTutorsCount: tutorsCountRes.count ?? 0,
+          totalSuspendedCount: suspendedIds.length,
         };
 
         if (statusFilter === 'suspended' && suspendedIds.length === 0) {
@@ -141,20 +145,22 @@ export async function POST(req: NextRequest) {
 
         if (statusFilter === 'deleted') {
           if (deletedAuthIds.length > 0 && deletedAuthIds.length <= 200) {
-            query = query.or(`role.eq.archived,id.in.(${deletedAuthIds.join(',')})`);
+            query = query.or(`is_archived.eq.true,active_role.eq.archived,id.in.(${deletedAuthIds.join(',')})`);
           } else {
-            query = query.eq('role', 'archived');
+            query = query.or('is_archived.eq.true,active_role.eq.archived');
           }
         } else if (statusFilter === 'suspended') {
-          query = query.in('id', suspendedIds.slice(0, 200)).neq('role', 'archived');
+          query = query
+            .in('id', suspendedIds.slice(0, 200))
+            .or('is_archived.is.null,is_archived.eq.false');
         } else if (statusFilter === 'active') {
-          query = query.neq('role', 'archived');
+          query = query.or('is_archived.is.null,is_archived.eq.false');
           const excludeIds = [...deletedAuthIds, ...suspendedIds].slice(0, 200);
           if (excludeIds.length > 0) {
             query = query.not('id', 'in', `(${excludeIds.join(',')})`);
           }
         } else {
-          query = query.neq('role', 'archived');
+          query = query.or('is_archived.is.null,is_archived.eq.false');
           if (deletedAuthIds.length > 0 && deletedAuthIds.length <= 200) {
             query = query.not('id', 'in', `(${deletedAuthIds.join(',')})`);
           }

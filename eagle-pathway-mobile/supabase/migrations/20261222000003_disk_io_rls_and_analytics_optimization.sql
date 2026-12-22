@@ -932,7 +932,7 @@ BEGIN
 
   SELECT
     COUNT(*),
-    COUNT(*) FILTER (WHERE status IN ('submitted', 'under_review', 'interview'))
+    COUNT(*) FILTER (WHERE status::text IN ('submitted', 'under_review', 'interview'))
   INTO v_total_applications, v_applications_pending
   FROM public.applications;
 
@@ -950,17 +950,17 @@ BEGIN
   END IF;
 
   SELECT
-    COUNT(*) FILTER (WHERE status = 'pending'),
+    COUNT(*) FILTER (WHERE status::text = 'pending'),
     COUNT(*)
   INTO v_pending_docs, v_total_docs
   FROM public.documents;
 
   SELECT COUNT(*) INTO v_pending_payments
   FROM public.payments
-  WHERE status = 'pending';
+  WHERE status::text = 'pending';
 
   IF to_regclass('public.service_requests') IS NOT NULL THEN
-    EXECUTE 'SELECT COUNT(*) FROM public.service_requests WHERE status = ''pending'''
+    EXECUTE 'SELECT COUNT(*) FROM public.service_requests WHERE status::text = ''pending'''
     INTO v_pending_services;
   ELSE
     v_pending_services := 0;
@@ -971,7 +971,7 @@ BEGIN
   apps_filtered AS (
     SELECT
       ((a.created_at AT TIME ZONE 'UTC') + v_tz_interval)::date AS local_day,
-      LOWER(COALESCE(a.status, '')) AS st
+      LOWER(COALESCE(a.status::text, '')) AS st
     FROM public.applications a
     WHERE a.created_at IS NOT NULL
       AND (v_filter_start IS NULL OR a.created_at >= v_filter_start)
@@ -1076,7 +1076,7 @@ BEGIN
       ((d.uploaded_at AT TIME ZONE 'UTC') + v_tz_interval)::date AS local_day,
       COUNT(*)::BIGINT AS ops_docs
     FROM public.documents d
-    WHERE d.status = 'pending'
+    WHERE d.status::text = 'pending'
       AND d.uploaded_at IS NOT NULL
       AND (v_filter_start IS NULL OR d.uploaded_at >= v_filter_start)
     GROUP BY 1
@@ -1086,7 +1086,7 @@ BEGIN
       ((p.created_at AT TIME ZONE 'UTC') + v_tz_interval)::date AS local_day,
       COUNT(*)::BIGINT AS ops_payments
     FROM public.payments p
-    WHERE p.status = 'pending'
+    WHERE p.status::text = 'pending'
       AND p.created_at IS NOT NULL
       AND (v_filter_start IS NULL OR p.created_at >= v_filter_start)
     GROUP BY 1

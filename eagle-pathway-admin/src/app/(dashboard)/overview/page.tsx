@@ -682,7 +682,13 @@ export default function OverviewPage() {
         pendingServices: Number(summary.pending_services) || 0,
       });
     } catch (err: unknown) {
-      console.error('Error fetching live dashboard metrics:', err);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+          ? String((err as { message?: unknown }).message)
+          : String(err);
+      console.error('Error fetching live dashboard metrics:', msg || err);
     } finally {
       setLoading(false);
       setIsRefreshing(false);
