@@ -207,7 +207,7 @@ export function ScholarshipDetailScreen() {
         </View>
       </View>
 
-      <ScrollView style={{ backgroundColor: Colors.bg }} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView style={{ backgroundColor: Colors.bg }} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, Spacing.md) + 88 }}>
         <View style={[CommonStyles.card, { marginTop: Spacing.lg }]}>
           {/* Trust Verification Badge */}
           <View style={[sdStyles.section, { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderBottomWidth: 1 }]}>
@@ -296,7 +296,12 @@ export function ScholarshipDetailScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={sdStyles.eligLabel}>Study Destination</Text>
-                <Text style={sdStyles.eligDetail}>{scholarship.country_flag} {scholarship.country} {scholarship.intake_period ? `• Intake: ${scholarship.intake_period}` : ''}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+                  <Ionicons name="globe-outline" size={13} color={Colors.textSecondary} />
+                  <Text style={[sdStyles.eligDetail, { marginTop: 0, flex: 1 }]}>
+                    {scholarship.country}{scholarship.intake_period ? ` • Intake: ${scholarship.intake_period}` : ''}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
@@ -420,7 +425,7 @@ export function ScholarshipDetailScreen() {
                 style={sdStyles.linkButton} 
                 onPress={() => Linking.openURL(scholarship.website_url!).catch(() => showError('Could not open this link.', 'Notice'))}
               >
-                <Ionicons name="globe-outline" size={18} color={Colors.white} style={{ marginRight: 6 }} />
+                <Ionicons name="globe-outline" size={18} color={Colors.blue} />
                 <Text style={sdStyles.linkButtonText}>Open Official Link</Text>
               </ScaleBounce>
               <Text style={sdStyles.linkSubtext}>Visit the university's portal for raw details and official forms.</Text>
@@ -431,7 +436,10 @@ export function ScholarshipDetailScreen() {
             <Text style={sdStyles.sectionTitle}>Benefits</Text>
             {Object.entries(scholarship.benefits).map(([k, v]) => (
               <View key={k} style={sdStyles.benefitRow}>
-                <Text style={sdStyles.benefitLabel}>{k}</Text>
+                <View style={sdStyles.benefitLabelWrap}>
+                  <Ionicons name="checkmark-circle" size={14} color={Colors.green} />
+                  <Text style={sdStyles.benefitLabel}>{k}</Text>
+                </View>
                 <Text style={sdStyles.benefitValue}>{renderLinkedText(v)}</Text>
               </View>
             ))}
@@ -492,7 +500,7 @@ export function ScholarshipDetailScreen() {
               style={[sdStyles.storiesBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }]}
               onPress={() => router.push({ pathname: '/success-stories', params: { scholarshipName: scholarship.name } })}
             >
-              <Ionicons name="trophy-outline" size={18} color={Colors.blue} />
+              <Ionicons name="trophy-outline" size={18} color={Colors.goldDark} />
               <Text style={sdStyles.storiesBtnText}>Read success stories</Text>
             </ScaleBounce>
             <Text style={sdStyles.linkSubtext}>See how past Eagle Pathway students won this scholarship.</Text>
@@ -570,9 +578,10 @@ const sdStyles = StyleSheet.create({
   section: { padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.border },
   sectionTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.textSecondary, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: Spacing.md },
   bodyText: { fontSize: Typography.md, color: Colors.text, lineHeight: 22 },
-  benefitRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.grayLight },
-  benefitLabel: { fontSize: Typography.base, color: Colors.textSecondary },
-  benefitValue: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text },
+  benefitRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: Spacing.sm, paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.grayLight },
+  benefitLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '45%', flexShrink: 0 },
+  benefitLabel: { fontSize: Typography.base, color: Colors.textSecondary, flexShrink: 1 },
+  benefitValue: { flex: 1, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, textAlign: 'right', lineHeight: 20 },
   eligHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md },
   eligChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
   eligChipText: { fontSize: Typography.xs, fontWeight: Typography.bold },
@@ -591,7 +600,7 @@ const sdStyles = StyleSheet.create({
   successNum: { fontSize: Typography['5xl'], fontWeight: Typography.bold, color: '#7a5c1e', marginBottom: 4 },
   successText: { fontSize: Typography.base, color: '#9a7230', lineHeight: 20 },
   bottomBar: { padding: Spacing.lg, backgroundColor: Colors.card, borderTopWidth: 1, borderTopColor: Colors.border, flexDirection: 'row', gap: Spacing.sm },
-  linkButton: { backgroundColor: Colors.blueLight, padding: Spacing.md, borderRadius: Radius.md, alignItems: 'center', borderWidth: 1, borderColor: Colors.blue, marginBottom: Spacing.xs },
+  linkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: Colors.blueLight, padding: Spacing.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.blue, marginBottom: Spacing.xs },
   linkButtonText: { color: Colors.blue, fontWeight: 'bold', fontSize: Typography.md },
   sourceStatus: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full, marginBottom: Spacing.sm },
   sourceStatusText: { fontSize: Typography.xs, fontWeight: Typography.bold },

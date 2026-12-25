@@ -318,7 +318,7 @@ export default function CompanyVacanciesScreen({ hideBack = false }: CompanyVaca
   });
 
   return (
-    <SafeAreaView style={CommonStyles.screenBg} edges={['top']}>
+    <SafeAreaView style={CommonStyles.screenBg} edges={hideBack ? ['top'] : ['top', 'bottom']}>
       <View style={s.header}>
         {!hideBack && (
           <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>

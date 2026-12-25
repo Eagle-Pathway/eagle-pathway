@@ -146,6 +146,15 @@ export function OnboardingScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+            <View style={s.infoCard}>
+              <View style={s.infoCardHeader}>
+                <Ionicons name="sparkles-outline" size={18} color={Colors.blue} />
+                <Text style={s.infoCardTitle}>Tailored Matching</Text>
+              </View>
+              <Text style={s.infoCardBody}>
+                We filter scholarships, deadlines, and tutor recommendations to match your current academic stage so you only see opportunities you can actually apply for.
+              </Text>
+            </View>
           </View>
         )}
 
@@ -198,6 +207,15 @@ export function OnboardingScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+            <View style={s.infoCard}>
+              <View style={s.infoCardHeader}>
+                <Ionicons name="shield-checkmark-outline" size={18} color={Colors.blue} />
+                <Text style={s.infoCardTitle}>Automatic Scale Conversion</Text>
+              </View>
+              <Text style={s.infoCardBody}>
+                Whether your transcript is out of 4.0, 5.0, 100%, or EUEE points, we normalize it automatically to check minimum scholarship requirements. Your score stays private.
+              </Text>
+            </View>
           </View>
         )}
 
@@ -248,6 +266,15 @@ export function OnboardingScreen() {
               </View>
               <Ionicons name={englishMedium ? 'checkbox' : 'square-outline'} size={24} color={englishMedium ? Colors.blue : Colors.textSecondary} />
             </TouchableOpacity>
+            <View style={s.infoCard}>
+              <View style={s.infoCardHeader}>
+                <Ionicons name="school-outline" size={18} color={Colors.blue} />
+                <Text style={s.infoCardTitle}>No IELTS Yet?</Text>
+              </View>
+              <Text style={s.infoCardBody}>
+                Many universities and scholarship programs waive IELTS/TOEFL if you provide an English-medium instruction letter from your school or university.
+              </Text>
+            </View>
           </View>
         )}
       </KeyboardAwareScreen>
@@ -302,5 +329,29 @@ const s = StyleSheet.create({
   nextBtnText: { color: Colors.white, fontWeight: Typography.bold, fontSize: Typography.md },
   showMoreBtn: { marginTop: Spacing.md, paddingVertical: Spacing.xs, alignSelf: 'flex-start' },
   showMoreText: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.blue },
+  infoCard: {
+    marginTop: Spacing.xl,
+    backgroundColor: Colors.blueLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  infoCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  infoCardTitle: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+    color: Colors.blueDark,
+  },
+  infoCardBody: {
+    fontSize: Typography.sm,
+    color: Colors.textSecondary,
+    lineHeight: 20,
+  },
 });
 

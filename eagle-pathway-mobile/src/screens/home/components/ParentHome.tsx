@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Avatar, SectionTitle, Skeleton, ScaleBounce } from '@/components/common';
 import { User, Application, Booking, Tutor } from '@/types';
-import { getFlagEmoji } from '@eagle-pathway/shared';
 import { tutorsService } from '@/services/tutors';
 
 interface ParentHomeProps {
@@ -395,26 +394,8 @@ export const ParentHome: React.FC<ParentHomeProps> = ({
                   style={styles.sessionCard}
                   onPress={() => router.push('/progress')}
                 >
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, padding: 4 }}>
-                    {(() => {
-                      const flag = getFlagEmoji(app.scholarship?.country_flag);
-                      const isWord = /[a-zA-Z]/.test(flag);
-                      return (
-                        <Text 
-                          numberOfLines={1} 
-                          adjustsFontSizeToFit 
-                          minimumFontScale={0.5} 
-                          style={{ 
-                            fontSize: isWord ? 9 : 22, 
-                            fontWeight: isWord ? 'bold' : 'normal', 
-                            textAlign: 'center', 
-                            color: Colors.text 
-                          }}
-                        >
-                          {flag}
-                        </Text>
-                      );
-                    })()}
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.blueLight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border }}>
+                    <Ionicons name="school-outline" size={20} color={Colors.blue} />
                   </View>
                   <View style={{ flex: 1, marginLeft: Spacing.md }}>
                     <Text style={styles.sessionName}>{app.scholarship?.name}</Text>

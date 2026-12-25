@@ -233,7 +233,11 @@ export default function TutorProfileScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.infoLabel}>{row.label}</Text>
-                <Text style={styles.infoValue}>{row.value}</Text>
+                {typeof row.value === 'string' ? (
+                  <Text style={styles.infoValue}>{row.value}</Text>
+                ) : (
+                  <View style={{ marginTop: 2 }}>{row.value}</View>
+                )}
               </View>
             </View>
           ))}
@@ -377,22 +381,23 @@ const styles = StyleSheet.create({
   reviewDate: { fontSize: Typography.xs, color: '#94A3B8' },
   reviewText: { fontSize: Typography.xs, color: '#475569', lineHeight: 18 },
   chatBtn: {
-    width: 48, 
-    height: 48,
-    backgroundColor: '#EFF6FF', 
+    width: 44,
+    height: 44,
+    backgroundColor: '#EFF6FF',
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#BFDBFE',
-    marginRight: Spacing.xs,
   },
-  bottomBar: { 
-    padding: Spacing.lg, 
-    backgroundColor: '#FFFFFF', 
-    borderTopWidth: 1, 
-    borderTopColor: '#E2E8F0', 
-    flexDirection: 'row', 
+  bottomBar: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.sm,
   },
 });

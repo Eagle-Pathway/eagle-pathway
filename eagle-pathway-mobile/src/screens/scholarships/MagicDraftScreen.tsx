@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Linking,
+  View, Text, TouchableOpacity, StyleSheet, TextInput, Linking,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Button } from '@/components/common';
+import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { scholarshipsService } from '@/services/scholarships';
 import { useAuthStore } from '@/store/authStore';
 import { useScholarshipStore } from '@/store/scholarshipStore';
@@ -62,10 +63,11 @@ export function MagicDraftScreen() {
         <TouchableOpacity style={magicStyles.backBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={20} color={Colors.text} />
         </TouchableOpacity>
-        <Text style={magicStyles.title}>Eagle AI Magic Draft</Text>
+        <Text style={magicStyles.title} numberOfLines={1}>Eagle AI Magic Draft</Text>
+        <View style={{ width: 38 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: Spacing.xl, paddingBottom: 140 }}>
+      <KeyboardAwareScreen contentContainerStyle={{ padding: Spacing.xl, paddingBottom: 140 }}>
         {!draft ? (
           <View>
             {/* Mode Switcher */}
@@ -257,15 +259,15 @@ export function MagicDraftScreen() {
             />
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScreen>
     </SafeAreaView>
   );
 }
 
 const magicStyles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.xl, backgroundColor: Colors.card, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  backBtn: { width: 36, height: 36, backgroundColor: Colors.grayLight, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text },
+  backBtn: { width: 38, height: 38, backgroundColor: Colors.grayLight, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text, textAlign: 'center' },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
   aiCircle: { width: 100, height: 100, borderRadius: 50, backgroundColor: Colors.blueLight, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xl },
   emptyTitle: { fontSize: Typography['3xl'], fontWeight: Typography.bold, color: Colors.text, textAlign: 'center' },

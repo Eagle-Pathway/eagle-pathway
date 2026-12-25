@@ -227,16 +227,13 @@ export default function TutorsScreen() {
           activeOpacity={0.88}
         >
           <View style={styles.customBannerIcon}>
-            <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+            <Ionicons name="sparkles" size={16} color="#FFFFFF" />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.customBannerTitle}>Need a Private Tutor?</Text>
-            <Text style={styles.customBannerSub}>Post your student's needs in 60s &amp; match with top tutors.</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.customBannerTitle} numberOfLines={1}>Hire Tutor</Text>
+            <Text style={styles.customBannerSub} numberOfLines={1}>1-on-1 match</Text>
           </View>
-          <View style={styles.customBannerBtn}>
-            <Text style={styles.customBannerBtnText}>Hire Tutor</Text>
-            <Ionicons name="arrow-forward" size={11} color="#2563EB" />
-          </View>
+          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.7)" />
         </TouchableOpacity>
 
         {/* Educator / Tutor Application Banner */}
@@ -246,16 +243,13 @@ export default function TutorsScreen() {
           activeOpacity={0.88}
         >
           <View style={styles.teachBannerIcon}>
-            <Ionicons name="school" size={18} color="#059669" />
+            <Ionicons name="school" size={16} color="#059669" />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.teachBannerTitle}>Want to Teach? Become a Tutor</Text>
-            <Text style={styles.teachBannerSub}>Join Eagle Pathway to teach 1-on-1 and earn top hourly rates.</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.teachBannerTitle} numberOfLines={1}>Teach</Text>
+            <Text style={styles.teachBannerSub} numberOfLines={1}>Apply as tutor</Text>
           </View>
-          <View style={styles.teachBannerBtn}>
-            <Text style={styles.teachBannerBtnText}>Apply</Text>
-            <Ionicons name="arrow-forward" size={11} color="#059669" />
-          </View>
+          <Ionicons name="chevron-forward" size={14} color="#059669" />
         </TouchableOpacity>
       </View>
       )}
@@ -376,7 +370,7 @@ function TutorCard({ tutor, isCompany }: { tutor: Tutor; isCompany?: boolean }) 
             </Text>
           </View>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
+        <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
           <Text style={styles.price}>
             {tutor.hourly_rate ? `ETB ${tutor.hourly_rate}` : 'Negotiable'}
           </Text>
@@ -490,36 +484,39 @@ const styles = StyleSheet.create({
   chipTextActive: { color: '#2563EB', fontWeight: Typography.bold },
 
   bannersContainer: {
+    flexDirection: 'row',
     marginHorizontal: Spacing.xl,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
     gap: Spacing.sm,
   },
   customBanner: {
+    flex: 1,
     backgroundColor: '#0D2051',
-    borderRadius: Radius.xl,
-    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.xs,
     borderWidth: 1,
     borderColor: 'rgba(201, 168, 76, 0.35)',
   },
   customBannerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   customBannerTitle: {
     color: '#FFFFFF',
-    fontSize: Typography.sm,
+    fontSize: Typography.xs,
     fontWeight: Typography.bold,
   },
   customBannerSub: {
     color: 'rgba(255,255,255,0.7)',
-    fontSize: 11,
+    fontSize: 10,
     marginTop: 1,
   },
   customBannerBtn: {
@@ -537,31 +534,33 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
   },
   teachBanner: {
+    flex: 1,
     backgroundColor: '#F0FDF4',
-    borderRadius: Radius.xl,
-    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.xs,
     borderWidth: 1,
     borderColor: '#BBF7D0',
   },
   teachBannerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   teachBannerTitle: {
     color: '#166534',
-    fontSize: Typography.sm,
+    fontSize: Typography.xs,
     fontWeight: Typography.bold,
   },
   teachBannerSub: {
     color: '#15803D',
-    fontSize: 11,
+    fontSize: 10,
     marginTop: 1,
   },
   teachBannerBtn: {
@@ -594,8 +593,8 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tutorTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, marginBottom: Spacing.sm },
-  tutorInfo: { flex: 1 },
-  tutorName: { fontSize: Typography.base, fontWeight: Typography.bold, color: '#0F172A' },
+  tutorInfo: { flex: 1, minWidth: 0 },
+  tutorName: { fontSize: Typography.base, fontWeight: Typography.bold, color: '#0F172A', flexShrink: 1 },
   tutorSubject: { fontSize: Typography.xs, color: '#64748B', marginTop: 2 },
   tutorBio: { fontSize: Typography.xs, color: '#64748B', lineHeight: 18, marginBottom: Spacing.sm },
   rating: { fontSize: Typography.xs, fontWeight: Typography.bold, color: '#D97706' },

@@ -40,6 +40,7 @@ export default function ScholarshipsScreen({ hideBack = false }: { hideBack?: bo
   const [search, setSearch] = useState('');
   const [selectedFilters, setSelectedFilters] = useState<string[]>(['All']);
   const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [showFilters, setShowFilters] = useState(true);
   const [error, setError] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
@@ -125,22 +126,26 @@ export default function ScholarshipsScreen({ hideBack = false }: { hideBack?: bo
   return (
     <SafeAreaView style={CommonStyles.screenBg} edges={hideBack ? ['bottom'] : ['top', 'bottom']}>
       <View style={styles.hero}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.sm }}>
-          <TouchableOpacity 
-            style={{ width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 10, alignItems: 'center', justifyContent: 'center' }} 
-            onPress={() => {
-              if (showSavedOnly) {
-                setShowSavedOnly(false);
-              } else if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/(tabs)/home');
-              }
-            }}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="arrow-back" size={20} color={Colors.white} />
-          </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: hideBack ? 'flex-end' : 'space-between', marginBottom: Spacing.sm }}>
+          {!hideBack && (
+            <TouchableOpacity 
+              style={{ width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 10, alignItems: 'center', justifyContent: 'center' }} 
+              onPress={() => {
+                if (showSavedOnly) {
+                  setShowSavedOnly(false);
+                } else if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(tabs)/home');
+                }
+              }}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <Ionicons name="arrow-back" size={20} color={Colors.white} />
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity 
             style={[
@@ -166,7 +171,13 @@ export default function ScholarshipsScreen({ hideBack = false }: { hideBack?: bo
               <Text style={styles.heroSub}>{filtered.length} opportunities available</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.filterIconBtn} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={[styles.filterIconBtn, showFilters && { backgroundColor: 'rgba(255,255,255,0.24)', borderColor: 'rgba(255,255,255,0.4)' }]}
+            onPress={() => setShowFilters(prev => !prev)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle degree filters"
+          >
             <Ionicons name="options-outline" size={18} color={Colors.white} />
           </TouchableOpacity>
         </View>
@@ -180,26 +191,28 @@ export default function ScholarshipsScreen({ hideBack = false }: { hideBack?: bo
             placeholderTextColor="rgba(255,255,255,0.5)"
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: Spacing.md }} contentContainerStyle={{ gap: Spacing.sm }}>
-          {DEGREE_FILTERS.map(f => {
-            const isActive = selectedFilters.includes(f);
-            return (
-              <TouchableOpacity
-                key={f}
-                style={[styles.filterChip, isActive && styles.filterChipActive]}
-                onPress={() => toggleFilter(f)}
-                activeOpacity={0.8}
-              >
-                {isActive && f !== 'All' && (
-                  <Ionicons name="checkmark" size={12} color={Colors.white} style={{ marginRight: 4 }} />
-                )}
-                <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                  {f}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {showFilters && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: Spacing.md }} contentContainerStyle={{ gap: Spacing.sm }}>
+            {DEGREE_FILTERS.map(f => {
+              const isActive = selectedFilters.includes(f);
+              return (
+                <TouchableOpacity
+                  key={f}
+                  style={[styles.filterChip, isActive && styles.filterChipActive]}
+                  onPress={() => toggleFilter(f)}
+                  activeOpacity={0.8}
+                >
+                  {isActive && f !== 'All' && (
+                    <Ionicons name="checkmark" size={12} color={Colors.white} style={{ marginRight: 4 }} />
+                  )}
+                  <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
+                    {f}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       {isLoadingScholarships ? (

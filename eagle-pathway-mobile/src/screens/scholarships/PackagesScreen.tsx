@@ -82,7 +82,7 @@ export function PackagesScreen() {
               {pkg.excluded.map(f => (
                 <View key={f} style={pkgStyles.featureRow}>
                   <View style={[pkgStyles.featureIconCircle, { backgroundColor: Colors.grayLight }]}>
-                    <Text style={{ color: Colors.textSecondary, fontSize: 10 }}>×</Text>
+                    <Ionicons name="close" size={12} color={Colors.textSecondary} />
                   </View>
                   <Text style={[pkgStyles.featureText, { color: Colors.textSecondary }]}>{f}</Text>
                 </View>

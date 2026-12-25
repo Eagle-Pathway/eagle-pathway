@@ -275,7 +275,7 @@ export function JobApplicationScreen() {
           <Ionicons name="arrow-back" size={20} color={Colors.text} />
         </TouchableOpacity>
         <Text style={profStyles.headerTitle}>{jobId ? 'Apply for Job' : 'Tutor Application'}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 38 }} />
       </View>
 
       <View style={profStyles.stepIndicator}>
@@ -297,7 +297,7 @@ export function JobApplicationScreen() {
 
       <ProgressBar progress={(step / 3) * 100} color={Colors.blue} height={3} />
 
-      <ScrollView contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 120 }}>
+      <KeyboardAwareScreen contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 120 }}>
         {step === 1 && (
           <View>
             <Text style={profStyles.sectionTitle}>Step 1: {jobId ? 'Review Your Information' : 'Your Information'}</Text>
@@ -402,7 +402,7 @@ export function JobApplicationScreen() {
             </TouchableOpacity>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScreen>
 
       <View style={[profStyles.bottomBar, { paddingBottom: Math.max(insets.bottom, Spacing.lg) }]}>
         {step > 1 && (
@@ -475,7 +475,7 @@ function DocUploader({ label, file, existingUrl, onPick, uploading }: {
 
 const profStyles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: Colors.grayLight, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: Typography['2xl'], color: Colors.blue },
   headerTitle: { fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text },
   stepIndicator: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.lg, gap: Spacing['2xl'] },

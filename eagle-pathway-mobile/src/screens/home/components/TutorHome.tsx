@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, RefreshControl, TouchableOpacity,
-  Modal, TextInput, ActivityIndicator, StyleSheet
+  Modal, TextInput, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { toast } from '@/utils/toast';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { format } from 'date-fns';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +12,6 @@ import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme
 import { Avatar, Skeleton, ScaleBounce } from '@/components/common';
 import { User, Booking, Tutor, PayoutRequest, BookingStatus, Scholarship } from '@/types';
 import {
-  getFlagEmoji,
   getTutorActivationDisplayState,
   getTutorMissingFields,
   isTutorListingActive,
@@ -92,6 +91,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
   submitPayoutRequest,
   loading,
 }) => {
+  const insets = useSafeAreaInsets();
   const [isPayoutModalVisible, setIsPayoutModalVisible] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [topScholarships, setTopScholarships] = useState<Scholarship[]>([]);
@@ -555,10 +555,6 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
               {topScholarships.map(s => {
-                const flag = getFlagEmoji(s.country_flag);
-                const isWord = /[a-zA-Z]/.test(flag);
-                const countryDisplay = isWord ? (s.country || 'Global') : `${flag} ${s.country || ''}`.trim();
-
                 return (
                   <ScaleBounce
                     key={s.id}
@@ -569,7 +565,7 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
                       <View style={styles.countryPill}>
                         <Ionicons name="globe-outline" size={12} color="#2563EB" />
                         <Text style={styles.countryPillText} numberOfLines={1}>
-                          {countryDisplay || 'Global'}
+                          {s.country || 'Global'}
                         </Text>
                       </View>
                       <View style={styles.matchScoreBadge}>
@@ -734,8 +730,11 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
         transparent={true}
         onRequestClose={() => setIsPayoutModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, Spacing.xl) }]}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Request Payout</Text>
@@ -746,59 +745,65 @@ export const TutorHome: React.FC<TutorHomeProps> = ({
               </TouchableOpacity>
             </View>
 
-            <View style={styles.balanceInfoBox}>
-              <Text style={styles.balanceInfoLabel}>Available to withdraw:</Text>
-              <Text style={styles.balanceInfoValue}>ETB {availableBalance.toLocaleString()}</Text>
-            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <View style={styles.balanceInfoBox}>
+                <Text style={styles.balanceInfoLabel}>Available to withdraw:</Text>
+                <Text style={styles.balanceInfoValue}>ETB {availableBalance.toLocaleString()}</Text>
+              </View>
 
-            <Text style={styles.modalLabel}>Withdrawal Amount (ETB)</Text>
-            <TextInput
-              style={styles.modalInput}
-              keyboardType="numeric"
-              placeholder="e.g. 2000"
-              value={payoutForm.amount}
-              onChangeText={t => setPayoutForm(f => ({ ...f, amount: t }))}
-            />
+              <Text style={styles.modalLabel}>Withdrawal Amount (ETB)</Text>
+              <TextInput
+                style={styles.modalInput}
+                keyboardType="numeric"
+                placeholder="e.g. 2000"
+                placeholderTextColor={Colors.textSecondary}
+                value={payoutForm.amount}
+                onChangeText={t => setPayoutForm(f => ({ ...f, amount: t }))}
+              />
 
-            <Text style={styles.modalLabel}>Bank Name</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="e.g. Commercial Bank of Ethiopia"
-              value={payoutForm.bankName}
-              onChangeText={t => setPayoutForm(f => ({ ...f, bankName: t }))}
-            />
+              <Text style={styles.modalLabel}>Bank Name</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. Commercial Bank of Ethiopia"
+                placeholderTextColor={Colors.textSecondary}
+                value={payoutForm.bankName}
+                onChangeText={t => setPayoutForm(f => ({ ...f, bankName: t }))}
+              />
 
-            <Text style={styles.modalLabel}>Account Holder Name</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Name as it appears on account"
-              value={payoutForm.accountName}
-              onChangeText={t => setPayoutForm(f => ({ ...f, accountName: t }))}
-            />
+              <Text style={styles.modalLabel}>Account Holder Name</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Name as it appears on account"
+                placeholderTextColor={Colors.textSecondary}
+                value={payoutForm.accountName}
+                onChangeText={t => setPayoutForm(f => ({ ...f, accountName: t }))}
+              />
 
-            <Text style={styles.modalLabel}>Account Number</Text>
-            <TextInput
-              style={styles.modalInput}
-              keyboardType="numeric"
-              placeholder="Enter account number"
-              value={payoutForm.accountNumber}
-              onChangeText={t => setPayoutForm(f => ({ ...f, accountNumber: t }))}
-            />
+              <Text style={styles.modalLabel}>Account Number</Text>
+              <TextInput
+                style={styles.modalInput}
+                keyboardType="numeric"
+                placeholder="Enter account number"
+                placeholderTextColor={Colors.textSecondary}
+                value={payoutForm.accountNumber}
+                onChangeText={t => setPayoutForm(f => ({ ...f, accountNumber: t }))}
+              />
 
-            <TouchableOpacity
-              style={[styles.submitBtn, isLoadingPayouts && { opacity: 0.7 }]}
-              onPress={handlePayoutRequest}
-              disabled={isLoadingPayouts}
-              activeOpacity={0.8}
-            >
-              {isLoadingPayouts ? (
-                <ActivityIndicator color={Colors.white} />
-              ) : (
-                <Text style={styles.submitBtnText}>Submit Payout Request</Text>
-              )}
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitBtn, isLoadingPayouts && { opacity: 0.7 }]}
+                onPress={handlePayoutRequest}
+                disabled={isLoadingPayouts}
+                activeOpacity={0.8}
+              >
+                {isLoadingPayouts ? (
+                  <ActivityIndicator color={Colors.white} />
+                ) : (
+                  <Text style={styles.submitBtnText}>Submit Payout Request</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

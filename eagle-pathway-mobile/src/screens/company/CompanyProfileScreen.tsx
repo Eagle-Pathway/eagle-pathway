@@ -224,7 +224,7 @@ export default function CompanyProfileScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={CommonStyles.screenBg} edges={['top']}>
+      <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
         <View style={s.loadingBox}>
           <ActivityIndicator size="large" color={Colors.blue} />
         </View>
@@ -244,7 +244,7 @@ export default function CompanyProfileScreen() {
   const activation = getCompanyActivationMeta(existingCompany);
 
   return (
-    <SafeAreaView style={CommonStyles.screenBg} edges={['top']}>
+    <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
       <View style={s.header}>
         <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={20} color={Colors.text} />

@@ -28,7 +28,7 @@ const AuthenticationTracker = ({ isPremium }: { isPremium: boolean }) => (
     
     <View style={{ gap: Spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
-        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.green }} />
+        <Ionicons name="checkmark-circle" size={20} color={Colors.green} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 14, fontWeight: 'bold' }}>MoE Academic Verification</Text>
           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Authenticated</Text>
@@ -36,12 +36,12 @@ const AuthenticationTracker = ({ isPremium }: { isPremium: boolean }) => (
         <Text style={{ fontSize: 10, color: Colors.green, fontWeight: 'bold' }}>DONE</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
-        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.gold }} />
+        <Ionicons name="time-outline" size={20} color={Colors.goldDark} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 14, fontWeight: 'bold' }}>MoFA Stamp & Seal</Text>
           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Waiting for embassy appointment</Text>
         </View>
-        <Text style={{ fontSize: 10, color: Colors.gold, fontWeight: 'bold' }}>PENDING</Text>
+        <Text style={{ fontSize: 10, color: Colors.goldDark, fontWeight: 'bold' }}>PENDING</Text>
       </View>
     </View>
 
@@ -277,9 +277,25 @@ export function TrackerScreen({ hideHeader = false }: { hideHeader?: boolean }) 
                 </View>
                 <Text style={trackerStyles.appName}>{app.scholarship?.name || 'Scholarship'}</Text>
                 {app.consultant && (
-                  <View style={trackerStyles.consultantBtn}>
+                  <TouchableOpacity
+                    style={trackerStyles.consultantBtn}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      if (app.consultant_id) {
+                        router.push({
+                          pathname: '/chat/[id]',
+                          params: { id: app.consultant_id, fullName: app.consultant?.full_name || 'Consultant' },
+                        });
+                      } else {
+                        router.push('/(tabs)/chat');
+                      }
+                    }}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Message consultant"
+                  >
                     <Ionicons name="chatbubble-outline" size={13} color={Colors.blue} />
-                  </View>
+                  </TouchableOpacity>
                 )}
                 {app.status === 'accepted' && <Pill label="ACCEPTED" variant="green" />}
               </View>

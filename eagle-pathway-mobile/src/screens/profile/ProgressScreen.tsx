@@ -49,23 +49,22 @@ export function ProgressScreen() {
   ];
 
   return (
-    <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
-      <View style={progStyles.hero}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.xl }}>
-          <View><Text style={progStyles.heroLabel}>Your Journey</Text><Text style={progStyles.heroTitle}>My Progress</Text></View>
-          <TouchableOpacity style={progStyles.backBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Go back">
-            <Ionicons name="arrow-back" size={20} color={Colors.white} />
-          </TouchableOpacity>
+    <SafeAreaView style={[CommonStyles.screenBg, { backgroundColor: Colors.blueDark }]} edges={['top', 'bottom']}>
+      <ScrollView style={{ flex: 1, backgroundColor: Colors.bg }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <View style={progStyles.hero}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.xl }}>
+            <View><Text style={progStyles.heroLabel}>Your Journey</Text><Text style={progStyles.heroTitle}>My Progress</Text></View>
+            <TouchableOpacity style={progStyles.backBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Go back">
+              <Ionicons name="arrow-back" size={20} color={Colors.white} />
+            </TouchableOpacity>
+          </View>
+          <View style={progStyles.scoreBox}>
+            <Text style={progStyles.scoreLabel}>Scholarship Readiness Score</Text>
+            <Text style={progStyles.scoreNum}>{readiness}<Text style={progStyles.scorePct}>%</Text></Text>
+            <ProgressBar progress={readiness} color={Colors.gold} height={8} style={{ marginVertical: Spacing.md }} />
+            <Text style={progStyles.scoreSub}>Complete {checklist.length - doneCount} more tasks to reach 100%</Text>
+          </View>
         </View>
-        <View style={progStyles.scoreBox}>
-          <Text style={progStyles.scoreLabel}>Scholarship Readiness Score</Text>
-          <Text style={progStyles.scoreNum}>{readiness}<Text style={progStyles.scorePct}>%</Text></Text>
-          <ProgressBar progress={readiness} color={Colors.gold} height={8} style={{ marginVertical: Spacing.md }} />
-          <Text style={progStyles.scoreSub}>Complete {checklist.length - doneCount} more tasks to reach 100%</Text>
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
         <Text style={CommonStyles.sectionTitle}>Academic Journey</Text>
         {academicJourneys.map(j => (
           <View key={j.title} style={progStyles.journeyCard}>
@@ -148,7 +147,7 @@ export function ProgressScreen() {
         <Text style={CommonStyles.sectionTitle}>Readiness Checklist</Text>
         <View style={[CommonStyles.card, { padding: Spacing.lg }]}>
           {checklist.map((item, i) => (
-            <View key={i} style={progStyles.checkItem}>
+            <View key={i} style={[progStyles.checkItem, i === checklist.length - 1 && { marginBottom: 0 }]}>
               <View style={[progStyles.checkBox, { backgroundColor: item.done ? Colors.greenLight : item.inProgress ? Colors.orangeLight : Colors.redLight }]}>
                 <Ionicons
                   name={item.done ? 'checkmark' : item.inProgress ? 'ellipsis-horizontal' : 'add'}

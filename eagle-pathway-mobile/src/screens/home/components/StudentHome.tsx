@@ -9,7 +9,6 @@ import { ProgressBar, Avatar, SectionTitle, Skeleton, ScaleBounce } from '@/comp
 import { openWhatsApp } from '@/utils/linking';
 import { getApplicationDeadlines, deadlineUrgency, deadlineLabel } from '@/utils/deadlines';
 import { User, Application, Scholarship, Booking, StudentTask, Tutor } from '@/types';
-import { getFlagEmoji } from '@eagle-pathway/shared';
 import { useScholarshipStore } from '@/store/scholarshipStore';
 import { tutorsService } from '@/services/tutors';
 import { HomeActiveSessionBanner } from '@/components/tutors/HomeActiveSessionBanner';
@@ -296,9 +295,6 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
               {recommendedScholarships.map(s => {
-                const flag = getFlagEmoji(s.country_flag);
-                const isWord = /[a-zA-Z]/.test(flag);
-                const countryDisplay = isWord ? (s.country || 'Global') : `${flag} ${s.country || ''}`.trim();
                 const matchScore = (s as any).matchScore ?? 95;
 
                 return (
@@ -311,7 +307,7 @@ export const StudentHome: React.FC<StudentHomeProps> = ({
                       <View style={styles.countryPill}>
                         <Ionicons name="globe-outline" size={12} color="#2563EB" />
                         <Text style={styles.countryPillText} numberOfLines={1}>
-                          {countryDisplay || 'Global'}
+                          {s.country || 'Global'}
                         </Text>
                       </View>
                       <View style={styles.matchScoreBadge}>

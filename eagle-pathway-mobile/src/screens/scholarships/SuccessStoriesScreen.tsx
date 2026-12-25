@@ -3,16 +3,16 @@ import {
   View, Text, FlatList, TouchableOpacity, StyleSheet, Modal, Linking, Alert
 } from 'react-native';
 import { Image } from 'expo-image';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { Avatar, EmptyState, ErrorState } from '@/components/common';
 import { ListSkeleton } from '@/components/LoadingSkeleton';
 import { successStoriesService, type SuccessStory } from '@/services/successStories';
-import { getFlagEmoji } from '@eagle-pathway/shared';
 import { Ionicons } from '@expo/vector-icons';
 
 export function SuccessStoriesScreen() {
+  const insets = useSafeAreaInsets();
   const { scholarshipName, country } = useLocalSearchParams<{ scholarshipName?: string; country?: string }>();
   const [stories, setStories] = useState<SuccessStory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,7 +90,6 @@ export function SuccessStoriesScreen() {
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {
             const initials = item.student_name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
-            const flag = item.country_flag ? getFlagEmoji(item.country_flag) : '';
 
             return (
               <View style={s.card}>
@@ -105,7 +104,8 @@ export function SuccessStoriesScreen() {
                   </View>
                   {!!item.country && (
                     <View style={s.countryPill}>
-                      <Text style={s.countryText}>{flag} {item.country}</Text>
+                      <Ionicons name="globe-outline" size={12} color={Colors.blue} />
+                      <Text style={s.countryText} numberOfLines={1}>{item.country}</Text>
                     </View>
                   )}
                 </View>
@@ -191,7 +191,7 @@ export function SuccessStoriesScreen() {
       >
         <View style={s.modalOverlay}>
           <TouchableOpacity
-            style={s.modalCloseBtn}
+            style={[s.modalCloseBtn, { top: Math.max(insets.top, Spacing.md) + Spacing.sm }]}
             onPress={() => setSelectedScreenshot(null)}
             activeOpacity={0.8}
           >
@@ -270,6 +270,10 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   countryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '45%',
     backgroundColor: Colors.blueLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -279,6 +283,7 @@ const s = StyleSheet.create({
     fontSize: Typography.xs,
     fontWeight: Typography.semibold,
     color: Colors.blue,
+    flexShrink: 1,
   },
   quote: {
     fontSize: Typography.base,
@@ -404,7 +409,6 @@ const s = StyleSheet.create({
   },
   modalCloseBtn: {
     position: 'absolute',
-    top: 50,
     right: 20,
     width: 44,
     height: 44,

@@ -248,20 +248,31 @@ export function NotificationDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Category & Status Bar */}
-        <View style={styles.categoryRow}>
-          <View style={[styles.categoryBadge, { backgroundColor: cat.bg }]}>
-            <Ionicons name={cat.icon} size={14} color={cat.color} />
-            <Text style={[styles.categoryText, { color: cat.color }]}>{cat.label}</Text>
+        {/* Category Hero Banner */}
+        <View style={[styles.heroBanner, { backgroundColor: cat.bg, borderColor: cat.color + '25' }]}>
+          <View style={[styles.heroIconBadge, { backgroundColor: Colors.white }]}>
+            <Ionicons name={cat.icon} size={26} color={cat.color} />
           </View>
-
-          <View style={styles.timeBadge}>
-            <Ionicons name="time-outline" size={12} color={Colors.textSecondary} />
-            <Text style={styles.timeText}>{formatDetailTime(notification.created_at)}</Text>
+          <View style={styles.heroBannerText}>
+            <Text style={[styles.heroCategoryLabel, { color: cat.color }]}>{cat.label}</Text>
+            <Text style={styles.heroTimestamp}>{formatDetailTime(notification.created_at)}</Text>
           </View>
         </View>
 
-        {/* Card */}
+        {/* Metadata Strip */}
+        <View style={styles.metaStrip}>
+          <View style={styles.metaItem}>
+            <Ionicons name="checkmark-done-outline" size={14} color={Colors.blue} />
+            <Text style={styles.metaText}>{notification.is_read ? 'Read' : 'Marked as read'}</Text>
+          </View>
+          <View style={styles.metaDivider} />
+          <View style={styles.metaItem}>
+            <Ionicons name="pricetag-outline" size={14} color={Colors.textSecondary} />
+            <Text style={styles.metaText}>{notification.type.replace(/_/g, ' ')}</Text>
+          </View>
+        </View>
+
+        {/* Message Body Card */}
         <View style={styles.card}>
           <Text style={styles.notifTitle}>{notification.title}</Text>
           <View style={styles.divider} />
@@ -271,7 +282,7 @@ export function NotificationDetailScreen() {
         {/* Primary Contextual Action Button */}
         <TouchableOpacity style={styles.actionBtn} onPress={handleActionPress} activeOpacity={0.85}>
           <Text style={styles.actionBtnText}>{actionTitle}</Text>
-          <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+          <Ionicons name="arrow-forward" size={16} color={Colors.white} />
         </TouchableOpacity>
 
         {/* Secondary Back Button */}
@@ -321,6 +332,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.lg,
+    paddingBottom: 64,
     gap: Spacing.md,
   },
   centerWrap: {
@@ -353,40 +365,72 @@ const styles = StyleSheet.create({
     fontWeight: Typography.semibold,
     color: '#FFFFFF',
   },
-  categoryRow: {
+  heroBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
   },
-  categoryBadge: {
+  heroIconBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  heroBannerText: {
+    flex: 1,
+    gap: 4,
+  },
+  heroCategoryLabel: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.bold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  heroTimestamp: {
+    fontSize: Typography.sm,
+    color: Colors.textSecondary,
+    fontWeight: Typography.medium,
+  },
+  metaStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: Spacing.md,
+  },
+  metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
   },
-  categoryText: {
-    fontSize: 10,
-    fontWeight: Typography.bold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  metaDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: Colors.border,
   },
-  timeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  timeText: {
-    fontSize: 11,
+  metaText: {
+    fontSize: Typography.xs,
     color: Colors.textSecondary,
+    fontWeight: Typography.medium,
+    textTransform: 'capitalize',
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
+    backgroundColor: Colors.card,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
     borderWidth: 1,
     borderColor: Colors.border,
     shadowColor: '#000',
@@ -399,7 +443,7 @@ const styles = StyleSheet.create({
     fontSize: Typography['2xl'],
     fontWeight: Typography.bold,
     color: Colors.text,
-    lineHeight: 24,
+    lineHeight: 28,
   },
   divider: {
     height: 1,
@@ -407,9 +451,9 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.md,
   },
   notifBody: {
-    fontSize: Typography.base,
-    color: '#334155',
-    lineHeight: 22,
+    fontSize: Typography.md,
+    color: Colors.text,
+    lineHeight: 24,
   },
   actionBtn: {
     flexDirection: 'row',

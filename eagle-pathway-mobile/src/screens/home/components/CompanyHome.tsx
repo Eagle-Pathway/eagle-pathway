@@ -18,7 +18,7 @@ import {
   type Company,
 } from '@eagle-pathway/shared';
 import { supabase } from '../../../services/supabase';
-import { Colors, CommonStyles, Spacing, Typography } from '../../../utils/theme';
+import { Colors, CommonStyles, Radius, Spacing, Typography } from '../../../utils/theme';
 import type { User } from '../../../types';
 
 interface CompanyHomeProps {
@@ -153,79 +153,96 @@ export function CompanyHome({
             </View>
           </View>
 
-          <View style={s.statusGridCard}>
-            <Text style={s.cardHeading}>Two-Step Company Verification</Text>
-            <View style={s.rowBetween}>
-              <Text style={s.rowLabel}>1. Finance Fee ({TUTOR_LISTING_FEE_ETB} ETB)</Text>
-              <Text style={s.rowValue}>
-                {(company?.listing_payment_status || 'unpaid').toUpperCase()}
-              </Text>
+          <View style={s.statusHeroCard}>
+            <View style={s.statusHeroTop}>
+              <View style={s.statusHeroIcon}>
+                <Ionicons
+                  name={company?.listing_payment_status === 'paid' && company?.verification_status === 'approved' ? 'shield-checkmark' : 'shield-outline'}
+                  size={20}
+                  color={Colors.blue}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.cardHeading}>Verification Status</Text>
+                <Text style={s.statusHeroSub}>
+                  {missingFields.length > 0
+                    ? `Missing: ${missingFields.join(', ')}`
+                    : 'Profile, activation fee & admin review'}
+                </Text>
+              </View>
             </View>
-            <View style={s.rowBetween}>
-              <Text style={s.rowLabel}>2. Admin Profile Verification</Text>
-              <Text style={s.rowValue}>
-                {(company?.verification_status || 'pending').toUpperCase()}
-              </Text>
+            <View style={s.statusBadgesRow}>
+              <View style={[s.statusPill, company?.listing_payment_status === 'paid' ? s.statusPillGreen : s.statusPillAmber]}>
+                <Ionicons
+                  name={company?.listing_payment_status === 'paid' ? 'checkmark-circle' : 'time-outline'}
+                  size={14}
+                  color={company?.listing_payment_status === 'paid' ? '#059669' : '#D97706'}
+                />
+                <Text style={[s.statusPillText, { color: company?.listing_payment_status === 'paid' ? '#065F46' : '#92400E' }]}>
+                  Fee: {(company?.listing_payment_status || 'unpaid').toUpperCase()}
+                </Text>
+              </View>
+              <View style={[s.statusPill, company?.verification_status === 'approved' ? s.statusPillGreen : s.statusPillAmber]}>
+                <Ionicons
+                  name={company?.verification_status === 'approved' ? 'checkmark-circle' : 'hourglass-outline'}
+                  size={14}
+                  color={company?.verification_status === 'approved' ? '#059669' : '#D97706'}
+                />
+                <Text style={[s.statusPillText, { color: company?.verification_status === 'approved' ? '#065F46' : '#92400E' }]}>
+                  Admin: {(company?.verification_status || 'pending').toUpperCase()}
+                </Text>
+              </View>
             </View>
           </View>
 
-          <View style={s.webCard}>
-            <Text style={s.webTitle}>Company Management</Text>
-            <Text style={s.webSub}>
-              {missingFields.length > 0
-                ? `Missing required profile details: ${missingFields.join(', ')}. Complete your profile and 999 ETB activation to start hiring.`
-                : 'Manage your organization profile, 999 ETB Telebirr verification, tutoring vacancies, and tutor applicants natively in the app.'}
-            </Text>
+          <View style={s.quickGrid}>
+            <TouchableOpacity
+              style={s.quickCard}
+              onPress={() => router.push('/company-profile')}
+              activeOpacity={0.85}
+            >
+              <View style={[s.quickIconBox, { backgroundColor: Colors.blueLight }]}>
+                <Ionicons name="business-outline" size={20} color={Colors.blue} />
+              </View>
+              <Text style={s.quickTitle}>{company ? 'Company Profile' : 'Setup Profile'}</Text>
+              <Text style={s.quickSub}>Identity &amp; details</Text>
+            </TouchableOpacity>
 
-            <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
-              <TouchableOpacity
-                style={s.primaryBtn}
-                onPress={() => router.push('/company-profile')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="business-outline" size={17} color={Colors.white} />
-                <Text style={s.primaryBtnText}>
-                  {company ? 'Edit Company Profile' : 'Complete Company Profile'}
-                </Text>
-              </TouchableOpacity>
+            <TouchableOpacity
+              style={s.quickCard}
+              onPress={() => router.push('/company-activation')}
+              activeOpacity={0.85}
+            >
+              <View style={[s.quickIconBox, { backgroundColor: Colors.goldLight }]}>
+                <Ionicons name="shield-checkmark-outline" size={20} color={Colors.goldDark} />
+              </View>
+              <Text style={s.quickTitle}>{TUTOR_LISTING_FEE_ETB} ETB Fee</Text>
+              <Text style={s.quickSub}>Telebirr activation</Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[s.primaryBtn, { backgroundColor: Colors.blueDark, marginTop: 0 }]}
-                onPress={() => router.push('/company-activation')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="shield-checkmark-outline" size={17} color={Colors.gold} />
-                <Text style={s.primaryBtnText}>{TUTOR_LISTING_FEE_ETB} ETB Activation</Text>
-              </TouchableOpacity>
+            <TouchableOpacity
+              style={s.quickCard}
+              onPress={() => router.push('/company-vacancies')}
+              activeOpacity={0.85}
+            >
+              <View style={[s.quickIconBox, { backgroundColor: Colors.greenLight }]}>
+                <Ionicons name="briefcase-outline" size={20} color={Colors.green} />
+              </View>
+              <Text style={s.quickTitle}>Vacancies</Text>
+              <Text style={s.quickSub}>Jobs &amp; applicants</Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[s.primaryBtn, { backgroundColor: '#059669', marginTop: 0 }]}
-                onPress={() => router.push('/company-vacancies')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="briefcase-outline" size={17} color={Colors.white} />
-                <Text style={s.primaryBtnText}>Vacancies &amp; Applicants</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  s.primaryBtn,
-                  {
-                    backgroundColor: Colors.bg,
-                    borderWidth: 1,
-                    borderColor: Colors.border,
-                    marginTop: 0,
-                  },
-                ]}
-                onPress={() => router.push('/(tabs)/explore')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="people-outline" size={17} color={Colors.blue} />
-                <Text style={[s.primaryBtnText, { color: Colors.blue }]}>
-                  Browse Verified Tutors
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={s.quickCard}
+              onPress={() => router.push('/(tabs)/explore')}
+              activeOpacity={0.85}
+            >
+              <View style={[s.quickIconBox, { backgroundColor: '#F1F5F9' }]}>
+                <Ionicons name="people-outline" size={20} color={Colors.blueDark} />
+              </View>
+              <Text style={s.quickTitle}>Browse Tutors</Text>
+              <Text style={s.quickSub}>Verified educators</Text>
+            </TouchableOpacity>
           </View>
 
           <TouchableOpacity
@@ -355,73 +372,95 @@ const s = StyleSheet.create({
     marginTop: 2,
     textAlign: 'center',
   },
-  statusGridCard: {
+  statusHeroCard: {
     backgroundColor: Colors.white,
     borderRadius: 18,
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    gap: Spacing.sm,
+    gap: Spacing.md,
+  },
+  statusHeroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  statusHeroIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Colors.blueLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardHeading: {
     fontSize: Typography.sm,
     fontWeight: Typography.bold,
     color: Colors.text,
-    marginBottom: 4,
   },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: Colors.grayLight,
-  },
-  rowLabel: {
+  statusHeroSub: {
     fontSize: Typography.xs,
     color: Colors.textSecondary,
-    fontWeight: Typography.medium,
+    marginTop: 2,
   },
-  rowValue: {
-    fontSize: Typography.xs,
-    color: Colors.blueDark,
-    fontWeight: Typography.bold,
-  },
-  webCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 18,
-    padding: Spacing.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'flex-start',
+  statusBadgesRow: {
+    flexDirection: 'row',
     gap: Spacing.sm,
   },
-  webTitle: {
-    fontSize: Typography.base,
-    fontWeight: Typography.bold,
-    color: Colors.text,
-  },
-  webSub: {
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  primaryBtn: {
-    marginTop: Spacing.sm,
+  statusPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.blue,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 12,
-    width: '100%',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: 1,
   },
-  primaryBtnText: {
-    color: Colors.white,
+  statusPillGreen: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  statusPillAmber: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: Typography.bold,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  quickCard: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 4,
+  },
+  quickIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  quickTitle: {
     fontSize: Typography.sm,
     fontWeight: Typography.bold,
+    color: Colors.text,
+  },
+  quickSub: {
+    fontSize: 11,
+    color: Colors.textSecondary,
   },
   referralCard: {
     backgroundColor: '#FFFBEB',

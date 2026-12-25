@@ -3,7 +3,7 @@ import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
@@ -23,6 +23,7 @@ const STEPS = [
 ];
 
 export function SubmitScholarshipScreen() {
+  const insets = useSafeAreaInsets();
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
@@ -182,7 +183,7 @@ export function SubmitScholarshipScreen() {
 
   if (submittedSuccess) {
     return (
-      <SafeAreaView style={[CommonStyles.screenBg, { justifyContent: 'center', alignItems: 'center', padding: Spacing.xl }]}>
+      <SafeAreaView style={[CommonStyles.screenBg, { justifyContent: 'center', alignItems: 'center', padding: Spacing.xl }]} edges={['top', 'bottom']}>
         <View style={styles.successCard}>
           <View style={styles.successIconWrap}>
             <Ionicons name="checkmark-circle" size={64} color={Colors.green} />
@@ -221,7 +222,7 @@ export function SubmitScholarshipScreen() {
 
   return (
     <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -285,7 +286,11 @@ export function SubmitScholarshipScreen() {
         </View>
 
         {/* Form Body */}
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing['3xl'] }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* STEP 1: ESSENTIALS */}
           {currentStep === 1 && (
             <View style={styles.stepCard}>

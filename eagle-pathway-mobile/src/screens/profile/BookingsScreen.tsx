@@ -209,7 +209,7 @@ export function BookingsScreen({ hideHeader = false }: { hideHeader?: boolean })
   });
 
   return (
-    <SafeAreaView style={CommonStyles.screenBg} edges={[]}>
+    <SafeAreaView style={CommonStyles.screenBg} edges={hideHeader ? [] : ['top', 'bottom']}>
       {!hideHeader && (
         <View style={bkgStyles.header}>
           <Text style={bkgStyles.title}>{isTutor ? 'My Sessions' : 'My Bookings'}</Text>
@@ -431,7 +431,7 @@ export function BookingsScreen({ hideHeader = false }: { hideHeader?: boolean })
 
             {/* Quick Date Presets */}
             <Text style={bkgStyles.fieldLabel}>New Date</Text>
-            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md }}>
               {[
                 { label: 'Tomorrow', date: format(addDays(new Date(), 1), 'yyyy-MM-dd') },
                 { label: 'In 2 Days', date: format(addDays(new Date(), 2), 'yyyy-MM-dd') },
@@ -459,7 +459,7 @@ export function BookingsScreen({ hideHeader = false }: { hideHeader?: boolean })
 
             {/* Time Selector */}
             <Text style={bkgStyles.fieldLabel}>Time Slot</Text>
-            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md }}>
               {['10:00 AM', '02:00 PM', '04:00 PM', '06:00 PM'].map(t => (
                 <TouchableOpacity
                   key={t}
@@ -573,7 +573,12 @@ export function BookingsScreen({ hideHeader = false }: { hideHeader?: boolean })
       </Modal>
 
       {/* Rating Modal */}
-      {ratingBookingId && (
+      <Modal
+        visible={!!ratingBookingId}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRatingBookingId(null)}
+      >
         <View style={bkgStyles.modalOverlay}>
           <View style={bkgStyles.modalContent}>
             <Text style={bkgStyles.modalTitle}>Rate This Session</Text>
@@ -608,7 +613,7 @@ export function BookingsScreen({ hideHeader = false }: { hideHeader?: boolean })
             </View>
           </View>
         </View>
-      )}
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -630,7 +635,7 @@ const bkgStyles = StyleSheet.create({
   details: { flexDirection: 'row', gap: Spacing.md, flexWrap: 'wrap', marginBottom: Spacing.md },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   detail: { fontSize: Typography.sm, color: Colors.textSecondary },
-  actions: { flexDirection: 'row', gap: Spacing.xs, alignItems: 'center' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, alignItems: 'center' },
   btnContract: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -650,6 +655,7 @@ const bkgStyles = StyleSheet.create({
   },
   btnJoin: { 
     flex: 1.2, 
+    minWidth: 96,
     flexDirection: 'row',
     backgroundColor: Colors.blue, 
     borderRadius: 10, 
@@ -661,6 +667,7 @@ const bkgStyles = StyleSheet.create({
   btnJoinText: { color: Colors.white, fontWeight: Typography.semibold, fontSize: Typography.sm },
   btnReschedule: {
     flex: 1.2,
+    minWidth: 96,
     flexDirection: 'row',
     backgroundColor: Colors.blueLight,
     borderRadius: 10,
@@ -672,6 +679,7 @@ const bkgStyles = StyleSheet.create({
   btnRescheduleText: { color: Colors.blue, fontWeight: Typography.semibold, fontSize: Typography.sm },
   btnCancel: { 
     flex: 1, 
+    minWidth: 80,
     flexDirection: 'row',
     backgroundColor: Colors.redLight, 
     borderRadius: 10, 
@@ -743,5 +751,5 @@ const bkgStyles = StyleSheet.create({
   reasonText: { fontSize: Typography.sm, color: Colors.text },
   reasonTextActive: { color: Colors.blue, fontWeight: Typography.semibold },
   starsRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.md, marginBottom: Spacing.lg },
-  ratingInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.lg, textAlignVertical: 'top', fontSize: Typography.sm },
+  ratingInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.lg, textAlignVertical: 'top', fontSize: Typography.sm, color: Colors.text },
 });

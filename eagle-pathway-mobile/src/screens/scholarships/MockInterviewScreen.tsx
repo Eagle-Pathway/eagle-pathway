@@ -87,14 +87,46 @@ export function MockInterviewScreen() {
         <ScrollView contentContainerStyle={{ padding: Spacing.xl, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
           {phase === 'intro' && (
             <View>
-              <View style={{ alignItems: 'center', marginBottom: Spacing.md }}>
-                <Ionicons name="mic" size={44} color={Colors.blue} />
+              <View style={s.introIconCircle}>
+                <Ionicons name="mic" size={38} color={Colors.blue} />
               </View>
               <Text style={s.h1}>Practice your interview</Text>
-              <Text style={s.body}>
+              <Text style={[s.body, { textAlign: 'center' }]}>
                 {scholarship ? `Get ready for your ${scholarship.name} interview. ` : ''}
-                We'll ask realistic questions, you answer in your own words, and you get instant feedback and tips after each one.
+                Answer realistic panel questions in your own words and receive instant STAR coaching and follow-up probes.
               </Text>
+
+              <View style={s.introCard}>
+                <Text style={s.introCardTitle}>Session Overview</Text>
+                <View style={s.introRow}>
+                  <View style={s.introRowIcon}>
+                    <Ionicons name="chatbubbles-outline" size={18} color={Colors.blue} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.introRowLabel}>5 Tailored Questions</Text>
+                    <Text style={s.introRowSub}>Calibrated to your profile and target scholarship</Text>
+                  </View>
+                </View>
+                <View style={s.introRow}>
+                  <View style={s.introRowIcon}>
+                    <Ionicons name="sparkles-outline" size={18} color={Colors.blue} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.introRowLabel}>STAR Method Coaching</Text>
+                    <Text style={s.introRowSub}>Situation, Task, Action, Result feedback after every answer</Text>
+                  </View>
+                </View>
+                <View style={[s.introRow, { marginBottom: 0 }]}>
+                  <View style={s.introRowIcon}>
+                    <Ionicons name="time-outline" size={18} color={Colors.blue} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.introRowLabel}>~5-8 Minutes</Text>
+                    <Text style={s.introRowSub}>Practice at your own pace with adaptive follow-ups</Text>
+                  </View>
+                </View>
+              </View>
+
               <TouchableOpacity style={s.primaryBtn} onPress={start} disabled={loadingQuestions} activeOpacity={0.85}>
                 {loadingQuestions ? <ActivityIndicator color={Colors.white} /> : <Text style={s.primaryBtnText}>Start practice</Text>}
               </TouchableOpacity>
@@ -231,7 +263,13 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.xl, backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border },
   backBtn: { width: 44, height: 44, backgroundColor: Colors.grayLight, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text, flex: 1 },
-  heroEmoji: { fontSize: 44, textAlign: 'center', marginBottom: Spacing.md },
+  introIconCircle: { width: 76, height: 76, borderRadius: 38, backgroundColor: Colors.blueLight, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: Spacing.md },
+  introCard: { backgroundColor: Colors.card, borderRadius: Radius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.xl },
+  introCardTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: Spacing.md },
+  introRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, marginBottom: Spacing.md },
+  introRowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: Colors.blueLight, alignItems: 'center', justifyContent: 'center' },
+  introRowLabel: { fontSize: Typography.md, fontWeight: Typography.semibold, color: Colors.text },
+  introRowSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2, lineHeight: 16 },
   h1: { fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text, textAlign: 'center', marginBottom: Spacing.sm },
   body: { fontSize: Typography.md, color: Colors.textSecondary, lineHeight: 22, marginBottom: Spacing.xl },
   progress: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.blue, marginBottom: Spacing.sm },
@@ -248,7 +286,6 @@ const s = StyleSheet.create({
   scoreValue: { fontSize: Typography['2xl'], fontWeight: Typography.bold },
   feedbackText: { fontSize: Typography.md, color: Colors.text, lineHeight: 22, marginBottom: Spacing.md },
   tipRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm, alignItems: 'flex-start' },
-  tipBullet: { fontSize: 14 },
   tipText: { flex: 1, fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
   summaryScore: { alignItems: 'center', marginBottom: Spacing.xl },
   summaryNum: { fontSize: 56, fontWeight: Typography.bold },

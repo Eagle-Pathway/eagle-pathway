@@ -510,7 +510,7 @@ export function EditProfileScreen() {
       <Section title="About You" icon="sparkles-outline">
         <Text style={editProfStyles.fieldLabel}>Academic Summary / Bio</Text>
         <TextInput
-          style={[editProfStyles.input, { minHeight: 100 }]}
+          style={[editProfStyles.input, { minHeight: 100, textAlignVertical: 'top' }]}
           multiline
           placeholder='Tell us about your academic goals, achievements, and why you want to study abroad...'
           value={formData.academic_summary}
@@ -650,7 +650,7 @@ export function EditProfileScreen() {
       <Section title="About Yourself" icon="create-outline">
         <Text style={editProfStyles.fieldLabel}>Tutor Bio & Approach</Text>
         <TextInput
-          style={[editProfStyles.input, { minHeight: 100 }]}
+          style={[editProfStyles.input, { minHeight: 100, textAlignVertical: 'top' }]}
           multiline
           placeholder="Describe your teaching methodology, achievements, and passion for helping students..."
           value={formData.academic_summary}
@@ -708,7 +708,7 @@ export function EditProfileScreen() {
       <Section title="Specific Tutor Requirements" icon="create-outline">
         <Text style={editProfStyles.fieldLabel}>Additional Notes for Eagle Tutorials</Text>
         <TextInput
-          style={[editProfStyles.input, { minHeight: 100 }]}
+          style={[editProfStyles.input, { minHeight: 100, textAlignVertical: 'top' }]}
           multiline
           placeholder="e.g. Looking for a patient math tutor for my Grade 8 daughter in Bole. Available Mondays and Wednesdays..."
           value={formData.academic_summary}
@@ -787,7 +787,7 @@ const editProfStyles = StyleSheet.create({
   section: { backgroundColor: Colors.white, borderRadius: Radius.xl, padding: Spacing.lg, marginBottom: Spacing.lg, borderWidth: 1, borderColor: Colors.border },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.md },
   fieldLabel: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary, marginBottom: Spacing.xs },
-  input: { backgroundColor: Colors.card, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.md, fontSize: Typography.base, color: Colors.text, textAlignVertical: 'top' },
+  input: { backgroundColor: Colors.card, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.md, fontSize: Typography.base, color: Colors.text },
   inputError: { borderColor: Colors.red },
   fieldError: { fontSize: Typography.xs, color: Colors.red, marginTop: 4, fontWeight: Typography.semibold },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },

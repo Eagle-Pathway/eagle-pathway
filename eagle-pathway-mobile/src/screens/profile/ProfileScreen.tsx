@@ -144,50 +144,49 @@ export function ProfileScreen() {
     ];
 
   return (
-    <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
-      <View style={profStyles.hero}>
-        <TouchableOpacity onPress={handlePickAvatar} disabled={uploading} activeOpacity={0.8}>
-          <Avatar
-            initials={initials}
-            imageUri={user?.avatar_url}
-            size={90}
-            borderRadius={30}
-            color={Colors.gold}
-            style={{ marginBottom: Spacing.md, borderWidth: 3, borderColor: 'rgba(255,255,255,0.3)' }}
-          />
-          <View style={profStyles.editBadge}>
-            {uploading ? (
-              <ActivityIndicator size="small" color={Colors.white} />
-            ) : (
-              <Ionicons name="pencil" size={12} color={Colors.white} />
-            )}
-          </View>
-        </TouchableOpacity>
-        <Text style={profStyles.name}>{user?.full_name || 'User'}</Text>
-        <Text style={profStyles.role} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {(role || 'student').charAt(0).toUpperCase()}{(role || 'student').slice(1)}
-        </Text>
-        <View style={profStyles.badges}>
-          {user?.grade_level && <View style={profStyles.badge}><Text style={profStyles.badgeText}>{user.grade_level}</Text></View>}
-          {user?.city && <View style={profStyles.badge}><Text style={profStyles.badgeText}>{user.city}</Text></View>}
-          <View style={profStyles.badge}><Text style={profStyles.badgeText}>{user?.email || user?.phone || ''}</Text></View>
-        </View>
-
-        <TouchableOpacity
-          style={profStyles.editProfileBtn}
-          onPress={() =>
-            router.push((role === 'company' ? '/company-profile' : '/profile/edit') as any)
-          }
-          activeOpacity={0.8}
-        >
-          <Text style={{ color: Colors.white, fontWeight: 'bold', fontSize: 13 }}>
-            {role === 'company' ? 'Edit Company Profile' : 'Edit Profile'}
+    <SafeAreaView style={[CommonStyles.screenBg, { backgroundColor: Colors.blueDark }]} edges={['top', 'bottom']}>
+      <ScrollView style={{ flex: 1, backgroundColor: Colors.bg }} contentContainerStyle={{ paddingBottom: 60 }}>
+        <View style={profStyles.hero}>
+          <TouchableOpacity onPress={handlePickAvatar} disabled={uploading} activeOpacity={0.8}>
+            <Avatar
+              initials={initials}
+              imageUri={user?.avatar_url}
+              size={90}
+              borderRadius={30}
+              color={Colors.gold}
+              style={{ marginBottom: Spacing.md, borderWidth: 3, borderColor: 'rgba(255,255,255,0.3)' }}
+            />
+            <View style={profStyles.editBadge}>
+              {uploading ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Ionicons name="pencil" size={12} color={Colors.white} />
+              )}
+            </View>
+          </TouchableOpacity>
+          <Text style={profStyles.name}>{user?.full_name || 'User'}</Text>
+          <Text style={profStyles.role} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {(role || 'student').charAt(0).toUpperCase()}{(role || 'student').slice(1)}
           </Text>
-        </TouchableOpacity>
+          <View style={profStyles.badges}>
+            {user?.grade_level && <View style={profStyles.badge}><Text style={profStyles.badgeText}>{user.grade_level}</Text></View>}
+            {user?.city && <View style={profStyles.badge}><Text style={profStyles.badgeText}>{user.city}</Text></View>}
+            <View style={profStyles.badge}><Text style={profStyles.badgeText}>{user?.email || user?.phone || ''}</Text></View>
+          </View>
 
-      </View>
+          <TouchableOpacity
+            style={profStyles.editProfileBtn}
+            onPress={() =>
+              router.push((role === 'company' ? '/company-profile' : '/profile/edit') as any)
+            }
+            activeOpacity={0.8}
+          >
+            <Text style={{ color: Colors.white, fontWeight: 'bold', fontSize: 13 }}>
+              {role === 'company' ? 'Edit Company Profile' : 'Edit Profile'}
+            </Text>
+          </TouchableOpacity>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+        </View>
         {(role === 'student' || role === 'parent') && (
           <View style={profStyles.referralCard}>
             <View style={profStyles.referralContent}>
@@ -285,7 +284,7 @@ export function ProfileScreen() {
                   }]}>{item.badge}</Text>
                 </View>
               )}
-              <Text style={profStyles.menuArrow}>›</Text>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
           ))}
         </View>
@@ -360,7 +359,7 @@ const profStyles = StyleSheet.create({
   linkBtnText: { color: Colors.white, fontWeight: 'bold' },
   pendingTitle: { fontSize: 12, fontWeight: 'bold', color: Colors.textSecondary, marginBottom: 8, textTransform: 'uppercase' },
   pendingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, backgroundColor: Colors.bg, borderRadius: 8, marginBottom: 4 },
-  pendingName: { fontSize: 14, fontWeight: 'bold' },
+  pendingName: { fontSize: 14, fontWeight: 'bold', color: Colors.text },
   verifyBtn: { backgroundColor: Colors.green, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
   verifyBtnText: { color: Colors.white, fontSize: 12, fontWeight: 'bold' },
   cancelBtn: { backgroundColor: Colors.redLight, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },

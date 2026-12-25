@@ -253,7 +253,7 @@ export default function ChatDetailScreen() {
             keyboardShouldPersistTaps="handled"
             ref={flatListRef}
             data={activeMessages}
-            keyExtractor={(item) => item?.id || Math.random().toString()}
+            keyExtractor={(item, index) => item?.id || String(index)}
             renderItem={renderMessage}
             contentContainerStyle={styles.listContainer}
             onContentSizeChange={() => {
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border },
   backBtn: { padding: Spacing.sm, marginRight: Spacing.xs },
   headerName: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text },
-  statusText: { fontSize: 10, color: Colors.blue, fontWeight: '600' },
+  statusText: { fontSize: 11, color: Colors.blue, fontWeight: '600' },
   senderTag: { fontSize: 10, fontWeight: 'bold', color: Colors.blue, marginBottom: 2 },
   systemRow: { alignSelf: 'center', marginVertical: 6, backgroundColor: '#F1F5F9', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, maxWidth: '90%' },
   systemText: { fontSize: 11, color: Colors.textSecondary, textAlign: 'center' },

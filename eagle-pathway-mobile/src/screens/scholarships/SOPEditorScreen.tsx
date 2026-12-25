@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { toast } from '@/utils/toast';
 import { showError } from '@/utils/errorHandler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
 import { useScholarshipStore } from '@/store/scholarshipStore';
@@ -42,6 +42,7 @@ type AiSopReport = {
 };
 
 export default function SOPEditorScreen() {
+  const insets = useSafeAreaInsets();
   const { applicationId, scholarshipName } = useLocalSearchParams<{ applicationId: string, scholarshipName: string }>();
   const { user } = useAuthStore();
   const { applications, updateSOP, reviewSOP, isReviewingSOP } = useScholarshipStore();
@@ -190,7 +191,7 @@ export default function SOPEditorScreen() {
       {/* AI Report Modal */}
       <Modal visible={showAiModal} transparent animationType="slide" onRequestClose={() => setShowAiModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, Spacing.xl) }]}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ionicons name="sparkles" size={18} color={Colors.gold} />

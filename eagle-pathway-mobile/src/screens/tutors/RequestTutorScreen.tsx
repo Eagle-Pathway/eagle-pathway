@@ -867,8 +867,7 @@ export function RequestTutorScreen() {
           )}
         </ScrollView>
       ) : (
-        <KeyboardAwareScreen>
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScreen contentContainerStyle={styles.content}>
           {/* Educator / Tutor Redirection Notice */}
           <TouchableOpacity
             style={styles.tutorNotice}
@@ -1109,7 +1108,6 @@ export function RequestTutorScreen() {
             disabled={loading}
             style={{ marginTop: Spacing.xl, marginBottom: Spacing['3xl'] }}
           />
-          </ScrollView>
         </KeyboardAwareScreen>
       )}
 
@@ -1256,10 +1254,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
   },
   backBtn: {
-    padding: Spacing.xs,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.grayLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: Typography['2xl'],
+    fontSize: Typography.xl,
     fontWeight: Typography.bold,
     color: Colors.text,
   },

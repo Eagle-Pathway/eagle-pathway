@@ -99,10 +99,19 @@ export function TutorJobFeedScreen() {
   });
 
   return (
-    <View style={CommonStyles.flex1}>
+    <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
       {/* Top Header Bar */}
       <View style={s.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <TouchableOpacity
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))}
+            style={s.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            activeOpacity={0.8}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.text} />
+          </TouchableOpacity>
           <Text style={s.headerTitle}>Available Jobs</Text>
           <View style={s.openCountBadge}>
             <Text style={s.openCountText}>{openJobs.length} Open</Text>
@@ -351,7 +360,7 @@ export function TutorJobFeedScreen() {
           })
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -370,6 +379,14 @@ const s = StyleSheet.create({
     fontSize: Typography['2xl'], 
     fontWeight: Typography.bold, 
     color: '#0F172A',
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.grayLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   openCountBadge: {
     backgroundColor: '#ECFDF5',

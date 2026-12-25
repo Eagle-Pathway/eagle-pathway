@@ -607,7 +607,10 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   slotChip: {
-    width: '31%',
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 96,
+    paddingHorizontal: Spacing.xs,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -703,9 +706,12 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.sm,
     marginBottom: Spacing.xs,
   },
   priceLabel: {
+    flex: 1,
     fontSize: Typography.sm,
     color: Colors.textSecondary,
   },

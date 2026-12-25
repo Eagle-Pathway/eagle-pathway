@@ -14,7 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,6 +66,7 @@ function formatQualifyingEvent(eventType?: string | null): string {
 
 export default function ReferralsScreen() {
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<ReferralTab>('overview');
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<ReferralLeaderboardPeriod>('all');
 
@@ -800,7 +801,7 @@ export default function ReferralsScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, Spacing.xl) }]}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Withdraw via Telebirr</Text>

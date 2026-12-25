@@ -133,7 +133,7 @@ export function SettingsScreen() {
                   {item.type === 'nav' && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       {(item as any).value && <Text style={styles.navValue}>{(item as any).value}</Text>}
-                      <Text style={styles.arrow}>›</Text>
+                      <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
                     </View>
                   )}
                 </RowContainer>

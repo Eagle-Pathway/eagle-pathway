@@ -39,9 +39,9 @@ export function ApplicationDetailScreen() {
     return (
       <SafeAreaView style={CommonStyles.screenBg} edges={['top', 'bottom']}>
         <View style={profStyles.header}>
-          <Skeleton width={40} height={40} style={{ borderRadius: 20 }} />
+          <Skeleton width={38} height={38} style={{ borderRadius: 19 }} />
           <Skeleton width={200} height={30} style={{ borderRadius: 8 }} />
-          <View style={{ width: 40 }} />
+          <View style={{ width: 38 }} />
         </View>
         <ScrollView contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 100 }}>
           <Skeleton width="100%" height={80} style={{ borderRadius: Radius.xl, marginBottom: Spacing.lg }} />
@@ -65,7 +65,7 @@ export function ApplicationDetailScreen() {
             <Ionicons name="arrow-back" size={20} color={Colors.text} />
           </TouchableOpacity>
           <Text style={profStyles.headerTitle}>Not Found</Text>
-          <View style={{ width: 40 }} />
+          <View style={{ width: 38 }} />
         </View>
       </SafeAreaView>
     );
@@ -81,7 +81,7 @@ export function ApplicationDetailScreen() {
           <Ionicons name="arrow-back" size={20} color={Colors.text} />
         </TouchableOpacity>
         <Text style={profStyles.headerTitle}>Application Details</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 38 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: Spacing.lg, paddingBottom: 100 }}>
         <View style={[profStyles.statusBanner, { backgroundColor: status.bg }]}>
@@ -138,7 +138,7 @@ export function ApplicationDetailScreen() {
               <Row iconName="hourglass-outline" label="Session" value={`${job.session_hours} hrs/day`} />
               <Row iconName="calendar-outline" label="Days" value={`${job.days_per_week} days/week`} />
               <Row iconName="time-outline" label="Start" value={formatJobStartTime(job.start_time)} />
-              <Row iconName="cash-outline" label="Rate" value={`${job.hourly_rate} ETB/hr`} />
+              <Row iconName="cash-outline" label="Rate" value={`${job.hourly_rate} ETB/hr`} isLast />
             </View>
           </View>
         )}
@@ -151,12 +151,28 @@ export function ApplicationDetailScreen() {
             <Row iconName="business-outline" label="University" value={app.university_name || '-'} />
             <Row iconName="call-outline" label="Phone" value={app.phone_number || '-'} />
             <Row iconName="send-outline" label="Telegram" value={app.telegram_username ? '@' + app.telegram_username : '-'} />
-            <Row iconName="stats-chart-outline" label="CGPA" value={app.cgpa || '-'} />
+            <Row
+              iconName="stats-chart-outline"
+              label="CGPA"
+              value={app.cgpa || '-'}
+              isLast={!app.proposed_hourly_rate && !app.cover_letter}
+            />
             {app.proposed_hourly_rate ? (
-              <Row iconName="cash-outline" label="Proposed Rate" value={`${app.proposed_hourly_rate} ETB/hr`} />
+              <Row
+                iconName="cash-outline"
+                label="Proposed Rate"
+                value={`${app.proposed_hourly_rate} ETB/hr`}
+                isLast={!app.cover_letter}
+              />
             ) : null}
             {app.cover_letter ? (
-              <Row iconName="document-text-outline" label="Cover Note" value={app.cover_letter} />
+              <View style={profStyles.coverNoteBlock}>
+                <View style={profStyles.coverNoteHeader}>
+                  <Ionicons name="document-text-outline" size={18} color={Colors.textSecondary} />
+                  <Text style={profStyles.coverNoteLabel}>Cover Note</Text>
+                </View>
+                <Text style={profStyles.coverNoteText}>{app.cover_letter}</Text>
+              </View>
             ) : null}
           </View>
         </View>
@@ -176,11 +192,13 @@ export function ApplicationDetailScreen() {
   );
 }
 
-function Row({ iconName, label, value }: { iconName: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+function Row({ iconName, label, value, isLast }: { iconName: keyof typeof Ionicons.glyphMap; label: string; value: string; isLast?: boolean }) {
   return (
-    <View style={profStyles.row}>
-      <Ionicons name={iconName} size={18} color={Colors.textSecondary} style={{ marginRight: 8, width: 22 }} />
-      <Text style={profStyles.rowLabel}>{label}</Text>
+    <View style={[profStyles.row, isLast && profStyles.rowLast]}>
+      <View style={profStyles.rowLeft}>
+        <Ionicons name={iconName} size={18} color={Colors.textSecondary} />
+        <Text style={profStyles.rowLabel}>{label}</Text>
+      </View>
       <Text style={profStyles.rowValue}>{value}</Text>
     </View>
   );
@@ -226,7 +244,7 @@ function DocRow({ label, path }: { label: string; path: string }) {
 
 const profStyles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: Colors.grayLight, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: Typography['2xl'], color: Colors.blue },
   headerTitle: { fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text },
   statusBanner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderRadius: Radius.xl, padding: Spacing.lg, marginBottom: Spacing.lg },
@@ -236,10 +254,16 @@ const profStyles = StyleSheet.create({
   section: { marginBottom: Spacing.lg },
   sectionTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.sm },
   card: { backgroundColor: Colors.card, borderRadius: Radius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: Colors.border },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.md, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  rowLast: { borderBottomWidth: 0, paddingBottom: 4 },
+  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexShrink: 0 },
   rowIcon: { fontSize: 16, width: 28 },
-  rowLabel: { fontSize: Typography.base, color: Colors.textSecondary, width: 85 },
-  rowValue: { fontSize: Typography.base, color: Colors.text, flex: 1, textAlign: 'right' },
+  rowLabel: { fontSize: Typography.base, color: Colors.textSecondary, fontWeight: Typography.medium },
+  rowValue: { fontSize: Typography.base, color: Colors.text, flex: 1, textAlign: 'right', fontWeight: Typography.medium },
+  coverNoteBlock: { paddingTop: Spacing.md, gap: Spacing.xs },
+  coverNoteHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  coverNoteLabel: { fontSize: Typography.base, color: Colors.textSecondary, fontWeight: Typography.medium },
+  coverNoteText: { fontSize: Typography.base, color: Colors.text, lineHeight: 22, marginTop: 4 },
   docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.border },
   viewDocBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: Colors.blueLight, borderRadius: Radius.md },
   viewDocText: { fontSize: Typography.xs, color: Colors.blue, fontWeight: Typography.semibold },

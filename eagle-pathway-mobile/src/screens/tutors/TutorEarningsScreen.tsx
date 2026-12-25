@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Modal, TextInput,
-  ActivityIndicator, StyleSheet,
+  ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { toast } from '@/utils/toast';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, Radius, CommonStyles } from '@/utils/theme';
@@ -23,6 +23,7 @@ import { withTimeout } from '@/utils/asyncUtils';
  */
 export default function TutorEarningsScreen() {
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
   const { tutorProfile, loadTutorBookings } = useBookingStore();
   const { tutorPayouts, isLoadingPayouts, loadTutorPayouts, submitPayoutRequest, balance, loadBalance } = useFinanceStore();
 
@@ -112,26 +113,31 @@ export default function TutorEarningsScreen() {
       )}
 
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, Spacing.xl) }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Request Payout</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}><Ionicons name="close" size={20} color={Colors.text} /></TouchableOpacity>
             </View>
-            <Text style={styles.modalLabel}>Amount to Withdraw (ETB)</Text>
-            <TextInput style={styles.modalInput} keyboardType="numeric" placeholder="e.g. 5000" value={form.amount} onChangeText={t => setForm(f => ({ ...f, amount: t }))} />
-            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 16 }}>Maximum available: ETB {availableBalance.toLocaleString()}</Text>
-            <Text style={styles.modalLabel}>Bank Name</Text>
-            <TextInput style={styles.modalInput} placeholder="e.g. Commercial Bank of Ethiopia" value={form.bankName} onChangeText={t => setForm(f => ({ ...f, bankName: t }))} />
-            <Text style={styles.modalLabel}>Account Holder Name</Text>
-            <TextInput style={styles.modalInput} placeholder="Name as it appears on account" value={form.accountName} onChangeText={t => setForm(f => ({ ...f, accountName: t }))} />
-            <Text style={styles.modalLabel}>Account Number</Text>
-            <TextInput style={styles.modalInput} keyboardType="numeric" placeholder="Enter account number" value={form.accountNumber} onChangeText={t => setForm(f => ({ ...f, accountNumber: t }))} />
-            <TouchableOpacity style={[styles.submitBtn, isLoadingPayouts && { opacity: 0.7 }]} onPress={handleSubmit} disabled={isLoadingPayouts}>
-              {isLoadingPayouts ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.submitBtnText}>Submit Request</Text>}
-            </TouchableOpacity>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalLabel}>Amount to Withdraw (ETB)</Text>
+              <TextInput style={styles.modalInput} keyboardType="numeric" placeholder="e.g. 5000" placeholderTextColor={Colors.textSecondary} value={form.amount} onChangeText={t => setForm(f => ({ ...f, amount: t }))} />
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 16 }}>Maximum available: ETB {availableBalance.toLocaleString()}</Text>
+              <Text style={styles.modalLabel}>Bank Name</Text>
+              <TextInput style={styles.modalInput} placeholder="e.g. Commercial Bank of Ethiopia" placeholderTextColor={Colors.textSecondary} value={form.bankName} onChangeText={t => setForm(f => ({ ...f, bankName: t }))} />
+              <Text style={styles.modalLabel}>Account Holder Name</Text>
+              <TextInput style={styles.modalInput} placeholder="Name as it appears on account" placeholderTextColor={Colors.textSecondary} value={form.accountName} onChangeText={t => setForm(f => ({ ...f, accountName: t }))} />
+              <Text style={styles.modalLabel}>Account Number</Text>
+              <TextInput style={styles.modalInput} keyboardType="numeric" placeholder="Enter account number" placeholderTextColor={Colors.textSecondary} value={form.accountNumber} onChangeText={t => setForm(f => ({ ...f, accountNumber: t }))} />
+              <TouchableOpacity style={[styles.submitBtn, isLoadingPayouts && { opacity: 0.7 }]} onPress={handleSubmit} disabled={isLoadingPayouts}>
+                {isLoadingPayouts ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.submitBtnText}>Submit Request</Text>}
+              </TouchableOpacity>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -159,7 +165,7 @@ const styles = StyleSheet.create({
   textDone: { color: Colors.green },
   textErr: { color: Colors.red },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: Colors.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: Spacing.xl, paddingBottom: 40 },
+  modalContent: { backgroundColor: Colors.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: Spacing.xl, maxHeight: '90%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text },
   modalLabel: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 8 },
